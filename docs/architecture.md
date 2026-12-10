@@ -1,0 +1,169 @@
+# InterRadio — software architecture
+
+[Русская версия](ru/architecture.md)
+
+## 1. Goals and constraints
+
+InterRadio is an ESP32-S3 internet radio with local controls (SSD1306 OLED and rotary encoder), a responsive web UI, persistent configuration, and OTA firmware updates.
+
+The architecture must:
+- keep audio streaming responsive while UI, network management, and configuration work;
+- separate hardware access from application logic;
+- recover predictably from Wi-Fi and stream failures;
+- make settings and station-list updates persistent and power-loss tolerant;
+- support both normal Wi-Fi station mode and a setup access point;
+- allow web UI translations and firmware to be updated independently.
+
+Target build environment: PlatformIO, Arduino framework, ESP32-S3 DevKit, 16 MB flash and 8 MB PSRAM. Exact board revision and peripheral behavior are verified on hardware during implementation.
+
+## 2. Subsystem boundaries
+
+| Subsystem | Responsibility |
+|---|---|
+| Application / State Controller | Owns application state and coordinates startup, playback, setup and recovery flows |
+| Network Manager | Wi-Fi STA connection, AP fallback, credentials, IP and RSSI status |
+| Web Server / API | Serves responsive UI and exposes validated control/configuration endpoints |
+| Radio Manager | Station catalog, selected station, stream lifecycle and metadata |
+| Audio Engine | I2S output, volume and (if feasible) three-band DSP equalizer |
+| Display Manager | OLED rendering, scrolling station title, status and AP credentials |
+| Input Manager | Encoder decoding, debounce and Normal/Station Selection modes |
+| Settings Store | Versioned persistent settings, station list and delayed writes |
+| Battery Monitor | ADC sampling, voltage conversion and calibrated state-of-charge estimate |
+| Update Manager | Release manifest, firmware download, integrity checks and OTA lifecycle |
+| Localization Manager | Language selection, language-pack download, validation and fallback |
+
+Hardware drivers are accessed through narrow interfaces. Application modules must not directly manipulate each other's internal state.
+
+## 3. Runtime model and concurrency
+
+Use a cooperative/event-driven application controller for state transitions. Long-running or timing-sensitive work must not block the main control path.
+
+Proposed execution domains:
+- Audio engine: isolated task or library-managed task; owns I2S and stream buffering.
+- Network and web: ESP32 networking stack and HTTP server; handlers validate requests and enqueue commands rather than performing long operations.
+- Application controller: consumes events and serializes state changes.
+- Display/input/battery: periodic non-blocking service routines with bounded execution time.
+- Storage/update: asynchronous or staged operations; never write flash on every encoder detent.
+
+Exact task priorities, stack sizes and core affinity are implementation decisions to be measured on the target board. Avoid creating tasks for every small module.
+
+## 4. Application state
+
+The controller coordinates these high-level states:
+- Boot
+- Connecting to saved Wi-Fi
+- Access Point setup
+- Ready / Normal operation
+- Station selection
+- Connecting to radio stream
+- Playing
+- Recovering from network or stream failure
+- Firmware update
+- Reboot
+
+The device boots into Normal operation. If the saved Wi-Fi network becomes available, the last committed station is started automatically. If the network cannot be joined within a bounded startup interval, the device starts its setup AP and exposes the web UI there.
+
+A stream failure must not make the web UI or local controls unresponsive. Reconnection policy and retry backoff will be specified with the Radio Manager implementation.
+
+## 5. Network and web interface
+
+Network Manager supports:
+- STA mode using saved credentials;
+- AP setup mode when saved Wi-Fi is unavailable;
+- status reporting (IP, SSID, RSSI, connection state).
+
+The setup AP uses a generated numeric password. SSID and password are shown on the device display. The AP remains available for configuration while in setup mode. The web UI must be reachable in both STA and AP modes.
+
+The web application is a responsive, minimal interface with Management and Settings sections. The browser communicates with a versioned JSON API. API handlers validate all inputs, enforce bounds, and send commands to the application controller. They must not call audio or storage internals directly.
+
+Initial implementation should favor a compact embedded web UI served from local flash (LittleFS or equivalent), so basic control remains available without internet access. Language packs are separate downloadable resources cached locally.
+
+## 6. Persistent data
+
+Use NVS for small critical configuration (Wi-Fi credentials, selected station identifier, volume, language, UI timeout, schema version and other scalar settings). Store the station catalog and language resources in a filesystem partition when size or update behavior makes NVS unsuitable.
+
+Settings format must be versioned and support safe defaults and migration. Write critical updates atomically where possible.
+
+Volume persistence is debounced: after the volume has remained unchanged for five seconds, persist the new value. Do not write flash on every encoder movement.
+
+The selected station is committed when the user confirms selection or when a web command successfully changes it. At boot, restore it and attempt playback automatically.
+
+## 7. OTA update design
+
+GitHub Releases are the initial distribution source. A release manifest identifies the firmware version, target board, binary asset, size and SHA-256 digest.
+
+Update flow:
+1. Fetch and validate the release manifest over HTTPS.
+2. Confirm target compatibility and available OTA partition capacity.
+3. Download the image to the inactive OTA partition.
+4. Verify the complete image against the manifest digest.
+5. Mark the image for boot and restart.
+6. Confirm successful startup; otherwise use the configured rollback mechanism where supported.
+
+The partition table must reserve two OTA application slots and a filesystem area. Bootloader rollback support and secure boot / signed-manifest policy must be evaluated before calling OTA production-safe. A checksum detects corruption but does not by itself authenticate a publisher.
+
+The web UI reports update availability, progress, result and recovery state. Do not interrupt power or erase the currently working image during download.
+
+## 8. Audio path and equalizer
+
+The audio path is isolated from UI work. The selected stream is decoded and sent to MAX98357 over I2S. Stream metadata is surfaced as events for the web UI.
+
+A three-band Low / Mid / High equalizer is conditional on the selected decoder/audio library exposing a suitable PCM processing point and sufficient CPU headroom. If feasible, DSP runs between decoding and I2S output. If not, do not simulate an equalizer with misleading controls; revisit the audio stack and document the limitation.
+
+## 9. Display and encoder
+
+OLED layout:
+- inverted top row: battery icon/estimate, IP address (or AP SSID), Wi-Fi indicator;
+- middle row: selected station name, scrolling when too long;
+- bottom row: linear volume indicator.
+
+In AP setup mode, the display must also show the generated numeric password. Since the display is compact, the exact presentation (alternate status page, timed rotation or compact layout) will be finalized during UI implementation without hiding credentials before the user can read them.
+
+Encoder modes:
+- Normal: rotation changes volume; short press enters Station Selection.
+- Station Selection: rotation browses stations in catalog order; short press commits the station, starts playback and returns to Normal.
+- Inactivity timeout returns to Normal. Default is five seconds and the value is configurable in web Settings.
+
+Encoder handling includes switch debounce and direction validation. At boot the device starts in Normal mode.
+
+## 10. Battery measurement
+
+Read the divider output on GPIO7 using calibrated ADC conversion. Convert ADC reading to battery voltage using the actual divider ratio and measured reference behavior.
+
+Display voltage and an estimated charge percentage. The percentage is provisional until calibrated against the actual cell, divider, ADC and load conditions. Avoid implying laboratory accuracy from a voltage-only estimate.
+
+## 11. Reliability and security principles
+
+- Keep audio, UI and web control responsive under slow network conditions.
+- Validate station URLs, names, settings and API payloads.
+- Use HTTPS and certificate validation for release and language downloads.
+- Do not expose Wi-Fi credentials in ordinary status responses or logs.
+- Generate AP credentials with a suitable random source; avoid predictable passwords.
+- Verify firmware integrity before switching boot partitions.
+- Use bounded retries, explicit error states and recoverable defaults.
+- Avoid frequent flash writes and preserve settings across interrupted updates.
+
+## 12. Implementation sequence
+
+1. Hardware/platform foundation: pin map, serial diagnostics, OLED, encoder and ADC smoke tests.
+2. Settings Store and boot state.
+3. Network Manager: STA, AP fallback, credentials display and web reachability.
+4. Radio/audio playback and metadata.
+5. Local controls and display state integration.
+6. Web API and responsive Management UI.
+7. Settings UI, station catalog editing and localization.
+8. OTA update path and rollback validation.
+9. Battery calibration, equalizer feasibility and end-to-end reliability tests.
+
+Each step is implemented on a feature branch and locally verified with PlatformIO build and relevant hardware tests. No merge to main without explicit approval.
+
+## 13. Open implementation decisions
+
+The architecture intentionally leaves these choices to short, evidence-based spikes:
+- exact audio library and its supported codecs/metadata/PCM processing hooks;
+- HTTP server implementation and WebSocket versus polling for live status;
+- exact partition CSV and rollback configuration;
+- AP SSID format, credential lifetime and how credentials rotate;
+- filesystem choice and language-pack format;
+- battery percentage calibration curve and ADC attenuation;
+- exact display treatment for AP password and long network identifiers.
