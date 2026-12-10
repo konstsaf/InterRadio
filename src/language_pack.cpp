@@ -279,20 +279,20 @@ bool validateStrings() {
 
 bool validateFont() {
     File file = LittleFS.open("/.language-stage/oled_font.bin", FILE_READ);
-    if (!file || file.size() < 8 || file.size() > MAX_FONT_BYTES) return false;
+    if (!file || file.size() < 9 || file.size() > MAX_FONT_BYTES) return false;
 
-    uint8_t header[8];
+    uint8_t header[9];
     if (file.read(header, sizeof(header)) != sizeof(header)) {
         file.close();
         return false;
     }
     const uint16_t glyphCount =
-        static_cast<uint16_t>(header[6]) |
-        (static_cast<uint16_t>(header[7]) << 8);
-    const size_t expectedSize = 8 + static_cast<size_t>(glyphCount) * 12;
+        static_cast<uint16_t>(header[7]) |
+        (static_cast<uint16_t>(header[8]) << 8);
+    const size_t expectedSize = 9 + static_cast<size_t>(glyphCount) * 12;
     if (memcmp(header, "IRF1", 4) != 0 || header[4] != 1 ||
-        header[5] != 6 || header[6] == 0 && header[7] == 0 ||
-        glyphCount > 512 || file.size() != expectedSize) {
+        header[5] != 6 || header[6] != 8 ||
+        glyphCount == 0 || glyphCount > 512 || file.size() != expectedSize) {
         file.close();
         return false;
     }
@@ -309,9 +309,13 @@ bool validateFont() {
             (static_cast<uint32_t>(record[1]) << 8) |
             (static_cast<uint32_t>(record[2]) << 16) |
             (static_cast<uint32_t>(record[3]) << 24);
+        bool invalidBitmapRow = false;
+        for (size_t row = 4; row < sizeof(record); ++row) {
+            if ((record[row] & 0x03) != 0) invalidBitmapRow = true;
+        }
         if (codepoint > 0x10FFFF ||
             (codepoint >= 0xD800 && codepoint <= 0xDFFF) ||
-            (i > 0 && codepoint <= previousCodepoint)) {
+            (i > 0 && codepoint <= previousCodepoint) || invalidBitmapRow) {
             file.close();
             return false;
         }
