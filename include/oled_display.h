@@ -15,6 +15,7 @@ constexpr int16_t WIDTH = 128;
 constexpr int16_t HEIGHT = 64;
 
 extern const uint8_t u8g2_font_n3310_small[];
+extern const uint8_t u8g2_font_n3310_big[];
 extern const uint8_t u8g2_font_n3310_small_bold[];
 
 static U8G2_SSD1306_128X64_NONAME_F_HW_I2C display(
@@ -64,9 +65,10 @@ inline uint32_t decodeUtf8(const char*& cursor) {
 }
 
 inline void drawLine(const String& text, int16_t baseline,
-                     uint16_t maxWidth, bool bold = false) {
+                     uint16_t maxWidth, bool large = false, bool bold = false) {
     display.setFont(bold ? u8g2_font_n3310_small_bold
-                         : u8g2_font_n3310_small);
+                         : (large ? u8g2_font_n3310_big
+                                  : u8g2_font_n3310_small));
     const char* cursor = text.c_str();
     int16_t x = 2;
     while (*cursor != '\0' && x < static_cast<int16_t>(maxWidth)) {
@@ -113,8 +115,8 @@ inline void render(const String& status, const String& station,
 
     // Station and current stream title.
     display.setDrawColor(1);
-    drawLine(station, 27, WIDTH - 4, true);
-    drawLine(track, 42, WIDTH - 4);
+    drawLine(station, 29, WIDTH - 4, true);
+    drawLine(track, 46, WIDTH - 4, true);
 
     // The percentage occupies three characters for 0..96%; 100% naturally
     // uses four. The level bar fills the remaining width of the same row.
