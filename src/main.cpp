@@ -518,7 +518,7 @@ void setup() {
         currentVolume = DEFAULT_VOLUME;
     }
     audioEngine->setVolume(toAudioVolume(currentVolume));
-    Serial.printf("[AUDIO] Initial volume: %u/25 UI steps (%u/18 audio)\\n",
+    Serial.printf("[AUDIO] Initial volume: %u/25 UI steps (%u/18 audio)\n",
                   currentVolume, toAudioVolume(currentVolume));
 
     WiFi.persistent(false);
