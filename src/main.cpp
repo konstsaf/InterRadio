@@ -14,6 +14,7 @@
 
 #include "web_ui.h"
 #include "language_pack.h"
+#include "localization.h"
 
 namespace {
 constexpr uint8_t I2S_BCLK_PIN = 4;
@@ -617,6 +618,26 @@ void handleLanguagePacks() {
     sendJson(200, InterRadioLanguagePacks::statusJson());
 }
 
+void handleLocalization() {
+    sendJson(200, InterRadioLocalization::localizationJson());
+}
+
+void handleLanguageSelect() {
+    if (!webServer.hasArg("locale")) {
+        sendJsonError(400, "Не указана локаль.");
+        return;
+    }
+    const String requestedLocale = webServer.arg("locale");
+    String error;
+    if (!InterRadioLocalization::selectLocale(requestedLocale, preferences, error)) {
+        sendJsonError(400, error);
+        logEvent("LANG", String("Locale switch rejected: ") + error);
+        return;
+    }
+    logEvent("LANG", String("Active locale changed to ") + requestedLocale);
+    sendJson(200, InterRadioLocalization::localizationJson());
+}
+
 void handleLanguageUploadStream() {
     HTTPUpload& upload = webServer.upload();
 
@@ -684,6 +705,8 @@ void configureWebServer() {
     webServer.on("/api/v1/status", HTTP_GET, handleStatus);
     webServer.on("/api/v1/log", HTTP_GET, handleDiagnosticLog);
     webServer.on("/api/v1/languages", HTTP_GET, handleLanguagePacks);
+    webServer.on("/api/v1/localization", HTTP_GET, handleLocalization);
+    webServer.on("/api/v1/languages/select", HTTP_POST, handleLanguageSelect);
     webServer.on("/api/v1/languages/upload", HTTP_POST,
                   handleLanguageUploadComplete, handleLanguageUploadStream);
     webServer.on("/api/v1/networks", HTTP_GET, handleNetworkScan);
@@ -967,6 +990,12 @@ void setup() {
     filesystemReady = initializeFilesystem();
     if (filesystemReady) {
         InterRadioLanguagePacks::begin();
+        InterRadioLocalization::begin(preferences);
+        if (InterRadioLocalization::lastError().length() > 0) {
+            logEvent("WARN", InterRadioLocalization::lastError());
+        }
+        logEvent("LANG", String("Active locale: ") +
+                            InterRadioLocalization::activeLocale());
     }
     if (!filesystemReady) {
         logEvent("WARN", "LittleFS unavailable; built-in localization fallback will be used");
