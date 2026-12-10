@@ -241,7 +241,7 @@ String jsonEscape(const String& value) {
             case '\\': escaped += "\\\\"; break;
             case '\b': escaped += "\\b"; break;
             case '\f': escaped += "\\f"; break;
-            case '\n': escaped += "\n"; break;
+            case '\n': escaped += "\\n"; break;
             case '\r': escaped += "\\r"; break;
             case '\t': escaped += "\\t"; break;
             default:
