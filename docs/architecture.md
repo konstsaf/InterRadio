@@ -34,6 +34,10 @@ Target build environment: PlatformIO with the official `espressif32` platform, A
 
 Hardware drivers are accessed through narrow interfaces. Application modules must not directly manipulate each other's internal state.
 
+### GPIO ownership and low-power idle state
+
+The onboard addressable RGB LED is explicitly sent an all-zero frame during startup. The current ESP32-S3-N16R8 / DevKitC-1 profile defaults to GPIO48; ESP32-S3-DevKitC-1 v1.1 boards use GPIO38 and can override this with `INTER_RADIO_RGB_LED_PIN`. Unused GPIOs are left in their default high-impedance input state; firmware must not blanket-drive unassigned pins LOW because board revisions may use them for Flash/PSRAM, USB, strapping or other circuitry. Any further pin parking requires a verified schematic and board revision.
+
 ## 3. Runtime model and concurrency
 
 Use a cooperative/event-driven application controller for state transitions. Long-running or timing-sensitive work must not block the main control path.
@@ -72,11 +76,11 @@ Network Manager supports:
 - AP setup mode when saved Wi-Fi is unavailable;
 - status reporting (IP, SSID, RSSI, connection state).
 
-The setup AP uses a generated numeric password. SSID and password are shown on the device display. The AP remains available for configuration while in setup mode. The web UI must be reachable in both STA and AP modes.
+The setup AP uses a generated 10-digit numeric password. Its SSID, password and setup URL are printed to Serial during provisioning; OLED presentation is still pending. The AP remains available while the user configures and tests a new STA connection. The web UI is reachable in both AP and STA modes. The first implementation uses the Arduino core HTTP server, wildcard DNS for captive-portal-style redirects, and a firmware-embedded responsive page (PROGMEM), so setup works without an internet connection or filesystem mount. A versioned JSON API reports status, scans nearby networks asynchronously, accepts Wi-Fi credentials and controls volume. The web slider exposes 25 steps (0–100%, 4% per step), mapped to the tested audio-library range 0–18; the firmware clamps the effective output to 18. Slider movement updates playback live with a short debounce, while only the final value on release is persisted to NVS. Credentials are stored in NVS only after a successful connection; failed attempts leave the setup AP available. Network scanning is disabled while connected to protect active radio playback.
 
 The web application is a responsive, minimal interface with Management and Settings sections. The browser communicates with a versioned JSON API. API handlers validate all inputs, enforce bounds, and send commands to the application controller. They must not call audio or storage internals directly.
 
-Initial implementation should favor a compact embedded web UI served from local flash (LittleFS or equivalent), so basic control remains available without internet access. Language packs are separate downloadable resources cached locally.
+The first web UI is embedded in firmware flash (PROGMEM), so setup remains available without internet access or filesystem initialization. It can move to LittleFS when independently updateable UI assets and language packs are introduced. Language packs remain separate downloadable resources cached locally.
 
 ## 6. Persistent data
 
@@ -84,7 +88,7 @@ Use NVS for small critical configuration (Wi-Fi credentials, selected station id
 
 Settings format must be versioned and support safe defaults and migration. Write critical updates atomically where possible.
 
-Volume persistence is debounced: after the volume has remained unchanged for five seconds, persist the new value. Do not write flash on every encoder movement.
+Volume persistence is deferred: do not write flash for every encoder detent or live web-slider update. The web UI persists the final value on slider release; local encoder changes are persisted after a quiet interval. The web scale is 0–25 (4% per step), mapped proportionally to the tested audio-library range 0–18; values above 18 are not used.
 
 The selected station is committed when the user confirms selection or when a web command successfully changes it. At boot, restore it and attempt playback automatically.
 
@@ -115,6 +119,20 @@ The audio path is isolated from UI work. The selected stream is decoded and sent
 
 A three-band Low / Mid / High equalizer is still subject to a PCM/DSP integration spike and CPU-headroom measurements. The upstream library documents IIR low-shelf, peaking and high-shelf filters; verify the exact public API and audio quality before exposing controls. Do not simulate an equalizer with misleading controls.
 
+### First playback bring-up
+
+The first hardware playback test uses the existing ESP32-S3-N16R8 module and MAX98357A wiring:
+- BCLK GPIO4, LRC GPIO5, DOUT GPIO6;
+- amplifier enable GPIO14 (active high);
+- Wi-Fi credentials are entered through the local setup web interface and stored in NVS only after a successful connection;
+- the first station candidate is `https://nashe1.hostingradio.ru:80/nashe-128.mp3` (a third-party directory listing, not an endpoint confirmed by the broadcaster's own technical documentation);
+- serial output reports Wi-Fi state, stream/library messages and stream metadata;
+- the bring-up keeps the audio library's `loop()` serviced continuously and uses a modest initial volume of 12/21.
+
+**TLS caveat:** the pinned ESP32-audioI2S 4.0.0 constructor calls `NetworkClientSecure::setInsecure()`. HTTPS therefore encrypts the connection but does not authenticate the server certificate in this library version. This is acceptable only as a temporary limitation for the public, read-only radio-stream experiment; it is not the required security posture for firmware downloads, language packs or future authenticated services. Certificate validation must be addressed separately before those features are implemented.
+
+The initial AP/STA provisioning flow, NVS credential persistence, local HTTP interface, network scan and volume API are now implemented in the bring-up branch. OLED/encoder integration, persistent station catalog, playback metadata in the browser, localization, and OTA remain future work.
+
 ## 9. Display and encoder
 
 OLED layout:
@@ -143,6 +161,7 @@ Display voltage and an estimated charge percentage. The percentage is provisiona
 - Validate station URLs, names, settings and API payloads.
 - Use HTTPS and certificate validation for release and language downloads.
 - Do not expose Wi-Fi credentials in ordinary status responses or logs.
+- The initial web API uses local HTTP without application authentication; do not expose it beyond a trusted local network or forward its port from the internet.
 - Generate AP credentials with a suitable random source; avoid predictable passwords.
 - Verify firmware integrity before switching boot partitions.
 - Use bounded retries, explicit error states and recoverable defaults.
@@ -171,7 +190,6 @@ The architecture intentionally leaves these choices to short, evidence-based spi
 - filesystem choice and language-pack format;
 - battery percentage calibration curve and ADC attenuation;
 - exact display treatment for AP password and long network identifiers.
-
 
 ## 14. Verified hardware and build baseline
 

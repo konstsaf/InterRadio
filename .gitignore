@@ -5,3 +5,6 @@
 *.bin
 *.elf
 *.map
+
+# Local-only Wi-Fi credentials (never commit secrets)
+/include/secrets.h

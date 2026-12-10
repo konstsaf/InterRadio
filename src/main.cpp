@@ -1,45 +1,555 @@
 #include <Arduino.h>
+#include <esp32-hal-rgb-led.h>
 #include <Audio.h>
+#include <DNSServer.h>
+#include <esp_random.h>
+#include <Preferences.h>
+#include <WebServer.h>
+#include <WiFi.h>
 
-// Construct the engine after Arduino startup. This smoke test verifies that
-// the pinned library is discovered, compiled and linked for the target.
+#include "web_ui.h"
+
+namespace {
+constexpr uint8_t I2S_BCLK_PIN = 4;
+constexpr uint8_t I2S_LRC_PIN = 5;
+constexpr uint8_t I2S_DOUT_PIN = 6;
+constexpr uint8_t AMPLIFIER_ENABLE_PIN = 14;
+
+// ESP32-S3-DevKitC-1 v1.0 / current N16R8 board profile.
+// Some DevKitC-1 v1.1 revisions wire the RGB LED to GPIO38 instead.
+#ifndef INTER_RADIO_RGB_LED_PIN
+#ifdef RGB_BUILTIN
+#define INTER_RADIO_RGB_LED_PIN RGB_BUILTIN
+#else
+#define INTER_RADIO_RGB_LED_PIN 48
+#endif
+#endif
+constexpr uint8_t RGB_LED_PIN = INTER_RADIO_RGB_LED_PIN;
+
+constexpr uint8_t DEFAULT_VOLUME = 12;  // Web scale: 0..25 (4% per step)
+constexpr uint8_t WEB_VOLUME_MAX = 25;
+constexpr uint8_t AUDIO_VOLUME_MAX = 18;
+constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 25000;
+constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 30000;
+constexpr uint32_t STREAM_RETRY_INTERVAL_MS = 15000;
+constexpr uint16_t HTTP_PORT = 80;
+constexpr char SETTINGS_NAMESPACE[] = "interradio";
+constexpr char NASHE_RADIO_URL[] =
+    "https://nashe1.hostingradio.ru:80/nashe-128.mp3";
+
 Audio* audioEngine = nullptr;
+WebServer webServer(HTTP_PORT);
+DNSServer dnsServer;
+Preferences preferences;
+
+String savedSSID;
+String savedPassword;
+String pendingSSID;
+String pendingPassword;
+String setupSSID;
+String setupPassword;
+String lastWiFiError;
+
+bool setupAPActive = false;
+bool dnsStarted = false;
+bool pendingWiFiCredentials = false;
+bool reportedWiFiConnection = false;
+bool wasWiFiConnected = false;
+bool streamRequested = false;
+
+uint8_t currentVolume = DEFAULT_VOLUME;  // User-facing 0..25 scale
+
+uint8_t toAudioVolume(uint8_t webVolume) {
+    return static_cast<uint8_t>(
+        (static_cast<uint16_t>(webVolume) * AUDIO_VOLUME_MAX +
+         WEB_VOLUME_MAX / 2) /
+        WEB_VOLUME_MAX);
+}
+
+uint32_t nextWiFiAttemptAt = 0;
+uint32_t nextStreamAttemptAt = 0;
 
 void printMemoryDiagnostics() {
     const uint32_t flashSize = ESP.getFlashChipSize();
-    const bool hasPsram = psramFound();
     const uint32_t psramSize = ESP.getPsramSize();
-    const uint32_t freePsram = ESP.getFreePsram();
 
-    Serial.println("Memory diagnostics:");
-    Serial.printf("  Flash size: %u bytes (%.2f MiB)\n",
+    Serial.println("[MEMORY] Runtime diagnostics:");
+    Serial.printf("  Flash: %u bytes (%.2f MiB)\n",
                   static_cast<unsigned int>(flashSize),
                   static_cast<double>(flashSize) / (1024.0 * 1024.0));
-    Serial.printf("  PSRAM found: %s\n", hasPsram ? "yes" : "no");
-    Serial.printf("  PSRAM size: %u bytes (%.2f MiB)\n",
+    Serial.printf("  PSRAM found: %s\n", psramFound() ? "yes" : "no");
+    Serial.printf("  PSRAM: %u bytes (%.2f MiB)\n",
                   static_cast<unsigned int>(psramSize),
                   static_cast<double>(psramSize) / (1024.0 * 1024.0));
-    Serial.printf("  Free PSRAM: %u bytes (%.2f MiB)\n",
-                  static_cast<unsigned int>(freePsram),
-                  static_cast<double>(freePsram) / (1024.0 * 1024.0));
+    Serial.printf("  Free PSRAM: %u bytes\n",
+                  static_cast<unsigned int>(ESP.getFreePsram()));
     Serial.printf("  Free heap: %u bytes\n",
                   static_cast<unsigned int>(ESP.getFreeHeap()));
 }
 
-void setup() {
-    Serial.begin(115200);
-    delay(200);
-    Serial.println();
-    Serial.println("InterRadio: ESP32-audioI2S compatibility smoke test");
+void onAudioInfo(Audio::msg_t message) {
+    const char* category = message.s != nullptr ? message.s : "audio";
+    const char* detail = message.msg != nullptr ? message.msg : "";
+    Serial.printf("[AUDIO][%s] %s\n", category, detail);
+}
 
-    printMemoryDiagnostics();
+String jsonEscape(const String& value) {
+    String escaped;
+    escaped.reserve(value.length() + 8);
 
-    audioEngine = new Audio();
-    if (audioEngine != nullptr) {
-        Serial.println("ESP32-audioI2S instance created");
+    for (size_t i = 0; i < value.length(); ++i) {
+        const char ch = value[i];
+        switch (ch) {
+            case '"': escaped += "\\\""; break;
+            case '\\': escaped += "\\\\"; break;
+            case '\b': escaped += "\\b"; break;
+            case '\f': escaped += "\\f"; break;
+            case '\n': escaped += "\\n"; break;
+            case '\r': escaped += "\\r"; break;
+            case '\t': escaped += "\\t"; break;
+            default:
+                if (static_cast<uint8_t>(ch) < 0x20) {
+                    char buffer[7];
+                    snprintf(buffer, sizeof(buffer), "\\u%04x",
+                             static_cast<unsigned int>(
+                                 static_cast<uint8_t>(ch)));
+                    escaped += buffer;
+                } else {
+                    escaped += ch;
+                }
+                break;
+        }
+    }
+    return escaped;
+}
+
+void sendJson(int statusCode, const String& body) {
+    webServer.sendHeader("Cache-Control", "no-store");
+    webServer.send(statusCode, "application/json; charset=utf-8", body);
+}
+
+void sendJsonError(int statusCode, const String& message) {
+    sendJson(statusCode, String("{\"error\":\"") + jsonEscape(message) +
+                             "\"}");
+}
+
+bool containsControlCharacters(const String& value) {
+    for (size_t i = 0; i < value.length(); ++i) {
+        const uint8_t ch = static_cast<uint8_t>(value[i]);
+        if (ch < 0x20 || ch == 0x7f) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void startSetupAccessPoint() {
+    if (setupAPActive) {
+        return;
+    }
+
+    const uint32_t chipSuffix =
+        static_cast<uint32_t>(ESP.getEfuseMac() >> 24) & 0xFFFF;
+    char ssidBuffer[24];
+    snprintf(ssidBuffer, sizeof(ssidBuffer), "InterRadio-%04X",
+             static_cast<unsigned int>(chipSuffix));
+    setupSSID = ssidBuffer;
+
+    const uint64_t randomValue = esp_random();
+    const uint64_t numericPassword =
+        1000000000ULL + (randomValue % 9000000000ULL);
+    char passwordBuffer[11];
+    snprintf(passwordBuffer, sizeof(passwordBuffer), "%010llu",
+             static_cast<unsigned long long>(numericPassword));
+    setupPassword = passwordBuffer;
+
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.setSleep(false);
+
+    if (!WiFi.softAP(setupSSID.c_str(), setupPassword.c_str())) {
+        lastWiFiError = "Не удалось запустить точку доступа настройки.";
+        Serial.println("[WiFi] ERROR: setup AP could not be started");
+        nextWiFiAttemptAt = millis() + WIFI_RETRY_INTERVAL_MS;
+        return;
+    }
+
+    setupAPActive = true;
+    dnsStarted = dnsServer.start(53, "*", WiFi.softAPIP());
+
+    Serial.println("[WiFi] Setup access point is ready");
+    Serial.printf("[WiFi] AP SSID: %s\n", setupSSID.c_str());
+    Serial.printf("[WiFi] AP password: %s\n", setupPassword.c_str());
+    Serial.printf("[WiFi] Open http://%s/\n",
+                  WiFi.softAPIP().toString().c_str());
+}
+
+void beginStationConnection(const String& ssid, const String& password) {
+    WiFi.mode(setupAPActive ? WIFI_AP_STA : WIFI_STA);
+    WiFi.setAutoReconnect(true);
+    WiFi.setSleep(false);
+    WiFi.persistent(false);
+
+    WiFi.disconnect(false, false);
+    WiFi.begin(ssid.c_str(), password.c_str());
+    nextWiFiAttemptAt = millis() + WIFI_CONNECT_TIMEOUT_MS;
+
+    Serial.printf("[WiFi] Connecting to network '%s'\n", ssid.c_str());
+}
+
+void handleRoot() {
+    webServer.sendHeader("Cache-Control", "no-store");
+    webServer.send_P(200, "text/html; charset=utf-8", WEB_UI_HTML);
+}
+
+void handleStatus() {
+    const bool connected = WiFi.status() == WL_CONNECTED;
+    const String ssid = connected ? WiFi.SSID() : "";
+    const String ip = connected ? WiFi.localIP().toString() : "";
+
+    String json;
+    json.reserve(320);
+    json = "{";
+    json += "\"connected\":";
+    json += connected ? "true" : "false";
+    json += ",\"connecting\":";
+    json += (pendingWiFiCredentials ||
+             (!connected && !setupAPActive && savedSSID.length() > 0))
+                ? "true"
+                : "false";
+    json += ",\"ssid\":\"" + jsonEscape(ssid) + "\"";
+    json += ",\"ip\":\"" + jsonEscape(ip) + "\"";
+    json += ",\"rssi\":" + String(connected ? WiFi.RSSI() : 0);
+    json += ",\"apActive\":";
+    json += setupAPActive ? "true" : "false";
+    json += ",\"apSsid\":\"" + jsonEscape(setupSSID) + "\"";
+    json += ",\"apIp\":\"" +
+            (setupAPActive ? WiFi.softAPIP().toString() : String("")) + "\"";
+    json += ",\"volume\":" + String(static_cast<unsigned int>(currentVolume));
+    json += ",\"radioRequested\":";
+    json += streamRequested ? "true" : "false";
+    json += ",\"error\":\"" + jsonEscape(lastWiFiError) + "\"";
+    json += "}";
+    sendJson(200, json);
+}
+
+void handleNetworkScan() {
+    if (WiFi.status() == WL_CONNECTED) {
+        sendJsonError(409,
+                      "Поиск сетей временно отключён во время воспроизведения, "
+                      "чтобы не прерывать интернет-поток. Введите SSID вручную.");
+        return;
+    }
+
+    if (webServer.hasArg("refresh")) {
+        WiFi.scanDelete();
+        WiFi.scanNetworks(true, true);
+    }
+
+    const int16_t scanState = WiFi.scanComplete();
+    if (scanState == WIFI_SCAN_RUNNING) {
+        sendJson(200, "{\"scanning\":true,\"networks\":[]}");
+        return;
+    }
+    if (scanState == WIFI_SCAN_FAILED) {
+        sendJson(200, "{\"scanning\":false,\"networks\":[]}");
+        return;
+    }
+
+    String json = "{\"scanning\":false,\"networks\":[";
+    for (int16_t i = 0; i < scanState; ++i) {
+        if (i > 0) {
+            json += ",";
+        }
+        const String networkSSID = WiFi.SSID(i);
+        const bool secured = WiFi.encryptionType(i) != WIFI_AUTH_OPEN;
+        json += "{\"ssid\":\"" + jsonEscape(networkSSID) + "\"";
+        json += ",\"rssi\":" + String(WiFi.RSSI(i));
+        json += ",\"secure\":";
+        json += secured ? "true" : "false";
+        json += "}";
+    }
+    json += "]}";
+    WiFi.scanDelete();
+    sendJson(200, json);
+}
+
+void handleWiFiConnect() {
+    if (!webServer.hasArg("ssid") || !webServer.hasArg("password")) {
+        sendJsonError(400, "Не переданы имя сети или пароль.");
+        return;
+    }
+
+    const String requestedSSID = webServer.arg("ssid");
+    const String requestedPassword = webServer.arg("password");
+
+    if (requestedSSID.length() == 0 || requestedSSID.length() > 32 ||
+        containsControlCharacters(requestedSSID)) {
+        sendJsonError(400, "Имя сети должно содержать от 1 до 32 символов.");
+        return;
+    }
+    if (requestedPassword.length() > 63 ||
+        (!requestedPassword.length() == 0 && requestedPassword.length() < 8)) {
+        sendJsonError(400,
+                      "Пароль должен быть пустым для открытой сети или "
+                      "содержать от 8 до 63 символов.");
+        return;
+    }
+
+    pendingSSID = requestedSSID;
+    pendingPassword = requestedPassword;
+    pendingWiFiCredentials = true;
+    lastWiFiError = "";
+    beginStationConnection(pendingSSID, pendingPassword);
+
+    sendJson(202, "{\"accepted\":true}");
+}
+
+void handleVolume() {
+    if (audioEngine == nullptr || !webServer.hasArg("value")) {
+        sendJsonError(400, "Не удалось изменить громкость.");
+        return;
+    }
+
+    const String value = webServer.arg("value");
+    if (value.length() == 0) {
+        sendJsonError(400, "Не задано значение громкости.");
+        return;
+    }
+    for (size_t i = 0; i < value.length(); ++i) {
+        if (value[i] < '0' || value[i] > '9') {
+            sendJsonError(400, "Громкость должна быть числом от 0 до 25.");
+            return;
+        }
+    }
+
+    const int requestedVolume = value.toInt();
+    if (requestedVolume < 0 || requestedVolume > WEB_VOLUME_MAX) {
+        sendJsonError(400, "Громкость должна быть числом от 0 до 25.");
+        return;
+    }
+
+    currentVolume = static_cast<uint8_t>(requestedVolume);
+    audioEngine->setVolume(toAudioVolume(currentVolume));
+    // Persist only the final slider value, never every live movement update.
+    if (webServer.hasArg("save") && webServer.arg("save") == "1") {
+        preferences.putUChar("volume25", currentVolume);
+    }
+    sendJson(200, String("{\"volume\":") +
+                     String(static_cast<unsigned int>(currentVolume)) + "}");
+}
+
+void configureWebServer() {
+    webServer.on("/", HTTP_GET, handleRoot);
+    webServer.on("/api/v1/status", HTTP_GET, handleStatus);
+    webServer.on("/api/v1/networks", HTTP_GET, handleNetworkScan);
+    webServer.on("/api/v1/wifi", HTTP_POST, handleWiFiConnect);
+    webServer.on("/api/v1/volume", HTTP_POST, handleVolume);
+    webServer.onNotFound([]() {
+        webServer.sendHeader("Location", "/", true);
+        webServer.send(302, "text/plain", "");
+    });
+    webServer.on("/generate_204", HTTP_GET, handleRoot);
+    webServer.on("/hotspot-detect.html", HTTP_GET, handleRoot);
+    webServer.on("/connecttest.txt", HTTP_GET, handleRoot);
+    webServer.on("/ncsi.txt", HTTP_GET, handleRoot);
+    webServer.begin();
+    Serial.printf("[WEB] HTTP server listening on port %u\n", HTTP_PORT);
+}
+
+void serviceNetwork() {
+    if (dnsStarted) {
+        dnsServer.processNextRequest();
+    }
+    webServer.handleClient();
+
+    const uint32_t now = millis();
+    const bool connected = WiFi.status() == WL_CONNECTED;
+
+    if (connected) {
+        if (!reportedWiFiConnection) {
+            Serial.printf("[WiFi] Connected. IP: %s, RSSI: %d dBm\n",
+                          WiFi.localIP().toString().c_str(), WiFi.RSSI());
+            reportedWiFiConnection = true;
+        }
+        wasWiFiConnected = true;
+        lastWiFiError = "";
+
+        if (pendingWiFiCredentials) {
+            preferences.putString("ssid", pendingSSID);
+            preferences.putString("password", pendingPassword);
+            savedSSID = pendingSSID;
+            savedPassword = pendingPassword;
+            pendingSSID = "";
+            pendingPassword = "";
+            pendingWiFiCredentials = false;
+            lastWiFiError = "";
+            Serial.println("[WiFi] New network credentials saved to NVS");
+        }
+        return;
+    }
+
+    reportedWiFiConnection = false;
+    if (wasWiFiConnected) {
+        wasWiFiConnected = false;
+        nextWiFiAttemptAt = now + WIFI_CONNECT_TIMEOUT_MS;
+    }
+
+    if (pendingWiFiCredentials &&
+        static_cast<int32_t>(now - nextWiFiAttemptAt) >= 0) {
+        pendingWiFiCredentials = false;
+        pendingSSID = "";
+        pendingPassword = "";
+        WiFi.disconnect(false, false);
+        lastWiFiError =
+            "Не удалось подключиться. Проверьте пароль и доступность сети.";
+        nextWiFiAttemptAt = now + WIFI_RETRY_INTERVAL_MS;
+        Serial.println("[WiFi] Connection attempt timed out");
+    }
+
+    if (!setupAPActive && savedSSID.length() == 0 &&
+        static_cast<int32_t>(now - nextWiFiAttemptAt) >= 0) {
+        startSetupAccessPoint();
+    } else if (!setupAPActive && savedSSID.length() > 0 &&
+               static_cast<int32_t>(now - nextWiFiAttemptAt) >= 0) {
+        WiFi.disconnect(false, false);
+        startSetupAccessPoint();
+        nextWiFiAttemptAt = now + WIFI_RETRY_INTERVAL_MS;
+    } else if (setupAPActive && savedSSID.length() > 0 &&
+               !pendingWiFiCredentials &&
+               static_cast<int32_t>(now - nextWiFiAttemptAt) >= 0) {
+        beginStationConnection(savedSSID, savedPassword);
     }
 }
 
+void startRadioStream() {
+    if (audioEngine == nullptr || WiFi.status() != WL_CONNECTED) {
+        return;
+    }
+
+    Serial.printf("[RADIO] Connecting to %s\n", NASHE_RADIO_URL);
+    digitalWrite(AMPLIFIER_ENABLE_PIN, HIGH);
+
+    if (audioEngine->connecttohost(NASHE_RADIO_URL)) {
+        streamRequested = true;
+        Serial.println("[RADIO] Stream request accepted by audio library");
+    } else {
+        Serial.println("[RADIO] Could not start stream request");
+        digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
+        nextStreamAttemptAt = millis() + STREAM_RETRY_INTERVAL_MS;
+    }
+}
+
+void serviceRadio() {
+    const uint32_t now = millis();
+    const bool wifiConnected = WiFi.status() == WL_CONNECTED;
+
+    if (!wifiConnected) {
+        if (streamRequested) {
+            Serial.println("[WiFi] Connection lost; stopping current stream");
+            audioEngine->stopSong();
+            streamRequested = false;
+            digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
+            nextStreamAttemptAt = now + STREAM_RETRY_INTERVAL_MS;
+        }
+        return;
+    }
+
+    if (!streamRequested &&
+        static_cast<int32_t>(now - nextStreamAttemptAt) >= 0) {
+        startRadioStream();
+        if (!streamRequested) {
+            nextStreamAttemptAt = now + STREAM_RETRY_INTERVAL_MS;
+        }
+    }
+}
+}  // namespace
+
+void setup() {
+    Serial.begin(115200);
+    delay(250);
+    Serial.println();
+    Serial.println("InterRadio: Wi-Fi setup portal and radio web interface");
+
+    // The onboard RGB LED is an addressable WS2812-style device:
+    // send an explicit all-zero frame; pinMode(OUTPUT/LOW) is not sufficient.
+    rgbLedWrite(RGB_LED_PIN, 0, 0, 0);
+    Serial.printf("[POWER] Onboard RGB LED forced off on GPIO%u\n", RGB_LED_PIN);
+
+    printMemoryDiagnostics();
+
+    pinMode(AMPLIFIER_ENABLE_PIN, OUTPUT);
+    digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
+
+    Audio::audio_info_callback = onAudioInfo;
+    audioEngine = new Audio();
+    if (audioEngine == nullptr) {
+        Serial.println("[FATAL] Could not create Audio instance");
+        return;
+    }
+
+    if (!audioEngine->setPinout(I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN)) {
+        Serial.println("[FATAL] Audio I2S pin initialization failed");
+        return;
+    }
+
+    audioEngine->setConnectionTimeout(10000, 20000);
+
+    Serial.printf("[AUDIO] I2S BCLK=%u LRC=%u DOUT=%u, AMP_EN=%u\n",
+                  I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN,
+                  AMPLIFIER_ENABLE_PIN);
+    preferences.begin(SETTINGS_NAMESPACE, false);
+    savedSSID = preferences.getString("ssid", "");
+    savedPassword = preferences.getString("password", "");
+    if (preferences.isKey("volume25")) {
+        currentVolume = preferences.getUChar("volume25", DEFAULT_VOLUME);
+        if (currentVolume > WEB_VOLUME_MAX) {
+            currentVolume = DEFAULT_VOLUME;
+        }
+    } else if (preferences.isKey("volume")) {
+        // Migrate the previous 0..21 setting to the new 0..25 UI scale.
+        const uint8_t legacyVolume = preferences.getUChar("volume", 12);
+        currentVolume = static_cast<uint8_t>(
+            (static_cast<uint16_t>(legacyVolume) * WEB_VOLUME_MAX + 10) / 21);
+        if (currentVolume > WEB_VOLUME_MAX) {
+            currentVolume = DEFAULT_VOLUME;
+        }
+        preferences.putUChar("volume25", currentVolume);
+    } else {
+        currentVolume = DEFAULT_VOLUME;
+    }
+    audioEngine->setVolume(toAudioVolume(currentVolume));
+    Serial.printf("[AUDIO] Initial volume: %u/25 UI steps (%u/18 audio)\n",
+                  currentVolume, toAudioVolume(currentVolume));
+
+    WiFi.persistent(false);
+    WiFi.setSleep(false);
+
+    if (savedSSID.length() > 0) {
+        Serial.printf("[WiFi] Connecting to saved network '%s'\n",
+                      savedSSID.c_str());
+        WiFi.mode(WIFI_STA);
+        WiFi.setAutoReconnect(true);
+        WiFi.begin(savedSSID.c_str(), savedPassword.c_str());
+        nextWiFiAttemptAt = millis() + WIFI_CONNECT_TIMEOUT_MS;
+    } else {
+        Serial.println("[WiFi] No saved network; starting setup access point");
+        nextWiFiAttemptAt = millis();
+        startSetupAccessPoint();
+    }
+
+    configureWebServer();
+}
+
 void loop() {
-    delay(1000);
+    if (audioEngine != nullptr) {
+        audioEngine->loop();
+    }
+
+    serviceNetwork();
+
+    if (audioEngine != nullptr) {
+        serviceRadio();
+    }
+
+    vTaskDelay(1);
 }
