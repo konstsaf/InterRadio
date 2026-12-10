@@ -11,6 +11,14 @@ constexpr uint8_t CHANNEL_B_PIN = 12;
 constexpr uint32_t BUTTON_DEBOUNCE_MS = 30;
 constexpr uint32_t LONG_PRESS_MS = 800;
 
+enum class Event : uint8_t {
+  None,
+  RotateCW,
+  RotateCCW,
+  ButtonShort,
+  ButtonLong,
+};
+
 class Input {
  public:
   void begin() {
@@ -31,9 +39,26 @@ class Input {
         buttonStable_ == LOW ? "pressed" : "released");
   }
 
-  void service() {
-    serviceRotation();
-    serviceButton();
+  Event service() {
+    const Event rotationEvent = serviceRotation();
+    const Event buttonEvent = serviceButton();
+
+    if (pendingEvent_ != Event::None) {
+      const Event result = pendingEvent_;
+      pendingEvent_ = Event::None;
+      if (rotationEvent != Event::None) {
+        pendingEvent_ = rotationEvent;
+      } else if (buttonEvent != Event::None) {
+        pendingEvent_ = buttonEvent;
+      }
+      return result;
+    }
+
+    if (rotationEvent != Event::None && buttonEvent != Event::None) {
+      pendingEvent_ = buttonEvent;
+      return rotationEvent;
+    }
+    return rotationEvent != Event::None ? rotationEvent : buttonEvent;
   }
 
  private:
@@ -44,6 +69,7 @@ class Input {
   uint32_t buttonChangedAt_ = 0;
   uint32_t pressedAt_ = 0;
   bool longPressReported_ = false;
+  Event pendingEvent_ = Event::None;
 
   uint8_t readAB() const {
     const uint8_t a = digitalRead(CHANNEL_A_PIN) == HIGH ? 1U : 0U;
@@ -51,9 +77,9 @@ class Input {
     return static_cast<uint8_t>((a << 1) | b);
   }
 
-  void serviceRotation() {
-    // Polling avoids an interrupt handler and keeps the test isolated from
-    // the audio path. The transition table rejects invalid two-bit jumps.
+  Event serviceRotation() {
+    // Polling avoids an interrupt handler and keeps encoder handling out of
+    // the audio callback path. Invalid two-bit jumps are ignored.
     static const int8_t transitions[16] = {
         0, -1, 1, 0,
         1, 0, 0, -1,
@@ -68,14 +94,16 @@ class Input {
 
     if (rotationAccumulator_ >= 4) {
       rotationAccumulator_ = 0;
-      Serial.println("[ENCODER] CW");
-    } else if (rotationAccumulator_ <= -4) {
-      rotationAccumulator_ = 0;
-      Serial.println("[ENCODER] CCW");
+      return Event::RotateCW;
     }
+    if (rotationAccumulator_ <= -4) {
+      rotationAccumulator_ = 0;
+      return Event::RotateCCW;
+    }
+    return Event::None;
   }
 
-  void serviceButton() {
+  Event serviceButton() {
     const uint32_t now = millis();
     const int raw = digitalRead(BUTTON_PIN);
 
@@ -96,6 +124,7 @@ class Input {
         if (!longPressReported_) {
           Serial.printf("[ENCODER] BUTTON SHORT (%lu ms)\n",
                         static_cast<unsigned long>(duration));
+          return Event::ButtonShort;
         }
       }
     }
@@ -105,7 +134,9 @@ class Input {
       longPressReported_ = true;
       Serial.printf("[ENCODER] BUTTON LONG (%lu ms)\n",
                     static_cast<unsigned long>(now - pressedAt_));
+      return Event::ButtonLong;
     }
+    return Event::None;
   }
 };
 
