@@ -103,6 +103,9 @@ bool pendingWiFiCredentials = false;
 bool reportedWiFiConnection = false;
 bool wasWiFiConnected = false;
 bool streamRequested = false;
+bool radioStreamReady = false;
+String currentStreamTitle;
+String currentStreamStationName;
 bool firmwareUploadActive = false;
 bool firmwareUploadSucceeded = false;
 size_t firmwareUploadBytesReceived = 0;
@@ -215,6 +218,14 @@ bool initializeFilesystem() {
 void onAudioInfo(Audio::msg_t message) {
     const char* category = message.s != nullptr ? message.s : "audio";
     const char* detail = message.msg != nullptr ? message.msg : "";
+    if (strcmp(category, "streamtitle") == 0) {
+        currentStreamTitle = detail;
+    } else if (strcmp(category, "station_name") == 0) {
+        currentStreamStationName = detail;
+    } else if (strcmp(category, "info") == 0 &&
+               strcmp(detail, "stream ready") == 0) {
+        radioStreamReady = true;
+    }
     logEvent(category, detail);
 }
 
@@ -507,6 +518,8 @@ void handleFirmwareUploadStream() {
         if (audioEngine != nullptr && streamRequested) {
             audioEngine->stopSong();
             streamRequested = false;
+            radioStreamReady = false;
+            currentStreamTitle = "";
             digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
         }
 
@@ -881,20 +894,34 @@ void serviceEncoderControls() {
 }
 
 void serviceDisplay() {
-    if (!InterRadioDisplay::ready) {
-        return;
-    }
+    if (!InterRadioDisplay::ready) return;
 
     const uint32_t now = millis();
-    if (static_cast<int32_t>(now - nextDisplayUpdateAt) < 0) {
-        return;
-    }
+    if (static_cast<int32_t>(now - nextDisplayUpdateAt) < 0) return;
     nextDisplayUpdateAt = now + 500;
 
-    InterRadioDisplay::render(
-        stationSelectionMode ? String("> ") + previewStation().name
-                             : String(currentStation().name),
-        currentVolume, setupAPActive, setupSSID, setupPassword);
+    const bool connected = WiFi.status() == WL_CONNECTED;
+    const String address = setupAPActive
+                               ? WiFi.softAPIP().toString()
+                               : (connected ? WiFi.localIP().toString()
+                                            : String("NO NETWORK"));
+    const String networkState = setupAPActive ? "AP" :
+                                (connected ? "WiFi OK" : "WiFi OFF");
+    const String radioState = radioStreamReady ? "PLAY" :
+                              (streamRequested ? "WAIT" : "STOP");
+    const String status = address + "  " + networkState + "  " + radioState;
+
+    const char* catalogName = currentStation().name;
+    const String stationName =
+        (catalogName != nullptr && catalogName[0] != '\0')
+            ? String(catalogName)
+            : currentStreamStationName;
+    const String stationLine = stationSelectionMode
+                                   ? String("> ") + previewStation().name
+                                   : stationName;
+
+    InterRadioDisplay::render(status, stationLine, currentStreamTitle,
+                              currentVolume);
 }
 
 void startRadioStream() {
