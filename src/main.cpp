@@ -456,7 +456,7 @@ void setup() {
     // The onboard RGB LED is an addressable WS2812-style device:
     // send an explicit all-zero frame; pinMode(OUTPUT/LOW) is not sufficient.
     rgbLedWrite(RGB_LED_PIN, 0, 0, 0);
-    Serial.printf("[POWER] Onboard RGB LED forced off on GPIO%u\\n", RGB_LED_PIN);
+    Serial.printf("[POWER] Onboard RGB LED forced off on GPIO%u\n", RGB_LED_PIN);
 
     printMemoryDiagnostics();
 
