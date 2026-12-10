@@ -149,9 +149,18 @@ Encoder modes:
 
 Encoder handling includes switch debounce and direction validation. At boot the device starts in Normal mode.
 
+The encoder input driver polls the quadrature state from the main loop; it does not install GPIO interrupts or create another task. Invalid two-bit transitions are ignored. A full detent produces a rotation event. Button debounce is 30 ms; a press shorter than 800 ms produces a short-press event, while a held press produces one long-press event.
+
+Integrated control behavior:
+- In Normal mode, each detent changes the 0–25 user-facing volume by one step. The audio library volume is mapped to its supported 0–18 range. Encoder changes are saved to NVS one second after the last adjustment, avoiding a flash write for every detent.
+- A short press enters Station Selection. Rotation previews entries in catalog order; a short press confirms the preview and returns to Normal.
+- Five seconds without interaction exits Station Selection without changing the current station.
+- A long press is currently informational only and has no assigned action.
+- The initial catalog contains only the existing Наше Радио stream. Browsing additional stations becomes useful when more verified station entries are added; no stream URLs are fabricated.
+
 ### Encoder hardware smoke test
 
-The first encoder-only test uses GPIO10 (push button, active low), GPIO11 (channel A) and GPIO12 (channel B), all configured with internal pull-ups. The driver polls the quadrature state from the main loop; it does not install GPIO interrupts or create another task. Invalid two-bit transitions are ignored. A full detent is reported as `CW` or `CCW`. Button debounce is 30 ms; a press shorter than 800 ms is reported as `BUTTON SHORT`, while a held press is reported once as `BUTTON LONG`. Events are diagnostic only: this smoke-test stage does not change volume, station selection, settings or display state. Hardware validation is still required before integrating the controls.
+The encoder was physically validated on the ESP32-S3 board: clockwise/counter-clockwise rotation and short/long button presses were correctly reported over Serial. The same tested input driver now emits typed events consumed by the control state machine.
 
 ## 10. Battery measurement
 
