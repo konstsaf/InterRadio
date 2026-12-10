@@ -6,6 +6,14 @@
 #include <WiFi.h>
 #include "localization.h"
 
+// Font data is compiled from C translation units. Declare the symbols with
+// C linkage so the C++ renderer resolves the unmangled linker names.
+extern "C" {
+extern const uint8_t u8g2_font_n3310_small[];
+extern const uint8_t u8g2_font_n3310_big[];
+extern const uint8_t u8g2_font_n3310_small_bold[];
+}
+
 namespace InterRadioDisplay {
 
 constexpr uint8_t SDA_PIN = 8;
@@ -13,10 +21,6 @@ constexpr uint8_t SCL_PIN = 9;
 constexpr uint8_t I2C_ADDRESS = 0x3C;
 constexpr int16_t WIDTH = 128;
 constexpr int16_t HEIGHT = 64;
-
-extern const uint8_t u8g2_font_n3310_small[];
-extern const uint8_t u8g2_font_n3310_big[];
-extern const uint8_t u8g2_font_n3310_small_bold[];
 
 static U8G2_SSD1306_128X64_NONAME_F_HW_I2C display(
     U8G2_R0, U8X8_PIN_NONE);
