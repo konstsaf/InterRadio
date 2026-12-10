@@ -71,7 +71,7 @@ Missing keys fall back to the built-in `ru-RU` dictionary. Unknown keys are igno
 
 Version 1 is a compact fixed-cell bitmap font for the 128×64 monochrome display.
 
-- 8-byte header: ASCII magic `IRF1`; one-byte format version (`1`); one-byte glyph width (`6`); one-byte glyph height (`8`); two-byte little-endian glyph count.
+- 9-byte header: ASCII magic `IRF1`; one-byte format version (`1`); one-byte glyph width (`6`); one-byte glyph height (`8`); two-byte little-endian glyph count.
 - Each glyph record is 12 bytes: four-byte little-endian Unicode code point followed by eight row bytes.
 - In each row byte, bit 7 is the leftmost pixel; only the leftmost six bits are used.
 - Glyph records are sorted by code point and must not contain duplicates.
