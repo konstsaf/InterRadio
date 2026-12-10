@@ -4,6 +4,7 @@
 #include <U8g2lib.h>
 #include <Wire.h>
 #include <WiFi.h>
+#include "localization.h"
 
 namespace InterRadioDisplay {
 
@@ -39,39 +40,56 @@ inline bool begin() {
     return true;
 }
 
-inline String fitUtf8(const String& source, uint16_t maxWidth) {
-    String value = source;
-    display.setFont(u8g2_font_n3310_small);
-    while (value.length() > 0 &&
-           display.getUTF8Width(value.c_str()) > maxWidth) {
-        size_t cut = value.length() - 1;
-        while (cut > 0 &&
-               (static_cast<uint8_t>(value[cut]) & 0xC0) == 0x80) {
-            --cut;
-        }
-        value.remove(cut);
+inline uint32_t decodeUtf8(const char*& cursor) {
+    const uint8_t first = static_cast<uint8_t>(*cursor++);
+    if (first < 0x80) return first;
+    if ((first & 0xE0) == 0xC0) {
+        const uint8_t second = static_cast<uint8_t>(*cursor++);
+        return ((first & 0x1F) << 6) | (second & 0x3F);
     }
-    if (value != source && maxWidth >= 12) {
-        while (value.length() > 0 &&
-               display.getUTF8Width((value + "..").c_str()) > maxWidth) {
-            size_t cut = value.length() - 1;
-            while (cut > 0 &&
-                   (static_cast<uint8_t>(value[cut]) & 0xC0) == 0x80) {
-                --cut;
-            }
-            value.remove(cut);
-        }
-        value += "..";
+    if ((first & 0xF0) == 0xE0) {
+        const uint8_t second = static_cast<uint8_t>(*cursor++);
+        const uint8_t third = static_cast<uint8_t>(*cursor++);
+        return ((first & 0x0F) << 12) | ((second & 0x3F) << 6) |
+               (third & 0x3F);
     }
-    return value;
+    return '?';
 }
 
 inline void drawLine(const String& text, int16_t baseline,
                      uint16_t maxWidth, bool bold = false) {
     display.setFont(bold ? u8g2_font_n3310_small_bold
                          : u8g2_font_n3310_small);
-    const String fitted = fitUtf8(text, maxWidth);
-    display.drawUTF8(2, baseline, fitted.c_str());
+    const char* cursor = text.c_str();
+    int16_t x = 2;
+    while (*cursor != '\0' && x < static_cast<int16_t>(maxWidth)) {
+        const char* start = cursor;
+        const uint32_t cp = decodeUtf8(cursor);
+        const String symbol(start, static_cast<unsigned int>(cursor - start));
+        if (cp <= 0x7E || (cp >= 0x0400 && cp <= 0x045F)) {
+            const int16_t width = display.getUTF8Width(symbol.c_str());
+            if (width > 0) {
+                if (x + width > static_cast<int16_t>(maxWidth)) break;
+                display.drawUTF8(x, baseline, symbol.c_str());
+                x += width;
+                continue;
+            }
+        }
+
+        // Installed locale fonts remain available for scripts not present in
+        // the compact built-in Latin/Cyrillic face.
+        uint8_t rows[8] = {};
+        if (InterRadioLocalization::glyph(cp, rows)) {
+            for (uint8_t row = 0; row < 8; ++row) {
+                for (uint8_t column = 0; column < 6; ++column) {
+                    if ((rows[row] & (0x80 >> column)) != 0) {
+                        display.drawPixel(x + column, baseline - 7 + row);
+                    }
+                }
+            }
+        }
+        x += 6;
+    }
 }
 
 inline void render(const String& status, const String& station,
