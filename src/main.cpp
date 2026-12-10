@@ -513,6 +513,7 @@ void handleFirmwareUploadStream() {
         }
 
         firmwareUploadActive = true;
+        logEvent("OTA", String("Firmware upload started: ") + upload.filename);
         Serial.printf("[OTA] Receiving firmware: %s\n", upload.filename.c_str());
         return;
     }
@@ -551,12 +552,14 @@ void handleFirmwareUploadStream() {
                 const bool finalized = Update.end(true);
                 if (finalized) {
                     firmwareUploadSucceeded = true;
+                    logEvent("OTA", String("Firmware image validated; bytes received: ") + String(bytesReceived));
                     Serial.printf("[OTA] Firmware accepted: %lu bytes\n",
                                   static_cast<unsigned long>(bytesReceived));
                 } else {
                     const int updateError = Update.getError();
                     firmwareUploadError =
                         String("Образ не прошёл проверку: ") + Update.errorString();
+                    logEvent("ERROR", String("OTA finalization failed: ") + Update.errorString());
                     logEvent("ERROR", String("OTA finalization failed: ") + Update.errorString());
                     Serial.printf(
                         "[OTA] Finalization failed: error=%d (%s), received=%lu\n",
@@ -594,6 +597,7 @@ void handleFirmwareUploadComplete() {
     }
 
     sendJson(200, "{\"updated\":true,\"restarting\":true}");
+    logEvent("OTA", "Update complete; restarting device");
     Serial.println("[OTA] Update complete; restarting device");
     delay(1200);
     ESP.restart();
@@ -631,6 +635,8 @@ void serviceNetwork() {
 
     if (connected) {
         if (!reportedWiFiConnection) {
+            logEvent("WIFI", String("Connected; IP: ") + WiFi.localIP().toString() +
+                                 ", RSSI: " + String(WiFi.RSSI()) + " dBm");
             Serial.printf("[WiFi] Connected. IP: %s, RSSI: %d dBm\n",
                           WiFi.localIP().toString().c_str(), WiFi.RSSI());
             reportedWiFiConnection = true;
@@ -666,6 +672,7 @@ void serviceNetwork() {
         WiFi.disconnect(false, false);
         lastWiFiError =
             "Не удалось подключиться. Проверьте пароль и доступность сети.";
+        logEvent("ERROR", "Wi-Fi connection attempt timed out");
         logEvent("ERROR", "Wi-Fi connection attempt timed out");
         nextWiFiAttemptAt = now + WIFI_RETRY_INTERVAL_MS;
         Serial.println("[WiFi] Connection attempt timed out");
