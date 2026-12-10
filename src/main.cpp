@@ -211,7 +211,7 @@ bool initializeFilesystem() {
 void onAudioInfo(Audio::msg_t message) {
     const char* category = message.s != nullptr ? message.s : "audio";
     const char* detail = message.msg != nullptr ? message.msg : "";
-    Serial.printf("[AUDIO][%s] %s\n", category, detail);
+    logEvent(category, detail);
 }
 
 String jsonEscape(const String& value) {
