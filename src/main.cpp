@@ -9,6 +9,8 @@
 #include <WebServer.h>
 #include <Update.h>
 #include <WiFi.h>
+#include <LittleFS.h>
+#include <esp_partition.h>
 
 #include "web_ui.h"
 
@@ -123,6 +125,63 @@ void printMemoryDiagnostics() {
                   static_cast<unsigned int>(ESP.getFreePsram()));
     Serial.printf("  Free heap: %u bytes\n",
                   static_cast<unsigned int>(ESP.getFreeHeap()));
+}
+
+bool initializeFilesystem() {
+    constexpr char PARTITION_LABEL[] = "spiffs";
+
+    if (LittleFS.begin(false, "/littlefs", 10, PARTITION_LABEL)) {
+        Serial.printf("[FS] LittleFS mounted: %u/%u bytes used\n",
+                      static_cast<unsigned int>(LittleFS.usedBytes()),
+                      static_cast<unsigned int>(LittleFS.totalBytes()));
+        return true;
+    }
+
+    Serial.println("[FS] LittleFS mount failed; checking whether the partition is blank");
+    const esp_partition_t* partition = esp_partition_find_first(
+        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, PARTITION_LABEL);
+    if (partition == nullptr) {
+        Serial.println("[FS] ERROR: filesystem partition 'spiffs' not found");
+        return false;
+    }
+
+    // Formatting is allowed only for a completely erased partition. A failed
+    // mount of a non-empty partition must never destroy potentially recoverable
+    // language packs.
+    uint8_t buffer[256];
+    for (size_t offset = 0; offset < partition->size; offset += sizeof(buffer)) {
+        const size_t chunkSize =
+            (partition->size - offset) < sizeof(buffer)
+                ? partition->size - offset
+                : sizeof(buffer);
+        if (esp_partition_read(partition, offset, buffer, chunkSize) != ESP_OK) {
+            Serial.println("[FS] ERROR: could not inspect filesystem partition");
+            return false;
+        }
+        for (size_t i = 0; i < chunkSize; ++i) {
+            if (buffer[i] != 0xFF) {
+                Serial.println(
+                    "[FS] Non-empty partition is not formatted as LittleFS; "
+                    "leaving it untouched");
+                return false;
+            }
+        }
+    }
+
+    Serial.println("[FS] Blank partition detected; formatting it once as LittleFS");
+    if (!LittleFS.format()) {
+        Serial.println("[FS] ERROR: LittleFS format failed");
+        return false;
+    }
+    if (!LittleFS.begin(false, "/littlefs", 10, PARTITION_LABEL)) {
+        Serial.println("[FS] ERROR: LittleFS mount failed after initialization");
+        return false;
+    }
+
+    Serial.printf("[FS] LittleFS initialized: %u/%u bytes used\n",
+                  static_cast<unsigned int>(LittleFS.usedBytes()),
+                  static_cast<unsigned int>(LittleFS.totalBytes()));
+    return true;
 }
 
 void onAudioInfo(Audio::msg_t message) {
@@ -772,6 +831,10 @@ void setup() {
                   I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN,
                   AMPLIFIER_ENABLE_PIN);
     preferences.begin(SETTINGS_NAMESPACE, false);
+    const bool filesystemReady = initializeFilesystem();
+    if (!filesystemReady) {
+        Serial.println("[FS] Localization resources unavailable; built-in fallback will be used");
+    }
     savedSSID = preferences.getString("ssid", "");
     savedPassword = preferences.getString("password", "");
     if (preferences.isKey("volume25")) {
