@@ -90,19 +90,22 @@ The selected station is committed when the user confirms selection or when a web
 
 ## 7. OTA update design
 
-GitHub Releases are the initial distribution source. A release manifest identifies the firmware version, target board, binary asset, size and SHA-256 digest.
+Two independent firmware sources are supported:
 
-Update flow:
-1. Fetch and validate the release manifest over HTTPS.
-2. Confirm target compatibility and available OTA partition capacity.
-3. Download the image to the inactive OTA partition.
-4. Verify the complete image against the manifest digest.
+- **GitHub Releases:** a release manifest identifies the firmware version, target board, binary asset, size and SHA-256 digest. The device fetches the manifest and image over HTTPS.
+- **Local computer:** the user uploads a firmware `.bin` file through the device web interface. This path must work without internet access, including while connected to the device's setup AP.
+
+Both sources use the same validation and installation pipeline:
+1. Receive the image and validate its format, target compatibility and size.
+2. Confirm available OTA partition capacity.
+3. Write the image to the inactive OTA partition.
+4. Verify image integrity (using the release manifest digest for GitHub downloads and an appropriate integrity check for local uploads).
 5. Mark the image for boot and restart.
 6. Confirm successful startup; otherwise use the configured rollback mechanism where supported.
 
-The partition table must reserve two OTA application slots and a filesystem area. Bootloader rollback support and secure boot / signed-manifest policy must be evaluated before calling OTA production-safe. A checksum detects corruption but does not by itself authenticate a publisher.
+The partition table must reserve two OTA application slots and a filesystem area. Bootloader rollback support and secure boot / signed-manifest policy must be evaluated before calling OTA production-safe. A checksum detects corruption but does not by itself authenticate a publisher. Any signing policy must preserve the owner's ability to install self-built firmware, consistent with the project's GPL-3.0 licensing obligations.
 
-The web UI reports update availability, progress, result and recovery state. Do not interrupt power or erase the currently working image during download.
+The web UI reports source, progress, result and recovery state. Do not interrupt power or erase the currently working image during download.
 
 ## 8. Audio path and equalizer
 
