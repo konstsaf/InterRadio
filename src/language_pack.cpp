@@ -179,7 +179,7 @@ bool validUtf8(const char* value) {
         }
         ++p;
         for (size_t i = 0; i < continuation; ++i) {
-            if ((p[i] & 0xC0) != 0x80) return false;
+            if (p[i] == 0 || (p[i] & 0xC0) != 0x80) return false;
             codepoint = (codepoint << 6) | (p[i] & 0x3F);
         }
         if ((continuation == 2 && codepoint < 0x800) ||
