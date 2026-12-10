@@ -76,7 +76,7 @@ Network Manager supports:
 - AP setup mode when saved Wi-Fi is unavailable;
 - status reporting (IP, SSID, RSSI, connection state).
 
-The setup AP uses a generated 10-digit numeric password. Its SSID, password and setup URL are printed to Serial during provisioning; OLED presentation is still pending. The AP remains available while the user configures and tests a new STA connection. The web UI is reachable in both AP and STA modes. The first implementation uses the Arduino core HTTP server, wildcard DNS for captive-portal-style redirects, and a firmware-embedded responsive page (PROGMEM), so setup works without an internet connection or filesystem mount. A versioned JSON API reports status, scans nearby networks asynchronously, accepts Wi-Fi credentials and controls volume. Web volume changes are stored in NVS. Credentials are stored in NVS only after a successful connection; failed attempts leave the setup AP available. Network scanning is disabled while connected to protect active radio playback.
+The setup AP uses a generated 10-digit numeric password. Its SSID, password and setup URL are printed to Serial during provisioning; OLED presentation is still pending. The AP remains available while the user configures and tests a new STA connection. The web UI is reachable in both AP and STA modes. The first implementation uses the Arduino core HTTP server, wildcard DNS for captive-portal-style redirects, and a firmware-embedded responsive page (PROGMEM), so setup works without an internet connection or filesystem mount. A versioned JSON API reports status, scans nearby networks asynchronously, accepts Wi-Fi credentials and controls volume. The web slider exposes 25 steps (0–100%, 4% per step), mapped to the tested audio-library range 0–18; the firmware clamps the effective output to 18. Slider movement updates playback live with a short debounce, while only the final value on release is persisted to NVS. Credentials are stored in NVS only after a successful connection; failed attempts leave the setup AP available. Network scanning is disabled while connected to protect active radio playback.
 
 The web application is a responsive, minimal interface with Management and Settings sections. The browser communicates with a versioned JSON API. API handlers validate all inputs, enforce bounds, and send commands to the application controller. They must not call audio or storage internals directly.
 
@@ -88,7 +88,7 @@ Use NVS for small critical configuration (Wi-Fi credentials, selected station id
 
 Settings format must be versioned and support safe defaults and migration. Write critical updates atomically where possible.
 
-Volume persistence is debounced: after the volume has remained unchanged for five seconds, persist the new value. Do not write flash on every encoder movement.
+Volume persistence is deferred: do not write flash for every encoder detent or live web-slider update. The web UI persists the final value on slider release; local encoder changes are persisted after a quiet interval. The web scale is 0–25 (4% per step), mapped proportionally to the tested audio-library range 0–18; values above 18 are not used.
 
 The selected station is committed when the user confirms selection or when a web command successfully changes it. At boot, restore it and attempt playback automatically.
 
