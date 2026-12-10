@@ -141,7 +141,7 @@ String jsonEscape(const String& value) {
             case '\\': escaped += "\\\\"; break;
             case '\b': escaped += "\\b"; break;
             case '\f': escaped += "\\f"; break;
-            case '\n': escaped += "\\n"; break;
+            case '\n': escaped += "\n"; break;
             case '\r': escaped += "\\r"; break;
             case '\t': escaped += "\\t"; break;
             default:
@@ -404,12 +404,12 @@ void handleFirmwareUploadStream() {
         if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
             firmwareUploadError = String("Не удалось начать обновление: ") +
                                   Update.errorString();
-            Serial.printf("[OTA] Begin failed: %s\\n", Update.errorString());
+            Serial.printf("[OTA] Begin failed: %s\n", Update.errorString());
             return;
         }
 
         firmwareUploadActive = true;
-        Serial.printf("[OTA] Receiving firmware: %s\\n", upload.filename.c_str());
+        Serial.printf("[OTA] Receiving firmware: %s\n", upload.filename.c_str());
         return;
     }
 
@@ -422,7 +422,7 @@ void handleFirmwareUploadStream() {
         if (written != upload.currentSize) {
             firmwareUploadError = String("Ошибка записи прошивки: ") +
                                   Update.errorString();
-            Serial.printf("[OTA] Write failed: %s\\n", Update.errorString());
+            Serial.printf("[OTA] Write failed: %s\n", Update.errorString());
         }
         return;
     }
@@ -431,12 +431,12 @@ void handleFirmwareUploadStream() {
         if (firmwareUploadActive && firmwareUploadError.length() == 0) {
             if (Update.end(true)) {
                 firmwareUploadSucceeded = true;
-                Serial.printf("[OTA] Firmware accepted: %u bytes\\n",
+                Serial.printf("[OTA] Firmware accepted: %u bytes\n",
                               static_cast<unsigned int>(upload.totalSize));
             } else {
                 firmwareUploadError = String("Образ не прошёл проверку: ") +
                                       Update.errorString();
-                Serial.printf("[OTA] Finalization failed: %s\\n",
+                Serial.printf("[OTA] Finalization failed: %s\n",
                               Update.errorString());
             }
         } else if (firmwareUploadActive) {
