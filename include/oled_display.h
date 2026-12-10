@@ -53,6 +53,13 @@ inline uint32_t decodeUtf8(const char*& cursor) {
         return ((first & 0x0F) << 12) | ((second & 0x3F) << 6) |
                (third & 0x3F);
     }
+    if ((first & 0xF8) == 0xF0) {
+        const uint8_t second = static_cast<uint8_t>(*cursor++);
+        const uint8_t third = static_cast<uint8_t>(*cursor++);
+        const uint8_t fourth = static_cast<uint8_t>(*cursor++);
+        return ((first & 0x07) << 18) | ((second & 0x3F) << 12) |
+               ((third & 0x3F) << 6) | (fourth & 0x3F);
+    }
     return '?';
 }
 
@@ -113,7 +120,8 @@ inline void render(const String& status, const String& station,
     // uses four. The level bar fills the remaining width of the same row.
     const uint8_t boundedVolume = volume > 25 ? 25 : volume;
     const uint8_t percent = static_cast<uint8_t>(boundedVolume * 4);
-    const String percentText = String(percent) + "%";
+    const String percentText = (percent < 10 ? String(" ") : String("")) +
+                               String(percent) + "%";
     display.setFont(u8g2_font_n3310_small_bold);
     display.drawUTF8(2, 62, percentText.c_str());
 
