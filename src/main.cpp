@@ -296,6 +296,7 @@ void startSetupAccessPoint() {
 
     setupAPActive = true;
     dnsStarted = dnsServer.start(53, "*", WiFi.softAPIP());
+    logEvent("WIFI", String("Setup AP started: ") + setupSSID);
 
     Serial.println("[WiFi] Setup access point is ready");
     Serial.printf("[WiFi] AP SSID: %s\n", setupSSID.c_str());
@@ -313,6 +314,7 @@ void beginStationConnection(const String& ssid, const String& password) {
     WiFi.disconnect(false, false);
     WiFi.begin(ssid.c_str(), password.c_str());
     nextWiFiAttemptAt = millis() + WIFI_CONNECT_TIMEOUT_MS;
+    logEvent("WIFI", String("Connecting to network: ") + ssid);
 
     Serial.printf("[WiFi] Connecting to network '%s'\n", ssid.c_str());
 }
@@ -555,6 +557,7 @@ void handleFirmwareUploadStream() {
                     const int updateError = Update.getError();
                     firmwareUploadError =
                         String("Образ не прошёл проверку: ") + Update.errorString();
+                    logEvent("ERROR", String("OTA finalization failed: ") + Update.errorString());
                     Serial.printf(
                         "[OTA] Finalization failed: error=%d (%s), received=%lu\n",
                         updateError, Update.errorString(),
@@ -663,6 +666,7 @@ void serviceNetwork() {
         WiFi.disconnect(false, false);
         lastWiFiError =
             "Не удалось подключиться. Проверьте пароль и доступность сети.";
+        logEvent("ERROR", "Wi-Fi connection attempt timed out");
         nextWiFiAttemptAt = now + WIFI_RETRY_INTERVAL_MS;
         Serial.println("[WiFi] Connection attempt timed out");
     }
@@ -873,6 +877,7 @@ void setup() {
                   I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN,
                   AMPLIFIER_ENABLE_PIN);
     preferences.begin(SETTINGS_NAMESPACE, false);
+    logEvent("BOOT", "Firmware startup; web diagnostics enabled");
     filesystemReady = initializeFilesystem();
     if (!filesystemReady) {
         logEvent("WARN", "LittleFS unavailable; built-in localization fallback will be used");
