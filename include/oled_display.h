@@ -14,8 +14,8 @@ constexpr uint8_t I2C_ADDRESS = 0x3C;
 constexpr int16_t WIDTH = 128;
 constexpr int16_t HEIGHT = 64;
 
-inline Adafruit_SSD1306 display(WIDTH, HEIGHT, &Wire, -1);
-inline bool ready = false;
+static Adafruit_SSD1306 display(WIDTH, HEIGHT, &Wire, -1);
+static bool ready = false;
 
 inline bool begin() {
     Wire.begin(SDA_PIN, SCL_PIN);
