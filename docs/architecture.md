@@ -149,6 +149,10 @@ Encoder modes:
 
 Encoder handling includes switch debounce and direction validation. At boot the device starts in Normal mode.
 
+### Encoder hardware smoke test
+
+The first encoder-only test uses GPIO10 (push button, active low), GPIO11 (channel A) and GPIO12 (channel B), all configured with internal pull-ups. The driver polls the quadrature state from the main loop; it does not install GPIO interrupts or create another task. Invalid two-bit transitions are ignored. A full detent is reported as `CW` or `CCW`. Button debounce is 30 ms; a press shorter than 800 ms is reported as `BUTTON SHORT`, while a held press is reported once as `BUTTON LONG`. Events are diagnostic only: this smoke-test stage does not change volume, station selection, settings or display state. Hardware validation is still required before integrating the controls.
+
 ## 10. Battery measurement
 
 Read the divider output on GPIO7 using calibrated ADC conversion. Convert ADC reading to battery voltage using the actual divider ratio and measured reference behavior.
