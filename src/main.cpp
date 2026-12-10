@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <esp32-hal-rgb-led.h>
 #include <Audio.h>
 #include <DNSServer.h>
 #include <esp_random.h>
@@ -13,6 +14,13 @@ constexpr uint8_t I2S_BCLK_PIN = 4;
 constexpr uint8_t I2S_LRC_PIN = 5;
 constexpr uint8_t I2S_DOUT_PIN = 6;
 constexpr uint8_t AMPLIFIER_ENABLE_PIN = 14;
+
+// ESP32-S3-DevKitC-1 v1.0 / current N16R8 board profile.
+// Some DevKitC-1 v1.1 revisions wire the RGB LED to GPIO38 instead.
+#ifndef INTER_RADIO_RGB_LED_PIN
+#define INTER_RADIO_RGB_LED_PIN 48
+#endif
+constexpr uint8_t RGB_LED_PIN = INTER_RADIO_RGB_LED_PIN;
 
 constexpr uint8_t DEFAULT_VOLUME = 12;  // ESP32-audioI2S range: 0..21
 constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 25000;
@@ -444,6 +452,11 @@ void setup() {
     delay(250);
     Serial.println();
     Serial.println("InterRadio: Wi-Fi setup portal and radio web interface");
+
+    // The onboard RGB LED is an addressable WS2812-style device:
+    // send an explicit all-zero frame; pinMode(OUTPUT/LOW) is not sufficient.
+    rgbLedWrite(RGB_LED_PIN, 0, 0, 0);
+    Serial.printf("[POWER] Onboard RGB LED forced off on GPIO%u\\n", RGB_LED_PIN);
 
     printMemoryDiagnostics();
 
