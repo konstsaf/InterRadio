@@ -437,8 +437,10 @@ void handleFirmwareUploadStream() {
                 Serial.printf("[OTA] Firmware accepted: %u bytes\n",
                               static_cast<unsigned int>(upload.totalSize));
             } else {
-                firmwareUploadError = String("Образ не прошёл проверку: ") +
-                                      Update.errorString();
+                if (firmwareUploadError.length() == 0) {
+                    firmwareUploadError = String("Образ не прошёл проверку: ") +
+                                          Update.errorString();
+                }
                 Serial.printf("[OTA] Finalization failed: %s\n",
                               Update.errorString());
             }
