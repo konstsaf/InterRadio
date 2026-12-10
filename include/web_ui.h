@@ -73,7 +73,20 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <h2>Часы и часовой пояс</h2>
 <p>Время синхронизируется через NTP при подключении к Wi-Fi. Укажите часовой пояс в формате POSIX TZ; настройка сохраняется в памяти устройства.</p>
 <form id="timezone-form">
-<label for="timezone">Часовой пояс (POSIX TZ)</label>
+<label for="timezone-preset">Выберите часовой пояс</label>
+<select id="timezone-preset" aria-label="Предустановленный часовой пояс">
+<option value="UTC0">UTC</option>
+<option value="EST5EDT,M3.2.0/2,M11.1.0/2">Торонто / Нью-Йорк</option>
+<option value="CST6CDT,M3.2.0/2,M11.1.0/2">Чикаго</option>
+<option value="MST7MDT,M3.2.0/2,M11.1.0/2">Денвер</option>
+<option value="PST8PDT,M3.2.0/2,M11.1.0/2">Ванкувер / Лос-Анджелес</option>
+<option value="GMT0BST,M3.5.0/1,M10.5.0/2">Лондон</option>
+<option value="CET-1CEST,M3.5.0,M10.5.0/3">Берлин / Центральная Европа</option>
+<option value="MSK-3">Москва</option>
+<option value="JST-9">Токио</option>
+<option value="custom">Другой (POSIX TZ)</option>
+</select>
+<label for="timezone">Правило часового пояса (для режима «Другой»)</label>
 <input id="timezone" name="timezone" maxlength="48" required value="UTC0" autocomplete="off" spellcheck="false" placeholder="EST5EDT,M3.2.0/2,M11.1.0/2">
 <p class="hint">Примеры: UTC — <code>UTC0</code>; Торонто — <code>EST5EDT,M3.2.0/2,M11.1.0/2</code>; Москва — <code>MSK-3</code>; Лондон — <code>GMT0BST,M3.5.0/1,M10.5.0/2</code>.</p>
 <div class="actions"><button class="primary" id="timezone-save" type="submit">Сохранить часовой пояс</button><span class="hint" id="timezone-state">Текущее значение загружается…</span></div>
@@ -243,7 +256,12 @@ async function refreshStatus(){
   $('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';
   $('wifi-rssi').textContent=connected?s.rssi+' dBm':'—';
   $('ap-state').textContent=s.apActive?s.apSsid+' · '+s.apIp:tr('web.disabled','Выключена');
-  if(document.activeElement!==$('timezone'))$('timezone').value=s.timezone||'UTC0';
+  if(document.activeElement!==$('timezone')){
+   $('timezone').value=s.timezone||'UTC0';
+   const preset=$('timezone-preset');
+   const known=Array.from(preset.options).some(o=>o.value!=='custom'&&o.value===(s.timezone||'UTC0'));
+   preset.value=known?(s.timezone||'UTC0'):'custom';
+  }
   $('timezone-state').textContent='Сохранено: '+(s.timezone||'UTC0');
   $('net-status').textContent=s.connecting?tr('web.connecting','Подключение…'):state;
   $('net-ssid').textContent=s.ssid||'—';$('net-ip').textContent=s.ip||'—';
@@ -251,6 +269,11 @@ async function refreshStatus(){
   if(s.error)message(s.error,true);
  }catch(e){$('wifi-state').textContent=tr('web.no.connection','Нет связи')}
 }
+$('timezone-preset').addEventListener('change',()=>{
+ const value=$('timezone-preset').value;
+ if(value!=='custom'){$('timezone').value=value;$('timezone').focus()}
+ else{$('timezone').focus();$('timezone').select()}
+});
 $('timezone-form').addEventListener('submit',async e=>{
  e.preventDefault();
  const button=$('timezone-save'), output=$('timezone-message');
