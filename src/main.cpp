@@ -495,6 +495,7 @@ void handleFirmwareUploadStream() {
         filename.toLowerCase();
         if (!filename.endsWith(".bin")) {
             firmwareUploadError = "Выберите бинарный файл прошивки с расширением .bin.";
+            logEvent("ERROR", "OTA rejected: filename is not .bin");
             Serial.println("[OTA] Rejected upload: filename is not .bin");
             return;
         }
@@ -508,6 +509,7 @@ void handleFirmwareUploadStream() {
         if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
             firmwareUploadError = String("Не удалось начать обновление: ") +
                                   Update.errorString();
+            logEvent("ERROR", String("OTA begin failed: ") + Update.errorString());
             Serial.printf("[OTA] Begin failed: %s\n", Update.errorString());
             return;
         }
@@ -527,6 +529,7 @@ void handleFirmwareUploadStream() {
         if (written != upload.currentSize) {
             firmwareUploadError = String("Ошибка записи прошивки: ") +
                                   Update.errorString();
+            logEvent("ERROR", String("OTA write failed: ") + Update.errorString());
             Serial.printf("[OTA] Write failed: %s\n", Update.errorString());
         } else {
             firmwareUploadBytesReceived += written;
@@ -540,6 +543,9 @@ void handleFirmwareUploadStream() {
                 firmwareUploadBytesReceived != upload.totalSize) {
                 firmwareUploadError =
                     "Размер принятого файла не совпадает с объёмом полученных данных.";
+                logEvent("ERROR", String("OTA upload size mismatch; received ") +
+                                     String(firmwareUploadBytesReceived) +
+                                     ", expected " + String(upload.totalSize));
                 Serial.printf(
                     "[OTA] Upload size mismatch: received=%lu, expected=%lu\n",
                     static_cast<unsigned long>(firmwareUploadBytesReceived),
@@ -581,6 +587,7 @@ void handleFirmwareUploadStream() {
         firmwareUploadActive = false;
         firmwareUploadSucceeded = false;
         firmwareUploadError = "Загрузка файла была прервана.";
+        logEvent("WARN", "OTA upload aborted");
         Serial.println("[OTA] Upload aborted");
     }
 }
