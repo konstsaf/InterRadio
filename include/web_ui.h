@@ -22,7 +22,7 @@ main{width:min(960px,calc(100% - 32px));margin:28px auto 60px}
 h1{font-size:clamp(24px,4vw,34px);line-height:1.15;margin:0 0 9px}h2{font-size:19px;margin:0 0 16px}p{margin:0;color:var(--muted)}.eyebrow{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;margin-bottom:9px}
 .statrow{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line)}.statrow:last-child{border:0}.statrow span:first-child{color:var(--muted)}.value{font-weight:650;text-align:right;overflow-wrap:anywhere}
 .statusdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#8b98aa;margin-right:8px}.statusdot.ok{background:var(--accent);box-shadow:0 0 12px #54d6b277}.statusdot.warn{background:#f2bd65}
-label{display:block;font-size:13px;color:var(--muted);margin:15px 0 7px}input{width:100%;background:#0d1727;border:1px solid #344761;border-radius:10px;padding:12px 13px;color:var(--text);font:inherit;outline:none}input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #54d6b222}
+label{display:block;font-size:13px;color:var(--muted);margin:15px 0 7px}input{width:100%;background:#0d1727;border:1px solid #344761;border-radius:10px;padding:12px 13px;color:var(--text);font:inherit;outline:none}input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #54d6b222}select{width:100%;background:#0d1727;border:1px solid #344761;border-radius:10px;padding:12px 13px;color:var(--text);font:inherit}
 button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;font-weight:750;padding:12px 17px;border-radius:10px;cursor:pointer}.secondary{background:var(--panel2);border:1px solid #3a506d;color:var(--text);padding:9px 13px;border-radius:10px;cursor:pointer}.primary:disabled,.secondary:disabled{opacity:.5;cursor:wait}
 .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}.hint{font-size:13px;margin-top:12px}.message{margin-top:14px;padding:11px 13px;border-radius:10px;background:#102b29;color:#aaf0dc;font-size:14px;display:none}.message.error{background:#351d29;color:#ffc0c5}
 .network-list{margin-top:12px;display:grid;gap:8px}.network{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:#101a2a;color:var(--text);cursor:pointer}.network:hover{border-color:#6686a8}.network small{color:var(--muted)}
@@ -32,83 +32,90 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 </style>
 </head>
 <body>
-<header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><span class="badge" id="top-state">Запуск…</span></header>
+<header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><span class="badge" id="top-state" data-i18n="web.starting">Запуск…</span></header>
 <main>
-<div class="tabs"><button class="tab active" data-tab="radio">Радио</button><button class="tab" data-tab="network">Wi-Fi и сеть</button><button class="tab" data-tab="firmware">Обновление</button><button class="tab" data-tab="diagnostics">Диагностика</button><button class="tab" data-tab="languages">Языки</button></div>
+<div class="tabs"><button class="tab active" data-tab="radio" data-i18n="web.tab.radio">Радио</button><button class="tab" data-tab="network" data-i18n="web.tab.network">Wi-Fi и сеть</button><button class="tab" data-tab="firmware" data-i18n="web.tab.firmware">Обновление</button><button class="tab" data-tab="diagnostics" data-i18n="web.tab.diagnostics">Диагностика</button><button class="tab" data-tab="languages" data-i18n="web.tab.languages">Языки</button></div>
 <section id="radio" class="grid">
 <div class="card">
-<div class="eyebrow">Сейчас</div><h1 id="station">InterRadio</h1><p id="track">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
-<div class="volume"><label for="volume" style="margin:0">Громкость</label><input id="volume" type="range" min="0" max="25" step="1" value="12"><strong id="volume-value">48%</strong></div>
-<div class="hint">Управление воспроизведением и каталог станций появятся здесь по мере подключения соответствующих функций.</div>
+<div class="eyebrow" data-i18n="web.now">Сейчас</div><h1 id="station">InterRadio</h1><p id="track" data-i18n="web.track.waiting">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
+<div class="volume"><label for="volume" style="margin:0" data-i18n="web.volume">Громкость</label><input id="volume" type="range" min="0" max="25" step="1" value="12"><strong id="volume-value">48%</strong></div>
+<div class="hint" data-i18n="web.radio.hint">Управление воспроизведением и каталог станций появятся здесь по мере подключения соответствующих функций.</div>
 </div>
-<div class="card"><h2>Состояние устройства</h2>
-<div class="statrow"><span>Wi-Fi</span><span class="value" id="wifi-state">Проверка…</span></div>
-<div class="statrow"><span>Сеть</span><span class="value" id="wifi-ssid">—</span></div>
-<div class="statrow"><span>IP-адрес</span><span class="value" id="wifi-ip">—</span></div>
-<div class="statrow"><span>Уровень сигнала</span><span class="value" id="wifi-rssi">—</span></div>
-<div class="statrow"><span>Точка настройки</span><span class="value" id="ap-state">—</span></div>
-<button class="secondary" style="margin-top:15px" onclick="showTab('network')">Настроить Wi-Fi</button>
+<div class="card"><h2 data-i18n="web.device.state">Состояние устройства</h2>
+<div class="statrow"><span data-i18n="web.wifi">Wi-Fi</span><span class="value" id="wifi-state">Проверка…</span></div>
+<div class="statrow"><span data-i18n="web.network">Сеть</span><span class="value" id="wifi-ssid">—</span></div>
+<div class="statrow"><span data-i18n="web.ip">IP-адрес</span><span class="value" id="wifi-ip">—</span></div>
+<div class="statrow"><span data-i18n="web.signal">Уровень сигнала</span><span class="value" id="wifi-rssi">—</span></div>
+<div class="statrow"><span data-i18n="web.access.point">Точка настройки</span><span class="value" id="ap-state">—</span></div>
+<button class="secondary" style="margin-top:15px" onclick="showTab('network')" data-i18n="web.configure.wifi">Настроить Wi-Fi</button>
 </div>
 </section>
 <section id="network" class="grid hidden">
 <div class="card">
-<div class="eyebrow">Подключение к сети</div><h1>Настройка Wi-Fi</h1><p>Выберите домашнюю сеть и введите пароль. После успешного подключения параметры сохранятся в памяти устройства.</p>
-<div class="actions"><button class="secondary" id="scan" onclick="scanNetworks()">Найти сети</button><span class="hint" id="scan-state">Список сетей ещё не загружен.</span></div>
+<div class="eyebrow" data-i18n="web.network.connect">Подключение к сети</div><h1 data-i18n="web.wifi.setup">Настройка Wi-Fi</h1><p data-i18n="web.wifi.instructions">Выберите домашнюю сеть и введите пароль. После успешного подключения параметры сохранятся в памяти устройства.</p>
+<div class="actions"><button class="secondary" id="scan" onclick="scanNetworks()" data-i18n="web.scan">Найти сети</button><span class="hint" id="scan-state" data-i18n="web.scan.waiting">Список сетей ещё не загружен.</span></div>
 <div id="networks" class="network-list"></div>
 <form id="wifi-form">
-<label for="ssid">Имя сети (SSID)</label><input id="ssid" name="ssid" maxlength="32" required autocomplete="off" placeholder="Название Wi-Fi сети">
-<label for="password">Пароль Wi-Fi</label><input id="password" name="password" type="password" maxlength="63" autocomplete="new-password" placeholder="Пароль сети">
-<div class="actions"><button class="primary" id="connect" type="submit">Подключиться</button><span class="hint">Для открытой сети оставьте пароль пустым.</span></div>
+<label for="ssid" data-i18n="web.ssid">Имя сети (SSID)</label><input id="ssid" name="ssid" maxlength="32" required autocomplete="off" placeholder="Название Wi-Fi сети" data-i18n-placeholder="web.ssid.placeholder">
+<label for="password" data-i18n="web.password">Пароль Wi-Fi</label><input id="password" name="password" type="password" maxlength="63" autocomplete="new-password" placeholder="Пароль сети" data-i18n-placeholder="web.password.placeholder">
+<div class="actions"><button class="primary" id="connect" type="submit" data-i18n="web.connect">Подключиться</button><span class="hint" data-i18n="web.open.network.hint">Для открытой сети оставьте пароль пустым.</span></div>
 </form>
 <div id="wifi-message" class="message" role="status"></div>
 </div>
-<div class="card"><h2>Состояние сети</h2>
-<div class="statrow"><span>Состояние</span><span class="value" id="net-status">—</span></div>
-<div class="statrow"><span>Подключённая сеть</span><span class="value" id="net-ssid">—</span></div>
-<div class="statrow"><span>IP устройства</span><span class="value" id="net-ip">—</span></div>
-<div class="statrow"><span>Точка доступа настройки</span><span class="value" id="net-ap">—</span></div>
-<p class="hint">Если домашняя сеть недоступна, InterRadio поднимает собственную точку доступа. Подключитесь к ней и откройте адрес <b>192.168.4.1</b>. Интерфейс предназначен для локальной сети: не публикуйте его в интернете и не настраивайте перенаправление порта 80.</p>
+<div class="card"><h2 data-i18n="web.network.state">Состояние сети</h2>
+<div class="statrow"><span data-i18n="web.state">Состояние</span><span class="value" id="net-status">—</span></div>
+<div class="statrow"><span data-i18n="web.connected.network">Подключённая сеть</span><span class="value" id="net-ssid">—</span></div>
+<div class="statrow"><span data-i18n="web.device.ip">IP устройства</span><span class="value" id="net-ip">—</span></div>
+<div class="statrow"><span data-i18n="web.setup.ap">Точка доступа настройки</span><span class="value" id="net-ap">—</span></div>
+<p class="hint" data-i18n="web.ap.hint">Если домашняя сеть недоступна, InterRadio поднимает собственную точку доступа. Подключитесь к ней и откройте адрес <b>192.168.4.1</b>. Интерфейс предназначен для локальной сети: не публикуйте его в интернете и не настраивайте перенаправление порта 80.</p>
 </div>
 </section>
 <section id="firmware" class="grid hidden">
 <div class="card full">
-<div class="eyebrow">Обслуживание устройства</div><h1>Обновление прошивки</h1>
-<p>Выберите готовый бинарный файл <b>firmware.bin</b>, собранный PlatformIO для InterRadio / ESP32-S3-N16R8. Повторная компиляция не требуется: устройство запишет переданный файл в неактивный OTA-раздел и перезагрузится.</p>
+<div class="eyebrow" data-i18n="web.maintenance">Обслуживание устройства</div><h1 data-i18n="web.firmware.update">Обновление прошивки</h1>
+<p data-i18n="web.firmware.instructions">Выберите готовый бинарный файл <b>firmware.bin</b>, собранный PlatformIO для InterRadio / ESP32-S3-N16R8. Повторная компиляция не требуется: устройство запишет переданный файл в неактивный OTA-раздел и перезагрузится.</p>
 <form id="firmware-form">
-<label for="firmware-file">Файл прошивки (.bin)</label>
+<label for="firmware-file" data-i18n="web.firmware.file">Файл прошивки (.bin)</label>
 <input id="firmware-file" name="firmware" type="file" accept=".bin,application/octet-stream" required>
-<div class="actions"><button class="primary" id="firmware-upload" type="submit">Загрузить и установить</button><span class="hint" id="firmware-state">До завершения обновления не отключайте питание устройства.</span></div>
+<div class="actions"><button class="primary" id="firmware-upload" type="submit" data-i18n="web.upload.install">Загрузить и установить</button><span class="hint" id="firmware-state" data-i18n="web.firmware.wait">До завершения обновления не отключайте питание устройства.</span></div>
 <progress id="firmware-progress" max="100" value="0" style="width:100%;height:12px;margin-top:16px;accent-color:var(--accent);display:none"></progress>
 <div id="firmware-message" class="message" role="status"></div>
 </form>
-<p class="hint">Во время обновления воспроизведение остановится. Не закрывайте страницу и не отключайте питание. После проверки образа устройство автоматически перезагрузится. Используйте только прошивки из доверенного источника.</p>
+<p class="hint" data-i18n="web.firmware.warning">Во время обновления воспроизведение остановится. Не закрывайте страницу и не отключайте питание. После проверки образа устройство автоматически перезагрузится. Используйте только прошивки из доверенного источника.</p>
 </div>
 <div class="card full">
-<h2>Где найти файл</h2>
-<p>После успешной сборки PlatformIO файл находится в проекте: <code>.pio/build/esp32s3_devkitc1/firmware.bin</code>. Сохраните его на компьютере — этот же файл можно устанавливать повторно без новой сборки.</p>
+<h2 data-i18n="web.firmware.where">Где найти файл</h2>
+<p data-i18n="web.firmware.path">После успешной сборки PlatformIO файл находится в проекте: <code>.pio/build/esp32s3_devkitc1/firmware.bin</code>. Сохраните его на компьютере — этот же файл можно устанавливать повторно без новой сборки.</p>
 </div>
 </section>
 <section id="diagnostics" class="grid hidden">
 <div class="card full">
-<div class="eyebrow">Сервис устройства</div><h1>Журнал диагностики</h1>
-<p>Последние события с момента включения устройства. Журнал хранится в оперативной памяти и доступен без USB/Serial. Обновление выполняется автоматически.</p>
-<div class="statrow"><span>LittleFS</span><span class="value" id="fs-state">Проверка…</span></div>
-<div class="actions"><button class="secondary" id="log-refresh" type="button">Обновить</button><label style="display:flex;align-items:center;gap:8px;margin:0"><input id="log-auto" type="checkbox" checked style="width:auto">Автообновление</label></div>
-<pre id="diagnostic-log" class="logbox" aria-live="polite">Ожидание журнала…</pre>
+<div class="eyebrow" data-i18n="web.service">Сервис устройства</div><h1 data-i18n="web.diagnostics.title">Журнал диагностики</h1>
+<p data-i18n="web.diagnostics.instructions">Последние события с момента включения устройства. Журнал хранится в оперативной памяти и доступен без USB/Serial. Обновление выполняется автоматически.</p>
+<div class="statrow"><span data-i18n="web.filesystem">LittleFS</span><span class="value" id="fs-state">Проверка…</span></div>
+<div class="actions"><button class="secondary" id="log-refresh" type="button" data-i18n="web.refresh">Обновить</button><label style="display:flex;align-items:center;gap:8px;margin:0"><input id="log-auto" type="checkbox" checked style="width:auto" data-i18n="web.auto.refresh">Автообновление</label></div>
+<pre id="diagnostic-log" class="logbox" aria-live="polite" data-i18n="web.log.waiting">Ожидание журнала…</pre>
 </div>
 </section>
 <section id="languages" class="grid hidden">
 <div class="card full">
-<div class="eyebrow">Локализация</div><h1>Языковые пакеты</h1>
-<p>Установите ZIP-пакет языка с компьютера. Установка работает локально, без интернета, и не прерывает воспроизведение радио. Текущая версия проверяет пакет и сохраняет его в LittleFS; подключение перевода к OLED и веб-интерфейсу будет следующим этапом.</p>
+<div class="eyebrow" data-i18n="web.localization">Локализация</div><h1 data-i18n="web.languages.title">Языковые пакеты</h1>
+<p data-i18n="web.languages.instructions">Установите ZIP-пакет языка с компьютера. Установка работает локально, без интернета, и не прерывает воспроизведение радио.</p>
+<div class="card full">
+<div class="eyebrow" data-i18n="web.language.active">Активный язык</div>
+<label for="locale-select" data-i18n="web.language.select">Язык интерфейса и OLED</label>
+<select id="locale-select"><option value="ru-RU">Русский (встроенный)</option></select>
+<div class="actions"><button class="primary" id="locale-apply" type="button" data-i18n="web.language.apply">Применить язык</button><span class="hint" id="locale-current">Активен: Русский</span></div>
+<div id="locale-message" class="message" role="status"></div>
+</div>
 <form id="language-form">
-<label for="language-file">ZIP-файл языкового пакета</label>
+<label for="language-file" data-i18n="web.language.file">ZIP-файл языкового пакета</label>
 <input id="language-file" name="language" type="file" accept=".zip,application/zip" required>
-<div class="actions"><button class="primary" id="language-upload" type="submit">Проверить и установить</button><span class="hint" id="language-state">Максимальный размер архива — 256 КиБ.</span></div>
+<div class="actions"><button class="primary" id="language-upload" type="submit" data-i18n="web.language.upload">Проверить и установить</button><span class="hint" id="language-state" data-i18n="web.language.maxsize">Максимальный размер архива — 256 КиБ.</span></div>
 <progress id="language-progress" max="100" value="0" style="width:100%;height:12px;margin-top:16px;accent-color:var(--accent);display:none"></progress>
 <div id="language-message" class="message" role="status"></div>
 </form>
-<div class="statrow"><span>Установленные пакеты</span><span class="value" id="language-installed">—</span></div>
+<div class="statrow"><span data-i18n="web.installed.packs">Установленные пакеты</span><span class="value" id="language-installed">—</span></div>
 <div class="statrow"><span>Состояние</span><span class="value" id="language-install-state">Ожидание</span></div>
 </div>
 </section>
