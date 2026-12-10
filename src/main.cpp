@@ -26,7 +26,9 @@ constexpr uint8_t AMPLIFIER_ENABLE_PIN = 14;
 #endif
 constexpr uint8_t RGB_LED_PIN = INTER_RADIO_RGB_LED_PIN;
 
-constexpr uint8_t DEFAULT_VOLUME = 12;  // ESP32-audioI2S range: 0..21
+constexpr uint8_t DEFAULT_VOLUME = 12;  // Web scale: 0..25 (4% per step)
+constexpr uint8_t WEB_VOLUME_MAX = 25;
+constexpr uint8_t AUDIO_VOLUME_MAX = 18;
 constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 25000;
 constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 30000;
 constexpr uint32_t STREAM_RETRY_INTERVAL_MS = 15000;
@@ -55,7 +57,15 @@ bool reportedWiFiConnection = false;
 bool wasWiFiConnected = false;
 bool streamRequested = false;
 
-uint8_t currentVolume = DEFAULT_VOLUME;
+uint8_t currentVolume = DEFAULT_VOLUME;  // User-facing 0..25 scale
+
+uint8_t toAudioVolume(uint8_t webVolume) {
+    return static_cast<uint8_t>(
+        (static_cast<uint16_t>(webVolume) * AUDIO_VOLUME_MAX +
+         WEB_VOLUME_MAX / 2) /
+        WEB_VOLUME_MAX);
+}
+
 uint32_t nextWiFiAttemptAt = 0;
 uint32_t nextStreamAttemptAt = 0;
 
@@ -307,20 +317,23 @@ void handleVolume() {
     }
     for (size_t i = 0; i < value.length(); ++i) {
         if (value[i] < '0' || value[i] > '9') {
-            sendJsonError(400, "Громкость должна быть числом от 0 до 21.");
+            sendJsonError(400, "Громкость должна быть числом от 0 до 25.");
             return;
         }
     }
 
     const int requestedVolume = value.toInt();
-    if (requestedVolume < 0 || requestedVolume > 21) {
-        sendJsonError(400, "Громкость должна быть числом от 0 до 21.");
+    if (requestedVolume < 0 || requestedVolume > WEB_VOLUME_MAX) {
+        sendJsonError(400, "Громкость должна быть числом от 0 до 25.");
         return;
     }
 
     currentVolume = static_cast<uint8_t>(requestedVolume);
-    audioEngine->setVolume(currentVolume);
-    preferences.putUChar("volume", currentVolume);
+    audioEngine->setVolume(toAudioVolume(currentVolume));
+    // Persist only the final slider value, never every live movement update.
+    if (webServer.hasArg("save") && webServer.arg("save") == "1") {
+        preferences.putUChar("volume25", currentVolume);
+    }
     sendJson(200, String("{\"volume\":") +
                      String(static_cast<unsigned int>(currentVolume)) + "}");
 }
@@ -487,12 +500,26 @@ void setup() {
     preferences.begin(SETTINGS_NAMESPACE, false);
     savedSSID = preferences.getString("ssid", "");
     savedPassword = preferences.getString("password", "");
-    currentVolume = preferences.getUChar("volume", DEFAULT_VOLUME);
-    if (currentVolume > 21) {
+    if (preferences.isKey("volume25")) {
+        currentVolume = preferences.getUChar("volume25", DEFAULT_VOLUME);
+        if (currentVolume > WEB_VOLUME_MAX) {
+            currentVolume = DEFAULT_VOLUME;
+        }
+    } else if (preferences.isKey("volume")) {
+        // Migrate the previous 0..21 setting to the new 0..25 UI scale.
+        const uint8_t legacyVolume = preferences.getUChar("volume", 12);
+        currentVolume = static_cast<uint8_t>(
+            (static_cast<uint16_t>(legacyVolume) * WEB_VOLUME_MAX + 10) / 21);
+        if (currentVolume > WEB_VOLUME_MAX) {
+            currentVolume = DEFAULT_VOLUME;
+        }
+        preferences.putUChar("volume25", currentVolume);
+    } else {
         currentVolume = DEFAULT_VOLUME;
     }
-    audioEngine->setVolume(currentVolume);
-    Serial.printf("[AUDIO] Initial volume: %u/21\n", currentVolume);
+    audioEngine->setVolume(toAudioVolume(currentVolume));
+    Serial.printf("[AUDIO] Initial volume: %u/25 UI steps (%u/18 audio)\\n",
+                  currentVolume, toAudioVolume(currentVolume));
 
     WiFi.persistent(false);
     WiFi.setSleep(false);
