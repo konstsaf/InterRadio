@@ -1,0 +1,89 @@
+#pragma once
+
+#include <Arduino.h>
+
+static const char WEB_UI_HTML[] PROGMEM = R"INTERRADIO_HTML(
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>InterRadio</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1120;--panel:#151f31;--panel2:#1d2a40;--text:#eef3fb;--muted:#9aabc2;--accent:#54d6b2;--danger:#ff7c86;--line:#2a3a53}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1120,#101b2c 55%,#0b1120);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+header{padding:22px max(20px,calc((100vw - 960px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:750;font-size:21px;letter-spacing:.2px}.logo{width:38px;height:38px;border-radius:12px;background:var(--accent);color:#09241e;display:grid;place-items:center;font-size:21px}
+.badge{font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:99px;color:var(--muted)}
+main{width:min(960px,calc(100% - 32px));margin:28px auto 60px}
+.tabs{display:flex;gap:8px;margin-bottom:20px}.tab{border:1px solid var(--line);background:transparent;color:var(--muted);padding:10px 16px;border-radius:11px;cursor:pointer;font:inherit}.tab.active{background:var(--panel2);border-color:#49617f;color:var(--text)}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px}.card{background:rgba(21,31,49,.94);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 12px 35px #0002}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.15;margin:0 0 9px}h2{font-size:19px;margin:0 0 16px}p{margin:0;color:var(--muted)}.eyebrow{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;margin-bottom:9px}
+.statrow{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line)}.statrow:last-child{border:0}.statrow span:first-child{color:var(--muted)}.value{font-weight:650;text-align:right;overflow-wrap:anywhere}
+.statusdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#8b98aa;margin-right:8px}.statusdot.ok{background:var(--accent);box-shadow:0 0 12px #54d6b277}.statusdot.warn{background:#f2bd65}
+label{display:block;font-size:13px;color:var(--muted);margin:15px 0 7px}input{width:100%;background:#0d1727;border:1px solid #344761;border-radius:10px;padding:12px 13px;color:var(--text);font:inherit;outline:none}input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #54d6b222}
+button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;font-weight:750;padding:12px 17px;border-radius:10px;cursor:pointer}.secondary{background:var(--panel2);border:1px solid #3a506d;color:var(--text);padding:9px 13px;border-radius:10px;cursor:pointer}.primary:disabled,.secondary:disabled{opacity:.5;cursor:wait}
+.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}.hint{font-size:13px;margin-top:12px}.message{margin-top:14px;padding:11px 13px;border-radius:10px;background:#102b29;color:#aaf0dc;font-size:14px;display:none}.message.error{background:#351d29;color:#ffc0c5}
+.network-list{margin-top:12px;display:grid;gap:8px}.network{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:#101a2a;color:var(--text);cursor:pointer}.network:hover{border-color:#6686a8}.network small{color:var(--muted)}
+.volume{display:flex;align-items:center;gap:14px;margin-top:22px}.volume input{padding:0;accent-color:var(--accent)}.volume strong{min-width:48px;text-align:right}
+.hidden{display:none!important}.full{grid-column:1/-1}.footer{margin-top:20px;text-align:center;font-size:12px;color:#74869f}
+@media(max-width:720px){header{padding:16px}.grid{grid-template-columns:1fr}.card{padding:19px}main{margin-top:18px}.full{grid-column:auto}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><span class="badge" id="top-state">Запуск…</span></header>
+<main>
+<div class="tabs"><button class="tab active" data-tab="radio">Радио</button><button class="tab" data-tab="network">Wi-Fi и сеть</button></div>
+<section id="radio" class="grid">
+<div class="card">
+<div class="eyebrow">Сейчас</div><h1 id="station">InterRadio</h1><p id="track">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
+<div class="volume"><label for="volume" style="margin:0">Громкость</label><input id="volume" type="range" min="0" max="21" value="12"><strong id="volume-value">12 / 21</strong></div>
+<div class="hint">Управление воспроизведением и каталог станций появятся здесь по мере подключения соответствующих функций.</div>
+</div>
+<div class="card"><h2>Состояние устройства</h2>
+<div class="statrow"><span>Wi-Fi</span><span class="value" id="wifi-state">Проверка…</span></div>
+<div class="statrow"><span>Сеть</span><span class="value" id="wifi-ssid">—</span></div>
+<div class="statrow"><span>IP-адрес</span><span class="value" id="wifi-ip">—</span></div>
+<div class="statrow"><span>Уровень сигнала</span><span class="value" id="wifi-rssi">—</span></div>
+<div class="statrow"><span>Точка настройки</span><span class="value" id="ap-state">—</span></div>
+<button class="secondary" style="margin-top:15px" onclick="showTab('network')">Настроить Wi-Fi</button>
+</div>
+</section>
+<section id="network" class="grid hidden">
+<div class="card">
+<div class="eyebrow">Подключение к сети</div><h1>Настройка Wi-Fi</h1><p>Выберите домашнюю сеть и введите пароль. После успешного подключения параметры сохранятся в памяти устройства.</p>
+<div class="actions"><button class="secondary" id="scan" onclick="scanNetworks()">Найти сети</button><span class="hint" id="scan-state">Список сетей ещё не загружен.</span></div>
+<div id="networks" class="network-list"></div>
+<form id="wifi-form">
+<label for="ssid">Имя сети (SSID)</label><input id="ssid" name="ssid" maxlength="32" required autocomplete="off" placeholder="Название Wi-Fi сети">
+<label for="password">Пароль Wi-Fi</label><input id="password" name="password" type="password" maxlength="63" autocomplete="new-password" placeholder="Пароль сети">
+<div class="actions"><button class="primary" id="connect" type="submit">Подключиться</button><span class="hint">Для открытой сети оставьте пароль пустым.</span></div>
+</form>
+<div id="wifi-message" class="message" role="status"></div>
+</div>
+<div class="card"><h2>Состояние сети</h2>
+<div class="statrow"><span>Состояние</span><span class="value" id="net-status">—</span></div>
+<div class="statrow"><span>Подключённая сеть</span><span class="value" id="net-ssid">—</span></div>
+<div class="statrow"><span>IP устройства</span><span class="value" id="net-ip">—</span></div>
+<div class="statrow"><span>Точка доступа настройки</span><span class="value" id="net-ap">—</span></div>
+<p class="hint">Если домашняя сеть недоступна, InterRadio поднимает собственную точку доступа. Подключитесь к ней и откройте адрес <b>192.168.4.1</b>.</p>
+</div>
+</section>
+<div class="footer">InterRadio · локальный интерфейс устройства · не требует облачного сервиса</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));$('radio').classList.toggle('hidden',name!=='radio');$('network').classList.toggle('hidden',name!=='network');if(name==='network')refreshStatus()}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+function message(text,error=false){const el=$('wifi-message');el.textContent=text;el.className='message'+(error?' error':'');el.style.display='block'}
+async function api(path,options){const r=await fetch(path,options);const data=await r.json();if(!r.ok)throw new Error(data.error||'Ошибка запроса');return data}
+async function refreshStatus(){try{const s=await api('/api/status');const connected=s.connected;const state=connected?'Подключено':'Нет подключения';$('top-state').textContent=connected?'В сети':'Настройка сети';$('wifi-state').innerHTML='<span class="statusdot '+(connected?'ok':'warn')+'"></span>'+state;$('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';$('wifi-rssi').textContent=connected?s.rssi+' dBm':'—';$('ap-state').textContent=s.apActive?s.apSsid+' · '+s.apIp:'Выключена';$('net-status').textContent=s.connecting?'Подключение…':state;$('net-ssid').textContent=s.ssid||'—';$('net-ip').textContent=s.ip||'—';$('net-ap').textContent=s.apActive?s.apSsid+' · '+s.apIp:'Выключена';if(s.error)message(s.error,true)}catch(e){$('top-state').textContent='Нет связи с устройством'}}
+async function scanNetworks(){const b=$('scan');b.disabled=true;$('scan-state').textContent='Поиск сетей…';$('networks').replaceChildren();try{let data=await api('/api/networks?refresh=1');while(data.scanning){await new Promise(r=>setTimeout(r,900));data=await api('/api/networks')}$('scan-state').textContent=data.networks.length?'Найдено сетей: '+data.networks.length:'Сети не найдены';data.networks.forEach(n=>{const btn=document.createElement('button');btn.type='button';btn.className='network';const name=document.createElement('span');name.textContent=n.ssid||'(скрытая сеть)';const info=document.createElement('small');info.textContent=n.rssi+' dBm · '+(n.secure?'Защищена':'Открытая');btn.append(name,info);btn.addEventListener('click',()=>{$('ssid').value=n.ssid;$('password').focus()});$('networks').append(btn)})}catch(e){$('scan-state').textContent=e.message}finally{b.disabled=false}}
+$('wifi-form').addEventListener('submit',async e=>{e.preventDefault();const b=$('connect');b.disabled=true;message('Отправляем параметры сети…');try{const body=new URLSearchParams({ssid:$('ssid').value.trim(),password:$('password').value});await api('/api/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});message('Параметры приняты. Ожидаем подключения к Wi-Fi…');$('password').value='';let attempts=0;const timer=setInterval(async()=>{attempts++;await refreshStatus();try{const s=await api('/api/status');if(s.connected){clearInterval(timer);message('Устройство подключено к сети '+s.ssid+'. IP: '+s.ip);b.disabled=false}else if(attempts>30){clearInterval(timer);message('Подключение не подтверждено. Проверьте пароль и доступность сети.',true);b.disabled=false}}catch(_){if(attempts>30){clearInterval(timer);b.disabled=false}}},1000)}catch(err){message(err.message,true);b.disabled=false}});
+$('volume').addEventListener('input',()=>{$('volume-value').textContent=$('volume').value+' / 21'});
+$('volume').addEventListener('change',async()=>{try{await api('/api/volume',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({value:$('volume').value})})}catch(e){message(e.message,true)}});
+refreshStatus();setInterval(refreshStatus,5000);
+</script>
+</body></html>
+)INTERRADIO_HTML";
