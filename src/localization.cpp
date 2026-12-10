@@ -221,8 +221,8 @@ bool loadPackage(const String& locale, Glyph* output, size_t& glyphCount,
     }
 
     File stringsFile = LittleFS.open(path + "/strings.json", FILE_READ);
-    if (!stringsFile) {
-        error = "Не найден strings.json.";
+    if (!stringsFile || stringsFile.size() == 0 || stringsFile.size() > 24 * 1024) {
+        error = "Не найден strings.json или превышен лимит словаря.";
         return false;
     }
     const DeserializationError parseError = deserializeJson(strings, stringsFile);
