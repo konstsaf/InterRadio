@@ -14,7 +14,7 @@ The architecture must:
 - support both normal Wi-Fi station mode and a setup access point;
 - allow web UI translations and firmware to be updated independently.
 
-Target build environment: PlatformIO, Arduino framework, ESP32-S3 DevKit, 16 MB flash and 8 MB PSRAM. Exact board revision and peripheral behavior are verified on hardware during implementation.
+Target build environment: PlatformIO with the pinned pioarduino platform, Arduino-ESP32 3.x / ESP-IDF 5.x, ESP32-S3 DevKit, 16 MB flash and 8 MB PSRAM. Exact board revision and peripheral behavior are verified on hardware during implementation.
 
 ## 2. Subsystem boundaries
 
@@ -109,9 +109,11 @@ The web UI reports source, progress, result and recovery state. Do not interrupt
 
 ## 8. Audio path and equalizer
 
+The initial audio engine is **ESP32-audioI2S 4.0.1**, pinned as a PlatformIO Git dependency. It targets ESP32-S3-class chips with PSRAM and an external I2S DAC; MAX98357A is listed by upstream as supported. It provides common internet-radio codecs and stream metadata callbacks.
+
 The audio path is isolated from UI work. The selected stream is decoded and sent to MAX98357 over I2S. Stream metadata is surfaced as events for the web UI.
 
-A three-band Low / Mid / High equalizer is conditional on the selected decoder/audio library exposing a suitable PCM processing point and sufficient CPU headroom. If feasible, DSP runs between decoding and I2S output. If not, do not simulate an equalizer with misleading controls; revisit the audio stack and document the limitation.
+A three-band Low / Mid / High equalizer is still subject to a PCM/DSP integration spike and CPU-headroom measurements. The upstream library documents IIR low-shelf, peaking and high-shelf filters; verify the exact public API and audio quality before exposing controls. Do not simulate an equalizer with misleading controls.
 
 ## 9. Display and encoder
 
@@ -163,7 +165,6 @@ Each step is implemented on a feature branch and locally verified with PlatformI
 ## 13. Open implementation decisions
 
 The architecture intentionally leaves these choices to short, evidence-based spikes:
-- exact audio library and its supported codecs/metadata/PCM processing hooks;
 - HTTP server implementation and WebSocket versus polling for live status;
 - exact partition CSV and rollback configuration;
 - AP SSID format, credential lifetime and how credentials rotate;
