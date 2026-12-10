@@ -335,8 +335,12 @@ bool selectLocale(const String& locale, Preferences& preferences, String& error)
         error = "Не удалось сохранить выбранный язык в NVS.";
         return false;
     }
-    activeStrings.clear();
-    activeStrings.set(candidateStrings);
+    if (!activeStrings.set(candidateStrings)) {
+        String fallbackError;
+        selectLocale("ru-RU", preferences, fallbackError);
+        error = "Недостаточно памяти для словаря; восстановлен встроенный ru-RU.";
+        return false;
+    }
     memcpy(activeGlyphs, candidateGlyphs, candidateCount * sizeof(Glyph));
     activeGlyphCount = candidateCount;
     currentLocale = locale;
