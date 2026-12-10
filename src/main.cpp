@@ -482,7 +482,9 @@ void configureWebServer() {
     webServer.on("/api/v1/status", HTTP_GET, handleStatus);
     webServer.on("/api/v1/networks", HTTP_GET, handleNetworkScan);
     webServer.on("/api/v1/wifi", HTTP_POST, handleWiFiConnect);
-    webServer.on("/api/v1/volume", HTTP_POST, handleVolume);\n    webServer.on("/api/v1/update", HTTP_POST, handleFirmwareUploadComplete,\n                  handleFirmwareUploadStream);
+    webServer.on("/api/v1/volume", HTTP_POST, handleVolume);
+    webServer.on("/api/v1/update", HTTP_POST, handleFirmwareUploadComplete,
+                  handleFirmwareUploadStream);
     webServer.onNotFound([]() {
         webServer.sendHeader("Location", "/", true);
         webServer.send(302, "text/plain", "");
