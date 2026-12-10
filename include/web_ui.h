@@ -103,9 +103,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <p data-i18n="web.languages.instructions">Установите ZIP-пакет языка с компьютера. Установка работает локально, без интернета, и не прерывает воспроизведение радио.</p>
 <div class="card full">
 <div class="eyebrow" data-i18n="web.language.active">Активный язык</div>
-<label for="locale-select" data-i18n="web.language.select">Язык интерфейса и OLED</label>
-<select id="locale-select"><option value="ru-RU">Русский (встроенный)</option></select>
-<div class="actions"><button class="primary" id="locale-apply" type="button" data-i18n="web.language.apply">Применить язык</button><span class="hint" id="locale-current">Активен: Русский</span></div>
+<p id="locale-current">Активен: Русский</p>
 <div id="locale-message" class="message" role="status"></div>
 </div>
 <form id="language-form">
@@ -165,16 +163,13 @@ async function refreshLanguageStatus(){
   $('language-installed').textContent=installed.length?installed.map(p=>p.displayName+' · '+p.locale+' · '+p.version).join(' | '):tr('web.no.packs','Пакеты не установлены');
   const options=[{locale:'ru-RU',displayName:tr('web.language.russian','Русский (встроенный)')}];
   installed.forEach(p=>{if(!options.some(o=>o.locale===p.locale))options.push({locale:p.locale,displayName:p.displayName})});
-  const select=$('locale-select'), previous=select.value;
-  select.replaceChildren();
-  const headerSelect=$('header-locale');headerSelect.replaceChildren();
+  const headerSelect=$('header-locale'), previous=headerSelect.value;headerSelect.replaceChildren();
   const shortLabel=tag=>{const code=(tag||'').split('-')[0].toLowerCase();return code==='ru'?'РУС':code==='en'?'ENG':code==='el'?'GRE':code.toUpperCase()};
   options.forEach(p=>{
-   const option=document.createElement('option');option.value=p.locale;option.textContent=p.displayName+' · '+p.locale;select.append(option);
    const compact=document.createElement('option');compact.value=p.locale;compact.textContent=shortLabel(p.locale);compact.title=p.displayName;headerSelect.append(compact);
   });
   const selected=options.some(o=>o.locale===locale.locale)?locale.locale:(options.some(o=>o.locale===previous)?previous:'ru-RU');
-  select.value=selected;headerSelect.value=selected;
+  headerSelect.value=selected;
   if(s.state==='failed'&&s.message){$('language-message').textContent=s.message;$('language-message').className='message error';$('language-message').style.display='block'}
   else if(s.state==='installed'){$('language-message').textContent=tr('web.language.installed','Language package installed successfully.');$('language-message').className='message';$('language-message').style.display='block'}
   else{$('language-message').style.display='none'}
@@ -186,24 +181,12 @@ $('header-locale').addEventListener('change',async()=>{
  try{
   await api('/api/v1/languages/select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({locale:select.value})});
   await refreshLocalization();
-  $('locale-select').value=select.value;
   $('locale-message').textContent=tr('web.language.changed','Язык интерфейса и экрана изменён.');
   $('locale-message').className='message';$('locale-message').style.display='block';
  }catch(e){
   $('locale-message').textContent=e.message;$('locale-message').className='message error';$('locale-message').style.display='block';
   await refreshLanguageStatus();
  }finally{select.disabled=false}
-});
-$('locale-apply').addEventListener('click',async()=>{
- const button=$('locale-apply');button.disabled=true;
- try{
-  await api('/api/v1/languages/select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({locale:$('locale-select').value})});
-  await refreshLocalization();
-  await refreshStatus();
-  $('locale-message').textContent=tr('web.language.changed',tr('web.language.changed','Язык интерфейса и экрана изменён.'));
-  $('locale-message').className='message';$('locale-message').style.display='block';
- }catch(e){$('locale-message').textContent=e.message;$('locale-message').className='message error';$('locale-message').style.display='block'}
- finally{button.disabled=false}
 });
 $('language-form').addEventListener('submit',e=>{
  e.preventDefault();
