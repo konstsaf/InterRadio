@@ -32,12 +32,12 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 </style>
 </head>
 <body>
-<header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><span class="badge" id="top-state" data-i18n="web.starting">Запуск…</span></header>
+<header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><span class="badge" id="top-state">Запуск…</span></header>
 <main>
 <div class="tabs"><button class="tab active" data-tab="radio" data-i18n="web.tab.radio">Радио</button><button class="tab" data-tab="network" data-i18n="web.tab.network">Wi-Fi и сеть</button><button class="tab" data-tab="firmware" data-i18n="web.tab.firmware">Обновление</button><button class="tab" data-tab="diagnostics" data-i18n="web.tab.diagnostics">Диагностика</button><button class="tab" data-tab="languages" data-i18n="web.tab.languages">Языки</button></div>
 <section id="radio" class="grid">
 <div class="card">
-<div class="eyebrow" data-i18n="web.now">Сейчас</div><h1 id="station">InterRadio</h1><p id="track" data-i18n="web.track.waiting">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
+<div class="eyebrow" data-i18n="web.now">Сейчас</div><h1 id="station">InterRadio</h1><p id="track">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
 <div class="volume"><label for="volume" style="margin:0" data-i18n="web.volume">Громкость</label><input id="volume" type="range" min="0" max="25" step="1" value="12"><strong id="volume-value">48%</strong></div>
 <div class="hint" data-i18n="web.radio.hint">Управление воспроизведением и каталог станций появятся здесь по мере подключения соответствующих функций.</div>
 </div>
@@ -119,7 +119,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div class="statrow"><span data-i18n="web.state">Состояние</span><span class="value" id="language-install-state">Ожидание</span></div>
 </div>
 </section>
-<div class="footer">InterRadio · локальный интерфейс устройства · не требует облачного сервиса</div>
+<div class="footer" data-i18n="web.footer">InterRadio · локальный интерфейс устройства · не требует облачного сервиса</div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -145,7 +145,16 @@ async function refreshLocalization(){
  return data;
 }
 async function api(path,options){const r=await fetch(path,options);const data=await r.json();if(!r.ok)throw new Error(data.error||'Ошибка запроса');return data}
-async function refreshLog(){try{const data=await api('/api/v1/log');$('fs-state').textContent=data.filesystemReady?'LittleFS доступна':'Недоступна — используется встроенный режим';$('fs-state').style.color=data.filesystemReady?'var(--accent)':'var(--danger)';const lines=data.entries||[];$('diagnostic-log').textContent=lines.length?lines.join('\n'):'Событий пока нет.';$('diagnostic-log').scrollTop=$('diagnostic-log').scrollHeight}catch(e){$('diagnostic-log').textContent='Не удалось получить журнал: '+e.message}}
+async function refreshLog(){
+ try{
+  const data=await api('/api/v1/log');
+  $('fs-state').textContent=data.filesystemReady?tr('web.fs.available','LittleFS доступна'):tr('web.fs.unavailable','Недоступна — используется встроенный режим');
+  $('fs-state').style.color=data.filesystemReady?'var(--accent)':'var(--danger)';
+  const lines=data.entries||[];
+  $('diagnostic-log').textContent=lines.length?lines.join('\\n'):tr('web.log.empty','Событий пока нет.');
+  $('diagnostic-log').scrollTop=$('diagnostic-log').scrollHeight;
+ }catch(e){$('diagnostic-log').textContent=tr('web.log.error','Не удалось получить журнал: ')+e.message}
+}
 $('log-refresh').addEventListener('click',refreshLog);
 async function refreshLanguageStatus(){
  try{
@@ -207,8 +216,38 @@ $('language-form').addEventListener('submit',e=>{
  xhr.ontimeout=()=>{output.textContent='Истекло время ожидания. Проверьте состояние устройства перед повторной загрузкой.';output.className='message error';button.disabled=false};
  xhr.send(form);
 });
-async function refreshStatus(){try{const s=await api('/api/v1/status');const connected=s.connected;if(document.activeElement!==$('volume')){$('volume').value=s.volume;$('volume-value').textContent=(s.volume*4)+'%'}$('station').textContent=s.station||'InterRadio';$('track').textContent=s.stationSelection?'Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.':(connected?(s.radioRequested?'Запрос радиопотока отправлен. Ожидаем аудиоданные.':'Wi-Fi подключён. Запуск радиопотока…'):'Подключите устройство к Wi-Fi, чтобы начать воспроизведение.');const state=connected?'Подключено':'Нет подключения';$('top-state').textContent=connected?'В сети':'Настройка сети';$('wifi-state').innerHTML='<span class="statusdot '+(connected?'ok':'warn')+'"></span>'+state;$('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';$('wifi-rssi').textContent=connected?s.rssi+' dBm':'—';$('ap-state').textContent=s.apActive?s.apSsid+' · '+s.apIp:'Выключена';$('net-status').textContent=s.connecting?'Подключение…':state;$('net-ssid').textContent=s.ssid||'—';$('net-ip').textContent=s.ip||'—';$('net-ap').textContent=s.apActive?s.apSsid+' · '+s.apIp:'Выключена';if(s.error)message(s.error,true)}catch(e){$('top-state').textContent='Нет связи с устройством'}}
-async function scanNetworks(){const b=$('scan');b.disabled=true;$('scan-state').textContent='Поиск сетей…';$('networks').replaceChildren();try{let data=await api('/api/v1/networks?refresh=1');while(data.scanning){await new Promise(r=>setTimeout(r,900));data=await api('/api/v1/networks')}$('scan-state').textContent=data.networks.length?'Найдено сетей: '+data.networks.length:'Сети не найдены';data.networks.forEach(n=>{const btn=document.createElement('button');btn.type='button';btn.className='network';const name=document.createElement('span');name.textContent=n.ssid||'(скрытая сеть)';const info=document.createElement('small');info.textContent=n.rssi+' dBm · '+(n.secure?'Защищена':'Открытая');btn.append(name,info);btn.addEventListener('click',()=>{$('ssid').value=n.ssid;$('password').focus()});$('networks').append(btn)})}catch(e){$('scan-state').textContent=e.message}finally{b.disabled=false}}
+async function refreshStatus(){
+ try{
+  const s=await api('/api/v1/status'),connected=s.connected;
+  if(document.activeElement!==$('volume')){$('volume').value=s.volume;$('volume-value').textContent=(s.volume*4)+'%'}
+  $('station').textContent=s.station||'InterRadio';
+  $('track').textContent=s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?tr('web.track.playing','Запрос радиопотока отправлен. Ожидаем аудиоданные.'):tr('web.track.starting','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.'));
+  const state=connected?tr('web.connected','Подключено'):tr('web.not.connected','Нет подключения');
+  $('top-state').textContent=connected?tr('web.online','В сети'):tr('web.setup.state','Настройка сети');
+  $('wifi-state').innerHTML='<span class="statusdot '+(connected?'ok':'warn')+'"></span>'+state;
+  $('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';
+  $('wifi-rssi').textContent=connected?s.rssi+' dBm':'—';
+  $('ap-state').textContent=s.apActive?s.apSsid+' · '+s.apIp:tr('web.disabled','Выключена');
+  $('net-status').textContent=s.connecting?tr('web.connecting','Подключение…'):state;
+  $('net-ssid').textContent=s.ssid||'—';$('net-ip').textContent=s.ip||'—';
+  $('net-ap').textContent=s.apActive?s.apSsid+' · '+s.apIp:tr('web.disabled','Выключена');
+  if(s.error)message(s.error,true);
+ }catch(e){$('top-state').textContent=tr('web.no.connection','Нет связи')}
+}
+async function scanNetworks(){
+ const b=$('scan');b.disabled=true;$('scan-state').textContent=tr('web.scanning','Поиск сетей…');$('networks').replaceChildren();
+ try{
+  let data=await api('/api/v1/networks?refresh=1');
+  while(data.scanning){await new Promise(r=>setTimeout(r,900));data=await api('/api/v1/networks')}
+  $('scan-state').textContent=data.networks.length?tr('web.scan.found','Найдено сетей: ')+data.networks.length:tr('web.scan.none','Сети не найдены');
+  data.networks.forEach(n=>{
+   const btn=document.createElement('button');btn.type='button';btn.className='network';
+   const name=document.createElement('span');name.textContent=n.ssid||tr('web.hidden.network','(скрытая сеть)');
+   const info=document.createElement('small');info.textContent=n.rssi+' dBm · '+(n.secure?tr('web.secured','Защищена'):tr('web.open','Открытая'));
+   btn.append(name,info);btn.addEventListener('click',()=>{$('ssid').value=n.ssid;$('password').focus()});$('networks').append(btn);
+  });
+ }catch(e){$('scan-state').textContent=e.message}finally{b.disabled=false}
+}
 $('wifi-form').addEventListener('submit',async e=>{e.preventDefault();const b=$('connect');b.disabled=true;message('Отправляем параметры сети…');try{const body=new URLSearchParams({ssid:$('ssid').value,password:$('password').value});await api('/api/v1/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});message('Параметры приняты. Ожидаем подключения к Wi-Fi…');$('password').value='';let attempts=0;const timer=setInterval(async()=>{attempts++;await refreshStatus();try{const s=await api('/api/v1/status');if(s.connected){clearInterval(timer);message('Устройство подключено к сети '+s.ssid+'. IP: '+s.ip);b.disabled=false}else if(attempts>30){clearInterval(timer);message('Подключение не подтверждено. Проверьте пароль и доступность сети.',true);b.disabled=false}}catch(_){if(attempts>30){clearInterval(timer);b.disabled=false}}},1000)}catch(err){message(err.message,true);b.disabled=false}});
 $('firmware-form').addEventListener('submit',e=>{
  e.preventDefault();
