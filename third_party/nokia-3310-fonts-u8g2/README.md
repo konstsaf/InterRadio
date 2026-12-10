@@ -1,6 +1,6 @@
 # Nokia 3310-inspired U8g2 fonts
 
-The files `n3310_small.c` and `n3310_small_bold.c` are from:
+The files `n3310_small.c`, `n3310_small_bold.c` and `n3310_big.c` are from:
 
 - Project: [GidroByte/nokia-3310-fonts-u8g2](https://github.com/GidroByte/nokia-3310-fonts-u8g2)
 - Author: GidroByte
