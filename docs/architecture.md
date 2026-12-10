@@ -12,7 +12,7 @@ The architecture must:
 - recover predictably from Wi-Fi and stream failures;
 - make settings and station-list updates persistent and power-loss tolerant;
 - support both normal Wi-Fi station mode and a setup access point;
-- allow web UI translations and firmware to be updated independently.
+- allow OLED and web UI translations to be updated independently of firmware.
 
 Target build environment: PlatformIO with the official `espressif32` platform, Arduino-ESP32 3.x / ESP-IDF 5.x, ESP32-S3-N16R8, 16 MB flash and 8 MB OPI PSRAM. The build and flash/PSRAM detection have been verified on the physical module; peripheral behavior remains to be tested.
 
@@ -80,7 +80,7 @@ The setup AP uses a generated 10-digit numeric password. Its SSID, password and 
 
 The web application is a responsive, minimal interface with Management and Settings sections. The browser communicates with a versioned JSON API. API handlers validate all inputs, enforce bounds, and send commands to the application controller. They must not call audio or storage internals directly.
 
-The first web UI is embedded in firmware flash (PROGMEM), so setup remains available without internet access or filesystem initialization. It can move to LittleFS when independently updateable UI assets and language packs are introduced. Language packs remain separate downloadable resources cached locally.
+The first web UI remains embedded in firmware flash (PROGMEM), so setup remains available without internet or filesystem initialization. Visible text is resolved through the shared Localization Manager dictionary; HTML structure and styling remain separate from translations. The OLED and browser use the same selected locale. Language packs are independent ZIP resources cached in LittleFS. See [Language-pack specification](localization.md).
 
 ## 6. Persistent data
 
@@ -91,6 +91,10 @@ Settings format must be versioned and support safe defaults and migration. Write
 Volume persistence is deferred: do not write flash for every encoder detent or live web-slider update. The web UI persists the final value on slider release; local encoder changes are persisted after a quiet interval. The web scale is 0–25 (4% per step), mapped proportionally to the tested audio-library range 0–18; values above 18 are not used.
 
 The selected station is committed when the user confirms selection or when a web command successfully changes it. At boot, restore it and attempt playback automatically.
+
+### Localization storage
+
+NVS stores the selected locale and small package-selection metadata. Language-pack files and the OLED bitmap font are stored in LittleFS on the existing `spiffs` data partition (1.875 MiB); no partition-table change is planned. The filesystem must not be reformatted on an ordinary mount failure. A built-in Russian dictionary remains available as an offline recovery fallback.
 
 ## 7. OTA update design
 
@@ -188,9 +192,10 @@ Display voltage and an estimated charge percentage. The percentage is provisiona
 4. Radio/audio playback and metadata.
 5. Local controls and display state integration.
 6. Web API and responsive Management UI.
-7. Settings UI, station catalog editing and localization.
-8. OTA update path and rollback validation.
-9. Battery calibration, equalizer feasibility and end-to-end reliability tests.
+7. Settings UI and station catalog editing.
+8. Localization Manager, LittleFS, language packs and shared OLED/web translations.
+9. OTA update path and rollback validation.
+10. Battery calibration, equalizer feasibility and end-to-end reliability tests.
 
 Each step is implemented on a feature branch and locally verified with PlatformIO build and relevant hardware tests. No merge to main without explicit approval.
 
@@ -200,7 +205,7 @@ The architecture intentionally leaves these choices to short, evidence-based spi
 - HTTP server implementation and WebSocket versus polling for live status;
 - exact partition CSV and rollback configuration;
 - AP SSID format, credential lifetime and how credentials rotate;
-- filesystem choice and language-pack format;
+- exact OLED text layout, font metrics and translation-key coverage;
 - battery percentage calibration curve and ADC attenuation;
 - exact display treatment for AP password and long network identifiers.
 
