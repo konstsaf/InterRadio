@@ -6,6 +6,7 @@
 Проект создаётся с чистого листа. Рабочая спецификация и аппаратная
 конфигурация находятся в [docs/requirements.md](docs/requirements.md).
 Архитектура ПО: [English](docs/architecture.md) / [Русский](docs/ru/architecture.md).
+Оценка платформы и зависимостей: [English](docs/decisions/0001-platform-stack.md) / [Русский](docs/ru/decisions/0001-platform-stack.md).
 
 ## Сборка
 
