@@ -496,7 +496,7 @@ void setup() {
     printMemoryDiagnostics();
 
     if (InterRadioDisplay::begin()) {
-        Serial.printf("[OLED] SSD1306 ready: %dx%d, I2C 0x%02X, SDA=%u SCL=%u\\n",
+        Serial.printf("[OLED] SSD1306 ready: %dx%d, I2C 0x%02X, SDA=%u SCL=%u\n",
                       InterRadioDisplay::WIDTH, InterRadioDisplay::HEIGHT,
                       InterRadioDisplay::I2C_ADDRESS,
                       InterRadioDisplay::SDA_PIN, InterRadioDisplay::SCL_PIN);
