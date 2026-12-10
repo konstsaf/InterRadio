@@ -142,6 +142,27 @@ int compareVersions(const String& left, const String& right) {
     return 0;
 }
 
+bool validLocaleTag(const String& locale) {
+    if (locale.length() < 2 || locale.length() > 35) return false;
+    size_t segmentLength = 0;
+    size_t segmentIndex = 0;
+    for (size_t i = 0; i <= locale.length(); ++i) {
+        const char ch = i == locale.length() ? '-' : locale[i];
+        if (ch == '-') {
+            if (segmentLength == 0 || segmentLength > 8 ||
+                (segmentIndex == 0 && segmentLength < 2)) return false;
+            ++segmentIndex;
+            segmentLength = 0;
+        } else if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+                   (ch >= '0' && ch <= '9')) {
+            ++segmentLength;
+        } else {
+            return false;
+        }
+    }
+    return segmentIndex >= 1;
+}
+
 bool findLatestPackage(const String& locale, String& packagePath,
                        String& version, String& displayName) {
     const String rootPath = String("/languages/") + locale;
@@ -277,11 +298,19 @@ void begin(Preferences& preferences) {
 }
 
 bool selectLocale(const String& locale, Preferences& preferences, String& error) {
+    if (!validLocaleTag(locale)) {
+        error = "Некорректный идентификатор локали.";
+        return false;
+    }
     if (locale == "ru-RU") {
         Glyph candidate[MAX_GLYPHS];
         size_t count = 0;
         if (!loadBuiltin(candidate, count)) {
             error = "Встроенный русский шрифт недоступен.";
+            return false;
+        }
+        if (preferences.putString("locale", "ru-RU") == 0) {
+            error = "Не удалось сохранить выбранный язык в NVS.";
             return false;
         }
         activeStrings.clear();
@@ -290,7 +319,6 @@ bool selectLocale(const String& locale, Preferences& preferences, String& error)
         currentLocale = "ru-RU";
         currentDisplayName = "Русский";
         currentVersion = "builtin";
-        preferences.putString("locale", currentLocale);
         loadError = "";
         return true;
     }
@@ -303,6 +331,10 @@ bool selectLocale(const String& locale, Preferences& preferences, String& error)
     if (!loadPackage(locale, candidateGlyphs, candidateCount, candidateStrings,
                      candidateVersion, candidateName, error)) return false;
 
+    if (preferences.putString("locale", locale) == 0) {
+        error = "Не удалось сохранить выбранный язык в NVS.";
+        return false;
+    }
     activeStrings.clear();
     activeStrings.set(candidateStrings);
     memcpy(activeGlyphs, candidateGlyphs, candidateCount * sizeof(Glyph));
@@ -310,7 +342,6 @@ bool selectLocale(const String& locale, Preferences& preferences, String& error)
     currentLocale = locale;
     currentDisplayName = candidateName;
     currentVersion = candidateVersion;
-    preferences.putString("locale", currentLocale);
     loadError = "";
     return true;
 }
