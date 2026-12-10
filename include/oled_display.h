@@ -125,8 +125,8 @@ inline void drawWifi(int16_t x, int16_t y, int8_t rssi, bool connected) {
         display.drawLine(x + 4, y, x + 8, y + 3);
     }
     if (sectors >= 3) {
-        display.drawLine(x - 2, y + 1, x + 4, y - 3);
-        display.drawLine(x + 4, y - 3, x + 10, y + 1);
+        display.drawLine(x - 1, y + 1, x + 4, y - 3);
+        display.drawLine(x + 4, y - 3, x + 9, y + 1);
     }
 }
 
@@ -153,7 +153,7 @@ inline void render(const String& address, const String& clockText,
     const int16_t clockWidth = display.getStrWidth(clockText.c_str());
     display.drawStr(77 + (25 - clockWidth), 9, clockText.c_str());
     drawBattery(105, 3, batteryPercent);
-    drawWifi(117, 3, rssi, wifiConnected);
+    drawWifi(118, 3, rssi, wifiConnected);
 
     // Station and stream title use the proportional Cyrillic font with
     // additional tracking to prevent adjacent glyphs from visually merging.
