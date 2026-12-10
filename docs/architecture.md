@@ -223,3 +223,12 @@ The generic PlatformIO board banner describes the N8 board definition; the physi
 ### OLED bring-up status
 
 The first SSD1306 integration step is implemented on `feature/oled-smoke-test` using the Adafruit SSD1306 driver, I2C address `0x3C`, SDA GPIO8 and SCL GPIO9. The display is initialized independently of the audio path; a missing or unresponsive panel is logged as a warning and does not prevent radio startup. A bounded 500 ms refresh shows the network/AP status, setup AP password, current station placeholder and volume bar. This is a firmware implementation only: compilation and physical panel operation still require local verification. The initial diagnostic text is ASCII; localized typography and the final screen layout remain subsequent work.
+
+### Local firmware upload through the web interface
+The web interface provides a local firmware update page. The browser sends a previously built `.bin` image as a multipart upload to `POST /api/v1/update`; the ESP32 streams chunks directly into the inactive OTA application partition using the Arduino `Update` API. The firmware is not compiled on the device and no second PlatformIO build is performed during upload.
+
+The upload accepts `.bin` files only. The update library enforces the inactive partition capacity and validates the ESP image before selecting it for the next boot. On successful finalization, the device responds to the browser and restarts. A failed or interrupted transfer does not select the incomplete image for boot. Playback is stopped for the duration of the update.
+
+Build the image once with `pio run -e esp32s3_devkitc1`; select `.pio/build/esp32s3_devkitc1/firmware.bin` in the web UI. The partition table provides two 7 MiB OTA application slots (`ota_0` and `ota_1`).
+
+**Security limitation:** the current web server uses plain HTTP without application authentication. Only upload firmware while connected to a trusted private network; never expose the device's HTTP port to the internet or forward it from a router. The ESP image validation checks image integrity/format, but does not authenticate who built or supplied the image.
