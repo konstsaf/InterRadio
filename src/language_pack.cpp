@@ -339,15 +339,72 @@ bool validLocale(const String& locale) {
 }
 
 bool validVersion(const String& version) {
-    if (version.length() == 0 || version.length() > 32) return false;
-    for (size_t i = 0; i < version.length(); ++i) {
-        const char ch = version[i];
-        if (!((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
-              (ch >= '0' && ch <= '9') || ch == '.' || ch == '-' || ch == '+')) {
+    if (version.length() < 5 || version.length() > 32) return false;
+
+    const int plusPosition = version.indexOf('+');
+    if (plusPosition >= 0 && version.indexOf('+', plusPosition + 1) >= 0) return false;
+    int dashPosition = version.indexOf('-');
+    if (dashPosition >= 0 && plusPosition >= 0 && dashPosition > plusPosition) {
+        dashPosition = -1;
+    }
+
+    size_t coreEnd = version.length();
+    if (dashPosition >= 0 && static_cast<size_t>(dashPosition) < coreEnd) {
+        coreEnd = static_cast<size_t>(dashPosition);
+    }
+    if (plusPosition >= 0 && static_cast<size_t>(plusPosition) < coreEnd) {
+        coreEnd = static_cast<size_t>(plusPosition);
+    }
+
+    size_t componentStart = 0;
+    for (size_t component = 0; component < 3; ++component) {
+        size_t componentEnd = componentStart;
+        while (componentEnd < coreEnd && version[componentEnd] >= '0' &&
+               version[componentEnd] <= '9') ++componentEnd;
+        if (componentEnd == componentStart ||
+            (componentEnd - componentStart > 1 && version[componentStart] == '0')) return false;
+        if (component < 2) {
+            if (componentEnd >= coreEnd || version[componentEnd] != '.') return false;
+            componentStart = componentEnd + 1;
+        } else if (componentEnd != coreEnd) {
             return false;
         }
     }
-    return version[0] != '.' && version[0] != '-' && version[0] != '+';
+
+    auto validIdentifiers = [&](size_t start, size_t end, bool prerelease) {
+        if (start >= end) return false;
+        size_t identifierStart = start;
+        while (identifierStart < end) {
+            size_t identifierEnd = identifierStart;
+            bool numeric = true;
+            while (identifierEnd < end && version[identifierEnd] != '.') {
+                const char ch = version[identifierEnd];
+                const bool alphanumeric =
+                    (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+                    (ch >= '0' && ch <= '9');
+                if (!alphanumeric && ch != '-') return false;
+                if (ch < '0' || ch > '9') numeric = false;
+                ++identifierEnd;
+            }
+            if (identifierEnd == identifierStart ||
+                (prerelease && numeric && identifierEnd - identifierStart > 1 &&
+                 version[identifierStart] == '0')) return false;
+            identifierStart = identifierEnd + 1;
+        }
+        return true;
+    };
+
+    if (dashPosition >= 0) {
+        const size_t start = static_cast<size_t>(dashPosition) + 1;
+        const size_t end = plusPosition >= 0 ? static_cast<size_t>(plusPosition)
+                                             : version.length();
+        if (!validIdentifiers(start, end, true)) return false;
+    }
+    if (plusPosition >= 0) {
+        if (!validIdentifiers(static_cast<size_t>(plusPosition) + 1,
+                              version.length(), false)) return false;
+    }
+    return true;
 }
 
 bool validateManifest(String& locale, String& version, String& displayName) {
