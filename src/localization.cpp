@@ -265,7 +265,7 @@ const char* builtinText(const char* key) {
 }  // namespace
 
 void begin(Preferences& preferences) {
-    Glyph candidate[MAX_GLYPHS];
+    static Glyph candidate[MAX_GLYPHS];
     size_t count = 0;
     if (!loadBuiltin(candidate, count)) {
         loadError = "Встроенный шрифт ru-RU не прошёл проверку.";
@@ -303,7 +303,7 @@ bool selectLocale(const String& locale, Preferences& preferences, String& error)
         return false;
     }
     if (locale == "ru-RU") {
-        Glyph candidate[MAX_GLYPHS];
+        static Glyph candidate[MAX_GLYPHS];
         size_t count = 0;
         if (!loadBuiltin(candidate, count)) {
             error = "Встроенный русский шрифт недоступен.";
@@ -323,7 +323,7 @@ bool selectLocale(const String& locale, Preferences& preferences, String& error)
         return true;
     }
 
-    Glyph candidateGlyphs[MAX_GLYPHS];
+    static Glyph candidateGlyphs[MAX_GLYPHS];
     size_t candidateCount = 0;
     JsonDocument candidateStrings;
     String candidateVersion;
