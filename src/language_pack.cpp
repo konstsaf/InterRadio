@@ -495,10 +495,6 @@ bool validateAndInstall() {
 }
 
 bool prepareArchive() {
-    if (!LittleFS.mkdir(STAGING_PATH) && !LittleFS.exists(STAGING_PATH)) {
-        failInstall("Не удалось создать временный каталог установки.");
-        return false;
-    }
     removeStagingFiles();
     if (!LittleFS.mkdir(STAGING_PATH)) {
         failInstall("Не удалось подготовить временный каталог установки.");
