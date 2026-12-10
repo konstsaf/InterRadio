@@ -17,7 +17,7 @@ header{padding:22px max(20px,calc((100vw - 960px)/2));border-bottom:1px solid va
 .brand{display:flex;align-items:center;gap:12px;font-weight:750;font-size:21px;letter-spacing:.2px}.logo{width:38px;height:38px;border-radius:12px;background:var(--accent);color:#09241e;display:grid;place-items:center;font-size:21px}
 .badge{font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:99px;color:var(--muted)}
 main{width:min(960px,calc(100% - 32px));margin:28px auto 60px}
-.tabs{display:flex;gap:8px;margin-bottom:20px}.tab{border:1px solid var(--line);background:transparent;color:var(--muted);padding:10px 16px;border-radius:11px;cursor:pointer;font:inherit}.tab.active{background:var(--panel2);border-color:#49617f;color:var(--text)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.tab{border:1px solid var(--line);background:transparent;color:var(--muted);padding:10px 16px;border-radius:11px;cursor:pointer;font:inherit}.tab.active{background:var(--panel2);border-color:#49617f;color:var(--text)}
 .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px}.card{background:rgba(21,31,49,.94);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 12px 35px #0002}
 h1{font-size:clamp(24px,4vw,34px);line-height:1.15;margin:0 0 9px}h2{font-size:19px;margin:0 0 16px}p{margin:0;color:var(--muted)}.eyebrow{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;margin-bottom:9px}
 .statrow{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line)}.statrow:last-child{border:0}.statrow span:first-child{color:var(--muted)}.value{font-weight:650;text-align:right;overflow-wrap:anywhere}
@@ -128,7 +128,7 @@ async function refreshLanguageStatus(){
   $('language-install-state').textContent=s.state;
   const installed=s.installed||[];
   $('language-installed').textContent=installed.length?installed.map(p=>p.displayName+' · '+p.locale+' · '+p.version).join(' | '):(s.locale?(s.displayName+' · '+s.locale+' · '+s.version):'Пакеты не установлены');
-  if(s.message){$('language-message').textContent=s.message;$('language-message').className='message';$('language-message').style.display='block'}
+  if(s.message){$('language-message').textContent=s.message;$('language-message').className=s.state==='failed'?'message error':'message';$('language-message').style.display='block'}
   return s;
  }catch(e){$('language-install-state').textContent='Нет связи';$('language-message').textContent=e.message;$('language-message').className='message error';$('language-message').style.display='block';return null}
 }
