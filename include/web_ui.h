@@ -34,7 +34,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <body>
 <header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><span class="badge" id="top-state">Запуск…</span></header>
 <main>
-<div class="tabs"><button class="tab active" data-tab="radio">Радио</button><button class="tab" data-tab="network">Wi-Fi и сеть</button></div>
+<div class="tabs"><button class="tab active" data-tab="radio">Радио</button><button class="tab" data-tab="network">Wi-Fi и сеть</button><button class="tab" data-tab="firmware">Обновление</button></div>
 <section id="radio" class="grid">
 <div class="card">
 <div class="eyebrow">Сейчас</div><h1 id="station">InterRadio</h1><p id="track">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
@@ -70,6 +70,24 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <p class="hint">Если домашняя сеть недоступна, InterRadio поднимает собственную точку доступа. Подключитесь к ней и откройте адрес <b>192.168.4.1</b>. Интерфейс предназначен для локальной сети: не публикуйте его в интернете и не настраивайте перенаправление порта 80.</p>
 </div>
 </section>
+<section id="firmware" class="grid hidden">
+<div class="card full">
+<div class="eyebrow">Обслуживание устройства</div><h1>Обновление прошивки</h1>
+<p>Выберите готовый бинарный файл <b>firmware.bin</b>, собранный PlatformIO для InterRadio / ESP32-S3-N16R8. Повторная компиляция не требуется: устройство запишет переданный файл в неактивный OTA-раздел и перезагрузится.</p>
+<form id="firmware-form">
+<label for="firmware-file">Файл прошивки (.bin)</label>
+<input id="firmware-file" name="firmware" type="file" accept=".bin,application/octet-stream" required>
+<div class="actions"><button class="primary" id="firmware-upload" type="submit">Загрузить и установить</button><span class="hint" id="firmware-state">До завершения обновления не отключайте питание устройства.</span></div>
+<progress id="firmware-progress" max="100" value="0" style="width:100%;height:12px;margin-top:16px;accent-color:var(--accent);display:none"></progress>
+<div id="firmware-message" class="message" role="status"></div>
+</form>
+<p class="hint">Во время обновления воспроизведение остановится. Не закрывайте страницу и не отключайте питание. После проверки образа устройство автоматически перезагрузится. Используйте только прошивки из доверенного источника.</p>
+</div>
+<div class="card full">
+<h2>Где найти файл</h2>
+<p>После успешной сборки PlatformIO файл находится в проекте: <code>.pio/build/esp32s3_devkitc1/firmware.bin</code>. Сохраните его на компьютере — этот же файл можно устанавливать повторно без новой сборки.</p>
+</div>
+</section>
 <div class="footer">InterRadio · локальный интерфейс устройства · не требует облачного сервиса</div>
 </main>
 <script>
@@ -81,6 +99,30 @@ async function api(path,options){const r=await fetch(path,options);const data=aw
 async function refreshStatus(){try{const s=await api('/api/v1/status');const connected=s.connected;if(document.activeElement!==$('volume')){$('volume').value=s.volume;$('volume-value').textContent=(s.volume*4)+'%'}$('station').textContent=s.station||'InterRadio';$('track').textContent=s.stationSelection?'Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.':(connected?(s.radioRequested?'Запрос радиопотока отправлен. Ожидаем аудиоданные.':'Wi-Fi подключён. Запуск радиопотока…'):'Подключите устройство к Wi-Fi, чтобы начать воспроизведение.');const state=connected?'Подключено':'Нет подключения';$('top-state').textContent=connected?'В сети':'Настройка сети';$('wifi-state').innerHTML='<span class="statusdot '+(connected?'ok':'warn')+'"></span>'+state;$('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';$('wifi-rssi').textContent=connected?s.rssi+' dBm':'—';$('ap-state').textContent=s.apActive?s.apSsid+' · '+s.apIp:'Выключена';$('net-status').textContent=s.connecting?'Подключение…':state;$('net-ssid').textContent=s.ssid||'—';$('net-ip').textContent=s.ip||'—';$('net-ap').textContent=s.apActive?s.apSsid+' · '+s.apIp:'Выключена';if(s.error)message(s.error,true)}catch(e){$('top-state').textContent='Нет связи с устройством'}}
 async function scanNetworks(){const b=$('scan');b.disabled=true;$('scan-state').textContent='Поиск сетей…';$('networks').replaceChildren();try{let data=await api('/api/v1/networks?refresh=1');while(data.scanning){await new Promise(r=>setTimeout(r,900));data=await api('/api/v1/networks')}$('scan-state').textContent=data.networks.length?'Найдено сетей: '+data.networks.length:'Сети не найдены';data.networks.forEach(n=>{const btn=document.createElement('button');btn.type='button';btn.className='network';const name=document.createElement('span');name.textContent=n.ssid||'(скрытая сеть)';const info=document.createElement('small');info.textContent=n.rssi+' dBm · '+(n.secure?'Защищена':'Открытая');btn.append(name,info);btn.addEventListener('click',()=>{$('ssid').value=n.ssid;$('password').focus()});$('networks').append(btn)})}catch(e){$('scan-state').textContent=e.message}finally{b.disabled=false}}
 $('wifi-form').addEventListener('submit',async e=>{e.preventDefault();const b=$('connect');b.disabled=true;message('Отправляем параметры сети…');try{const body=new URLSearchParams({ssid:$('ssid').value,password:$('password').value});await api('/api/v1/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});message('Параметры приняты. Ожидаем подключения к Wi-Fi…');$('password').value='';let attempts=0;const timer=setInterval(async()=>{attempts++;await refreshStatus();try{const s=await api('/api/v1/status');if(s.connected){clearInterval(timer);message('Устройство подключено к сети '+s.ssid+'. IP: '+s.ip);b.disabled=false}else if(attempts>30){clearInterval(timer);message('Подключение не подтверждено. Проверьте пароль и доступность сети.',true);b.disabled=false}}catch(_){if(attempts>30){clearInterval(timer);b.disabled=false}}},1000)}catch(err){message(err.message,true);b.disabled=false}});
+$('firmware-form').addEventListener('submit',e=>{
+ e.preventDefault();
+ const file=$('firmware-file').files[0];
+ if(!file){return}
+ if(!file.name.toLowerCase().endsWith('.bin')){$('firmware-message').textContent='Выберите файл с расширением .bin';$('firmware-message').className='message error';$('firmware-message').style.display='block';return}
+ const button=$('firmware-upload'), progress=$('firmware-progress'), output=$('firmware-message');
+ const form=new FormData();form.append('firmware',file,file.name);
+ button.disabled=true;progress.style.display='block';progress.value=0;
+ output.textContent='Передача файла на устройство…';output.className='message';output.style.display='block';
+ const xhr=new XMLHttpRequest();xhr.open('POST','/api/v1/update');xhr.timeout=180000;
+ xhr.upload.onprogress=e=>{if(e.lengthComputable){progress.value=Math.round(e.loaded*100/e.total);$('firmware-state').textContent='Передано '+progress.value+'%'}};
+ xhr.onload=()=>{
+  let result={};try{result=JSON.parse(xhr.responseText)}catch(_){}
+  if(xhr.status>=200&&xhr.status<300&&result.updated){
+   progress.value=100;output.textContent='Прошивка записана и проверена. Устройство перезагружается; подождите, затем обновите страницу.';$('firmware-state').textContent='Установка завершена';
+   setTimeout(()=>location.reload(),12000);
+  }else{
+   output.textContent=result.error||('Ошибка обновления (HTTP '+xhr.status+').');output.className='message error';button.disabled=false;$('firmware-state').textContent='Можно повторить попытку';
+  }
+ };
+ xhr.onerror=()=>{output.textContent='Соединение прервано. Проверьте состояние устройства перед повторной загрузкой.';output.className='message error';button.disabled=false};
+ xhr.ontimeout=()=>{output.textContent='Истекло время ожидания. Не отключайте питание; проверьте, перезагрузилось ли устройство.';output.className='message error';button.disabled=false};
+ xhr.send(form);
+});
 let volumeTimer=null;let volumeRequest=Promise.resolve();
 function sendVolume(save=false){const value=$('volume').value;volumeRequest=volumeRequest.then(()=>api('/api/v1/volume',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({value,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
 $('volume').addEventListener('input',()=>{$('volume-value').textContent=(Number($('volume').value)*4)+'%';clearTimeout(volumeTimer);volumeTimer=setTimeout(()=>sendVolume(false),70)});
