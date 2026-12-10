@@ -46,7 +46,7 @@ size_t uploadedBytes = 0;
 size_t expandedBytes = 0;
 bool archiveOpened = false;
 bool currentFileOpened = false;
-String lastMessage = "Языковые пакеты ещё не загружались.";
+String lastMessage = "Готово к установке языкового пакета.";
 String lastLocale;
 String lastVersion;
 String lastDisplayName;
