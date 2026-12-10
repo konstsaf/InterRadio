@@ -126,7 +126,8 @@ async function refreshLanguageStatus(){
  try{
   const s=await api('/api/v1/languages');
   $('language-install-state').textContent=s.state;
-  $('language-installed').textContent=s.locale?(s.displayName+' · '+s.locale+' · '+s.version):'—';
+  const installed=s.installed||[];
+  $('language-installed').textContent=installed.length?installed.map(p=>p.displayName+' · '+p.locale+' · '+p.version).join(' | '):(s.locale?(s.displayName+' · '+s.locale+' · '+s.version):'Пакеты не установлены');
   if(s.message){$('language-message').textContent=s.message;$('language-message').className='message';$('language-message').style.display='block'}
   return s;
  }catch(e){$('language-install-state').textContent='Нет связи';$('language-message').textContent=e.message;$('language-message').className='message error';$('language-message').style.display='block';return null}
