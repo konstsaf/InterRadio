@@ -144,7 +144,7 @@ async function refreshLocalization(){
  $('locale-current').textContent=tr('web.language.active.value','Активен: ')+data.displayName;
  return data;
 }
-async function api(path,options){const r=await fetch(path,options);const data=await r.json();if(!r.ok)throw new Error(data.error||'Ошибка запроса');return data}
+async function api(path,options){const r=await fetch(path,options);const data=await r.json();if(!r.ok)throw new Error(data.error||tr('web.error.request','Ошибка запроса'));return data}
 async function refreshLog(){
  try{
   const data=await api('/api/v1/log');
@@ -162,7 +162,7 @@ async function refreshLanguageStatus(){
   const locale=await refreshLocalization();
   $('language-install-state').textContent=tr('web.language.state.'+s.state,s.state);
   const installed=s.installed||[];
-  $('language-installed').textContent=installed.length?installed.map(p=>p.displayName+' · '+p.locale+' · '+p.version).join(' | '):'Пакеты не установлены';
+  $('language-installed').textContent=installed.length?installed.map(p=>p.displayName+' · '+p.locale+' · '+p.version).join(' | '):tr('web.no.packs','Пакеты не установлены');
   const options=[{locale:'ru-RU',displayName:tr('web.language.russian','Русский (встроенный)')}];
   installed.forEach(p=>{if(!options.some(o=>o.locale===p.locale))options.push({locale:p.locale,displayName:p.displayName})});
   const select=$('locale-select'), previous=select.value;
@@ -173,7 +173,7 @@ async function refreshLanguageStatus(){
   else if(s.state==='installed'){$('language-message').textContent=tr('web.language.installed','Language package installed successfully.');$('language-message').className='message';$('language-message').style.display='block'}
   else{$('language-message').style.display='none'}
   return s;
- }catch(e){$('language-install-state').textContent='Нет связи';$('language-message').textContent=e.message;$('language-message').className='message error';$('language-message').style.display='block';return null}
+ }catch(e){$('language-install-state').textContent=tr('web.no.connection','Нет связи');$('language-message').textContent=e.message;$('language-message').className='message error';$('language-message').style.display='block';return null}
 }
 $('locale-apply').addEventListener('click',async()=>{
  const button=$('locale-apply');button.disabled=true;
@@ -181,7 +181,7 @@ $('locale-apply').addEventListener('click',async()=>{
   await api('/api/v1/languages/select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({locale:$('locale-select').value})});
   await refreshLocalization();
   await refreshStatus();
-  $('locale-message').textContent=tr('web.language.changed','Язык интерфейса и экрана изменён.');
+  $('locale-message').textContent=tr('web.language.changed',tr('web.language.changed','Язык интерфейса и экрана изменён.'));
   $('locale-message').className='message';$('locale-message').style.display='block';
  }catch(e){$('locale-message').textContent=e.message;$('locale-message').className='message error';$('locale-message').style.display='block'}
  finally{button.disabled=false}
@@ -189,34 +189,34 @@ $('locale-apply').addEventListener('click',async()=>{
 $('language-form').addEventListener('submit',e=>{
  e.preventDefault();
  const file=$('language-file').files[0];if(!file)return;
- if(!file.name.toLowerCase().endsWith('.zip')){$('language-message').textContent='Выберите ZIP-файл';$('language-message').className='message error';$('language-message').style.display='block';return}
+ if(!file.name.toLowerCase().endsWith('.zip')){$('language-message').textContent=tr('web.language.file.invalid','Выберите ZIP-файл');$('language-message').className='message error';$('language-message').style.display='block';return}
  const button=$('language-upload'),progress=$('language-progress'),output=$('language-message');
  const form=new FormData();form.append('language',file,file.name);
  button.disabled=true;progress.style.display='block';progress.value=0;
- output.textContent='Передача ZIP-пакета…';output.className='message';output.style.display='block';
+ output.textContent=tr('web.language.uploading','Передача ZIP-пакета…');output.className='message';output.style.display='block';
  $('language-state').textContent='Загрузка…';
  const xhr=new XMLHttpRequest();xhr.open('POST','/api/v1/languages/upload');xhr.timeout=120000;
  xhr.upload.onprogress=e=>{if(e.lengthComputable){progress.value=Math.round(e.loaded*100/e.total);$('language-state').textContent='Передано '+progress.value+'%'}};
  xhr.onload=async()=>{
   let result={};try{result=JSON.parse(xhr.responseText)}catch(_){}
   if(xhr.status===202&&result.accepted){
-   output.textContent='Архив принят. Проверка и распаковка выполняются на устройстве…';
-   $('language-state').textContent='Проверка и установка…';
+   output.textContent=tr('web.language.received','Архив принят. Проверка и распаковка выполняются на устройстве…');
+   $('language-state').textContent=tr('web.language.installing','Проверка и установка…');
    let attempts=0;
    const timer=setInterval(async()=>{
     attempts++;const s=await refreshLanguageStatus();
     if(s&&(s.state==='installed'||s.state==='failed')){
      clearInterval(timer);button.disabled=false;
-     if(s.state==='installed'){progress.value=100;$('language-state').textContent='Установка завершена';output.className='message'}
-     else{$('language-state').textContent='Пакет отклонён';output.className='message error'}
+     if(s.state==='installed'){progress.value=100;$('language-state').textContent=tr('web.language.done','Установка завершена');output.className='message'}
+     else{$('language-state').textContent=tr('web.language.rejected','Пакет отклонён');output.className='message error'}
     }else if(attempts>180){clearInterval(timer);button.disabled=false;$('language-state').textContent='Проверка продолжается или прервана';}
    },700);
   }else{
-   output.textContent=result.error||('Ошибка загрузки (HTTP '+xhr.status+').');output.className='message error';button.disabled=false;$('language-state').textContent='Можно повторить попытку';
+   output.textContent=result.error||('Ошибка загрузки (HTTP '+xhr.status+').');output.className='message error';button.disabled=false;$('language-state').textContent=tr('web.retry','Можно повторить попытку');
   }
  };
- xhr.onerror=()=>{output.textContent='Соединение прервано. Проверьте состояние устройства и журнал диагностики.';output.className='message error';button.disabled=false};
- xhr.ontimeout=()=>{output.textContent='Истекло время ожидания. Проверьте состояние устройства перед повторной загрузкой.';output.className='message error';button.disabled=false};
+ xhr.onerror=()=>{output.textContent=tr('web.language.connection.error','Соединение прервано. Проверьте состояние устройства и журнал диагностики.');output.className='message error';button.disabled=false};
+ xhr.ontimeout=()=>{output.textContent=tr('web.language.timeout','Истекло время ожидания. Проверьте состояние устройства перед повторной загрузкой.');output.className='message error';button.disabled=false};
  xhr.send(form);
 });
 async function refreshStatus(){
