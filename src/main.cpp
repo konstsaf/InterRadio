@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <esp32-hal-rgb-led.h>
 #include <Audio.h>
+#include "oled_display.h"
 #include <DNSServer.h>
 #include <esp_random.h>
 #include <Preferences.h>
@@ -68,6 +69,7 @@ uint8_t toAudioVolume(uint8_t webVolume) {
 
 uint32_t nextWiFiAttemptAt = 0;
 uint32_t nextStreamAttemptAt = 0;
+uint32_t nextDisplayUpdateAt = 0;
 
 void printMemoryDiagnostics() {
     const uint32_t flashSize = ESP.getFlashChipSize();
@@ -421,6 +423,22 @@ void serviceNetwork() {
     }
 }
 
+
+void serviceDisplay() {
+    if (!InterRadioDisplay::ready) {
+        return;
+    }
+
+    const uint32_t now = millis();
+    if (static_cast<int32_t>(now - nextDisplayUpdateAt) < 0) {
+        return;
+    }
+    nextDisplayUpdateAt = now + 500;
+
+    InterRadioDisplay::render(
+        "NASHE RADIO", currentVolume, setupAPActive, setupSSID, setupPassword);
+}
+
 void startRadioStream() {
     if (audioEngine == nullptr || WiFi.status() != WL_CONNECTED) {
         return;
@@ -476,6 +494,15 @@ void setup() {
     Serial.printf("[POWER] Onboard RGB LED forced off on GPIO%u\n", RGB_LED_PIN);
 
     printMemoryDiagnostics();
+
+    if (InterRadioDisplay::begin()) {
+        Serial.printf("[OLED] SSD1306 ready: %dx%d, I2C 0x%02X, SDA=%u SCL=%u\n",
+                      InterRadioDisplay::WIDTH, InterRadioDisplay::HEIGHT,
+                      InterRadioDisplay::I2C_ADDRESS,
+                      InterRadioDisplay::SDA_PIN, InterRadioDisplay::SCL_PIN);
+    } else {
+        Serial.println("[OLED] WARNING: SSD1306 not detected; continuing without display");
+    }
 
     pinMode(AMPLIFIER_ENABLE_PIN, OUTPUT);
     digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
@@ -546,6 +573,7 @@ void loop() {
     }
 
     serviceNetwork();
+    serviceDisplay();
 
     if (audioEngine != nullptr) {
         serviceRadio();
