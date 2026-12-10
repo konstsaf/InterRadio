@@ -318,14 +318,15 @@ bool hasDuplicateStringKeys(const String& source) {
 }
 
 bool validLocale(const String& locale) {
-    if (locale.length() < 5 || locale.length() > 35) return false;
-    bool separator = false;
+    if (locale.length() < 2 || locale.length() > 35) return false;
     size_t segmentLength = 0;
-    for (size_t i = 0; i < locale.length(); ++i) {
-        const char ch = locale[i];
+    size_t segmentIndex = 0;
+    for (size_t i = 0; i <= locale.length(); ++i) {
+        const char ch = i == locale.length() ? '-' : locale[i];
         if (ch == '-') {
-            if (separator || segmentLength < 2 || segmentLength > 8) return false;
-            separator = true;
+            if (segmentLength == 0 || segmentLength > 8 ||
+                (segmentIndex == 0 && segmentLength < 2)) return false;
+            ++segmentIndex;
             segmentLength = 0;
         } else if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
                    (ch >= '0' && ch <= '9')) {
@@ -334,7 +335,7 @@ bool validLocale(const String& locale) {
             return false;
         }
     }
-    return separator && segmentLength >= 2 && segmentLength <= 8;
+    return segmentIndex >= 1;
 }
 
 bool validVersion(const String& version) {
@@ -558,7 +559,7 @@ bool prepareArchive() {
             return false;
         }
 
-        strlcpy(entries[entryCount].name, name, sizeof(entries[entryCount].name));
+        snprintf(entries[entryCount].name, sizeof(entries[entryCount].name), "%s", name);
         entries[entryCount].size = static_cast<uint32_t>(info.uncompressed_size);
         expandedBytes += info.uncompressed_size;
         ++entryCount;
