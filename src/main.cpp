@@ -13,6 +13,7 @@
 #include <esp_partition.h>
 
 #include "web_ui.h"
+#include "language_pack.h"
 
 namespace {
 constexpr uint8_t I2S_BCLK_PIN = 4;
@@ -105,6 +106,8 @@ bool firmwareUploadActive = false;
 bool firmwareUploadSucceeded = false;
 size_t firmwareUploadBytesReceived = 0;
 String firmwareUploadError;
+bool languageUploadAccepted = false;
+String languageUploadError;
 
 uint8_t currentVolume = DEFAULT_VOLUME;  // User-facing 0..25 scale
 size_t currentStationIndex = 0;
@@ -610,10 +613,79 @@ void handleFirmwareUploadComplete() {
     ESP.restart();
 }
 
+void handleLanguagePacks() {
+    sendJson(200, InterRadioLanguagePacks::statusJson());
+}
+
+void handleLanguageUploadStream() {
+    HTTPUpload& upload = webServer.upload();
+
+    if (upload.status == UPLOAD_FILE_START) {
+        languageUploadAccepted = false;
+        languageUploadError = "";
+        String error;
+        if (!InterRadioLanguagePacks::uploadStart(upload.filename, error)) {
+            languageUploadError = error;
+            logEvent("LANG", String("Language ZIP rejected: ") + error);
+            return;
+        }
+        logEvent("LANG", String("Language ZIP upload started: ") + upload.filename);
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_WRITE) {
+        if (languageUploadError.length() > 0) return;
+        String error;
+        if (!InterRadioLanguagePacks::uploadWrite(upload.buf, upload.currentSize, error)) {
+            languageUploadError = error;
+            logEvent("ERROR", String("Language ZIP write failed: ") + error);
+        }
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_END) {
+        if (languageUploadError.length() > 0) {
+            InterRadioLanguagePacks::uploadAbort();
+            return;
+        }
+        String error;
+        if (!InterRadioLanguagePacks::uploadFinish(error)) {
+            languageUploadError = error;
+            logEvent("ERROR", String("Language ZIP finalization failed: ") + error);
+        } else {
+            languageUploadAccepted = true;
+            logEvent("LANG", "Language ZIP received; validation and extraction queued");
+        }
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_ABORTED) {
+        InterRadioLanguagePacks::uploadAbort();
+        languageUploadAccepted = false;
+        languageUploadError = "Загрузка языкового пакета прервана.";
+        logEvent("WARN", "Language ZIP upload aborted");
+    }
+}
+
+void handleLanguageUploadComplete() {
+    if (!languageUploadAccepted) {
+        const String reason = languageUploadError.length() > 0
+                                  ? languageUploadError
+                                  : String("Не удалось принять языковой пакет.");
+        sendJsonError(400, reason);
+        return;
+    }
+    languageUploadAccepted = false;
+    sendJson(202, "{\"accepted\":true}");
+}
+
 void configureWebServer() {
     webServer.on("/", HTTP_GET, handleRoot);
     webServer.on("/api/v1/status", HTTP_GET, handleStatus);
     webServer.on("/api/v1/log", HTTP_GET, handleDiagnosticLog);
+    webServer.on("/api/v1/languages", HTTP_GET, handleLanguagePacks);
+    webServer.on("/api/v1/languages/upload", HTTP_POST,
+                  handleLanguageUploadComplete, handleLanguageUploadStream);
     webServer.on("/api/v1/networks", HTTP_GET, handleNetworkScan);
     webServer.on("/api/v1/wifi", HTTP_POST, handleWiFiConnect);
     webServer.on("/api/v1/volume", HTTP_POST, handleVolume);
@@ -893,6 +965,9 @@ void setup() {
     preferences.begin(SETTINGS_NAMESPACE, false);
     logEvent("BOOT", "Firmware startup; web diagnostics enabled");
     filesystemReady = initializeFilesystem();
+    if (filesystemReady) {
+        InterRadioLanguagePacks::begin();
+    }
     if (!filesystemReady) {
         logEvent("WARN", "LittleFS unavailable; built-in localization fallback will be used");
     }
@@ -945,6 +1020,7 @@ void loop() {
 
     serviceEncoderControls();
     serviceNetwork();
+    InterRadioLanguagePacks::service();
     serviceDisplay();
 
     if (audioEngine != nullptr) {
