@@ -2,7 +2,7 @@
 
 [Русская версия](../ru/decisions/0001-platform-stack.md)
 
-- Status: project license and audio dependency accepted; build configuration aligned with the working ESP32-S3 DevKit environment in field-acoustic-detector; local build and hardware validation pending.
+- Status: project license and audio dependency accepted; local build and ESP32-S3-N16R8 Flash/PSRAM smoke test passed; audio stream playback and peripheral validation pending.
 - Date: 2026-12-10
 - Scope: project licensing, PlatformIO / Arduino platform, audio engine and HTTP server.
 
@@ -20,13 +20,13 @@ The project must preserve required notices for third-party components; the proje
 
 Because InterRadio is intended for a consumer device, the update and provisioning design must not prevent owners from installing modified builds. Provide the necessary installation information where GPL-3.0 section 6 requires it. Local firmware upload is part of the planned OTA interface; any signing or secure-boot policy must be designed so it does not improperly block owner-built firmware.
 
-## Audio engine: ESP32-audioI2S 4.0.1
+## Audio engine: ESP32-audioI2S 4.0.0
 
 Upstream project: https://github.com/schreibfaul1/ESP32-audioI2S
 
-The exact upstream tag `4.0.1` declares version 4.0.1 in `library.json` and `library.properties`. The library supports ESP32-S3, requires PSRAM and an external I2S DAC, and lists MAX98357A among supported outputs. It supports WAV, MP3, AAC, FLAC, Opus and Vorbis; stream metadata callbacks are available. The upstream wiki documents IIR low-shelf, peaking and high-shelf filters, which are a candidate basis for the requested three-band EQ.
+The exact upstream tag `4.0.0` declares version 4.0.0 in `library.json` and `library.properties`. The library supports ESP32-S3, requires PSRAM and an external I2S DAC, and lists MAX98357A among supported outputs. It supports WAV, MP3, AAC, FLAC, Opus and Vorbis; stream metadata callbacks are available. The upstream wiki documents IIR low-shelf, peaking and high-shelf filters, which are a candidate basis for the requested three-band EQ.
 
-The dependency is pinned as a PlatformIO Git dependency at tag `4.0.1` in `platformio.ini`. It is not vendored into the repository. Its upstream license and notices remain applicable and are recorded in `THIRD_PARTY_NOTICES.md`.
+The dependency is pinned as a PlatformIO Git dependency at tag `4.0.0` in `platformio.ini`. It is not vendored into the repository. Its upstream license and notices remain applicable and are recorded in `THIRD_PARTY_NOTICES.md`.
 
 ## Build platform: official PlatformIO Espressif32, Arduino-only
 
@@ -41,11 +41,11 @@ The build configuration follows the known-working `esp32s3_devkitc1` environment
 
 The previous InterRadio configuration used a different pioarduino archive and enabled both Arduino and ESP-IDF. That divergence is removed: the working field-detector project uses the official `espressif32` platform and Arduino-only framework for this board profile.
 
-The platform is intentionally not version-pinned yet, matching the reference project's configuration. After a successful local InterRadio build, record the exact resolved PlatformIO platform and package versions; only then decide whether to pin them. Do not infer a successful build from configuration similarity alone.
+The platform is intentionally not version-pinned yet, matching the reference project's configuration. The successful local build resolved Espressif32 `55.3.311`, Arduino framework `3.3.11`, framework libraries `5.5.5+sha.b774170ff46`, and Xtensa toolchain `14.2.0+20260121`. These versions are recorded as observed build evidence, not pinned constraints.
 
 The partition table provides NVS, OTA data, two 7 MiB application slots and a SPIFFS area. This is a build-time layout decision, not yet proof that the physical device has a rollback-capable bootloader or that OTA rollback has been tested.
 
-The exact board revision, flash/PSRAM detection and memory headroom must still be confirmed on the physical device.
+The physical ESP32-S3-N16R8 module has been verified at runtime: `ESP.getFlashChipSize()` reported 16,777,216 bytes, `psramFound()` returned true, and `ESP.getPsramSize()` reported 8,388,608 bytes. Before constructing the audio object, free PSRAM was 8,384,788 bytes and free heap was 336,968 bytes. The audio object was created successfully. The build report showed IRAM at 100% usage; this is a significant constraint for subsequent implementation. Internet playback, MAX98357A output and peripheral behavior remain untested.
 
 ## Web server
 
@@ -66,18 +66,18 @@ Both paths must use the same validation and installation pipeline: validate imag
 ## Accepted decisions and remaining work
 
 1. Use GNU GPL-3.0-only as the project license.
-2. Pin ESP32-audioI2S 4.0.1 as the initial audio engine dependency.
+2. Pin ESP32-audioI2S 4.0.0 as the initial audio engine dependency.
 3. Align the ESP32-S3 DevKit build with the working field-acoustic-detector configuration: official `espressif32`, Arduino-only, 16 MB flash, octal PSRAM and the two-slot partition table.
-4. Build locally and record the exact resolved platform/tool package versions before deciding whether to pin the platform.
-5. Compile and link the audio engine on the target board; then validate stream playback, metadata, MAX98357 output and memory/CPU headroom.
+4. Record the resolved platform/tool versions as build evidence; keep the platform unpinned for now.
+5. Successfully compile and link the audio engine, run the firmware on the physical ESP32-S3-N16R8, confirm 16 MiB Flash and 8 MiB PSRAM, and create the `Audio` object. Internet-stream playback, metadata, MAX98357A output and peripheral validation remain open.
 6. Start with built-in Arduino `WebServer` and status polling; only move to an async server if measured behavior requires it.
 7. Verify rollback on the actual bootloader before treating OTA as reliable.
 8. Keep owner installation of modified firmware possible; do not introduce an update-signing policy that blocks user-built firmware.
-9. Do not claim hardware or build validation until the exact configuration has been built and tested.
+9. Monitor IRAM closely: the current smoke-test build reports 100% IRAM usage.
 
 ## References
 
-- ESP32-audioI2S 4.0.1 repository and license: https://github.com/schreibfaul1/ESP32-audioI2S/tree/4.0.1
+- ESP32-audioI2S 4.0.0 repository and license: https://github.com/schreibfaul1/ESP32-audioI2S/tree/4.0.0
 - ESP32-audioI2S wiki: https://github.com/schreibfaul1/ESP32-audioI2S/wiki
 - Working ESP32-S3 DevKit environment: https://github.com/konstsaf/field-acoustic-detector/blob/main/platformio.ini
 - Reference 16 MB OTA partition table: https://github.com/konstsaf/field-acoustic-detector/blob/main/partitions_16mb.csv
