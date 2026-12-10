@@ -116,6 +116,7 @@ The current embedded web page remains the offline recovery UI. It can stay in PR
 - Do not block the audio service loop during upload, decompression, JSON parsing or flash writes; process bounded chunks and yield between them.
 - Do not expose the language upload endpoint to the public internet. The current local web API has no application authentication.
 - Do not log Wi-Fi credentials or package contents.
+- ZIP extraction uses `bitbank2/unzipLIB` (Apache-2.0), whose statically allocated decoder context occupies approximately 41 KiB of RAM. JSON validation uses ArduinoJson 7 (MIT). Both licenses are compatible with the project's GPL-3.0 distribution.
 
 ## 7. Implementation sequence
 
