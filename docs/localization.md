@@ -108,6 +108,7 @@ The package's CRC/SHA-256 values detect accidental corruption but do not authent
 - If the selected pack is missing or invalid, fall back to built-in `ru-RU` and report the issue in diagnostics.
 - Changing locale must not restart audio playback.
 - The language selector lists installed packs, the built-in fallback and the active locale.
+- A compact language selector is placed at the right side of the web header, replacing the network-status badge. It shows short locale labels (for example, `РУС`, `ENG`, `GRE`) and applies a selection immediately without a separate confirmation button. Full network status remains available in the device-state section.
 
 The current embedded web page remains the offline recovery UI. It can stay in PROGMEM initially while its visible text is moved to the shared dictionary. Moving all HTML/CSS/JS assets to LittleFS is not a prerequisite for language switching.
 
