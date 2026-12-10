@@ -63,6 +63,30 @@ WebServer webServer(HTTP_PORT);
 DNSServer dnsServer;
 Preferences preferences;
 
+constexpr size_t DIAGNOSTIC_LOG_CAPACITY = 64;
+String diagnosticLog[DIAGNOSTIC_LOG_CAPACITY];
+size_t diagnosticLogStart = 0;
+size_t diagnosticLogCount = 0;
+bool filesystemReady = false;
+
+void logEvent(const char* level, const String& message) {
+    char timestamp[16];
+    snprintf(timestamp, sizeof(timestamp), "%lu",
+             static_cast<unsigned long>(millis()));
+    String entry = String("[") + timestamp + " ms] [" + level + "] " + message;
+    const size_t slot =
+        (diagnosticLogStart + diagnosticLogCount) % DIAGNOSTIC_LOG_CAPACITY;
+    if (diagnosticLogCount == DIAGNOSTIC_LOG_CAPACITY) {
+        diagnosticLogStart =
+            (diagnosticLogStart + 1) % DIAGNOSTIC_LOG_CAPACITY;
+        diagnosticLog[slot] = entry;
+    } else {
+        diagnosticLog[slot] = entry;
+        ++diagnosticLogCount;
+    }
+    Serial.println(entry);
+}
+
 String savedSSID;
 String savedPassword;
 String pendingSSID;
@@ -131,17 +155,18 @@ bool initializeFilesystem() {
     constexpr char PARTITION_LABEL[] = "spiffs";
 
     if (LittleFS.begin(false, "/littlefs", 10, PARTITION_LABEL)) {
-        Serial.printf("[FS] LittleFS mounted: %u/%u bytes used\n",
-                      static_cast<unsigned int>(LittleFS.usedBytes()),
-                      static_cast<unsigned int>(LittleFS.totalBytes()));
+        filesystemReady = true;
+        logEvent("FS", String("LittleFS mounted; used ") +
+                            String(LittleFS.usedBytes()) + "/" +
+                            String(LittleFS.totalBytes()) + " bytes");
         return true;
     }
 
-    Serial.println("[FS] LittleFS mount failed; checking whether the partition is blank");
+    logEvent("FS", "LittleFS mount failed; checking whether partition is blank");
     const esp_partition_t* partition = esp_partition_find_first(
         ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, PARTITION_LABEL);
     if (partition == nullptr) {
-        Serial.println("[FS] ERROR: filesystem partition 'spiffs' not found");
+        logEvent("ERROR", "Filesystem partition 'spiffs' not found");
         return false;
     }
 
@@ -155,32 +180,31 @@ bool initializeFilesystem() {
                 ? partition->size - offset
                 : sizeof(buffer);
         if (esp_partition_read(partition, offset, buffer, chunkSize) != ESP_OK) {
-            Serial.println("[FS] ERROR: could not inspect filesystem partition");
+            logEvent("ERROR", "Could not inspect filesystem partition");
             return false;
         }
         for (size_t i = 0; i < chunkSize; ++i) {
             if (buffer[i] != 0xFF) {
-                Serial.println(
-                    "[FS] Non-empty partition is not formatted as LittleFS; "
-                    "leaving it untouched");
+                logEvent("ERROR", "Non-empty partition is not LittleFS; leaving it untouched");
                 return false;
             }
         }
     }
 
-    Serial.println("[FS] Blank partition detected; formatting it once as LittleFS");
+    logEvent("FS", "Blank partition detected; formatting it as LittleFS");
     if (!LittleFS.format()) {
-        Serial.println("[FS] ERROR: LittleFS format failed");
+        logEvent("ERROR", "LittleFS format failed");
         return false;
     }
     if (!LittleFS.begin(false, "/littlefs", 10, PARTITION_LABEL)) {
-        Serial.println("[FS] ERROR: LittleFS mount failed after initialization");
+        logEvent("ERROR", "LittleFS mount failed after initialization");
         return false;
     }
 
-    Serial.printf("[FS] LittleFS initialized: %u/%u bytes used\n",
-                  static_cast<unsigned int>(LittleFS.usedBytes()),
-                  static_cast<unsigned int>(LittleFS.totalBytes()));
+    filesystemReady = true;
+    logEvent("FS", String("LittleFS initialized; used ") +
+                        String(LittleFS.usedBytes()) + "/" +
+                        String(LittleFS.totalBytes()) + " bytes");
     return true;
 }
 
@@ -329,6 +353,23 @@ void handleStatus() {
     json += streamRequested ? "true" : "false";
     json += ",\"error\":\"" + jsonEscape(lastWiFiError) + "\"";
     json += "}";
+    sendJson(200, json);
+}
+
+
+void handleDiagnosticLog() {
+    String json;
+    json.reserve(4096);
+    json = "{\"filesystemReady\":";
+    json += filesystemReady ? "true" : "false";
+    json += ",\"entries\":[";
+    for (size_t i = 0; i < diagnosticLogCount; ++i) {
+        if (i > 0) json += ",";
+        const size_t slot =
+            (diagnosticLogStart + i) % DIAGNOSTIC_LOG_CAPACITY;
+        json += "\"" + jsonEscape(diagnosticLog[slot]) + "\"";
+    }
+    json += "]}";
     sendJson(200, json);
 }
 
@@ -558,6 +599,7 @@ void handleFirmwareUploadComplete() {
 void configureWebServer() {
     webServer.on("/", HTTP_GET, handleRoot);
     webServer.on("/api/v1/status", HTTP_GET, handleStatus);
+    webServer.on("/api/v1/log", HTTP_GET, handleDiagnosticLog);
     webServer.on("/api/v1/networks", HTTP_GET, handleNetworkScan);
     webServer.on("/api/v1/wifi", HTTP_POST, handleWiFiConnect);
     webServer.on("/api/v1/volume", HTTP_POST, handleVolume);
@@ -831,9 +873,9 @@ void setup() {
                   I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN,
                   AMPLIFIER_ENABLE_PIN);
     preferences.begin(SETTINGS_NAMESPACE, false);
-    const bool filesystemReady = initializeFilesystem();
+    filesystemReady = initializeFilesystem();
     if (!filesystemReady) {
-        Serial.println("[FS] Localization resources unavailable; built-in fallback will be used");
+        logEvent("WARN", "LittleFS unavailable; built-in localization fallback will be used");
     }
     savedSSID = preferences.getString("ssid", "");
     savedPassword = preferences.getString("password", "");
