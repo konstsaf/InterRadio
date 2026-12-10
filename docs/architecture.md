@@ -14,7 +14,7 @@ The architecture must:
 - support both normal Wi-Fi station mode and a setup access point;
 - allow web UI translations and firmware to be updated independently.
 
-Target build environment: PlatformIO with the pinned pioarduino platform, Arduino-ESP32 3.x / ESP-IDF 5.x, ESP32-S3 DevKit, 16 MB flash and 8 MB PSRAM. Exact board revision and peripheral behavior are verified on hardware during implementation.
+Target build environment: PlatformIO with the official `espressif32` platform, Arduino-ESP32 3.x / ESP-IDF 5.x, ESP32-S3-N16R8, 16 MB flash and 8 MB OPI PSRAM. The build and flash/PSRAM detection have been verified on the physical module; peripheral behavior remains to be tested.
 
 ## 2. Subsystem boundaries
 
@@ -171,3 +171,19 @@ The architecture intentionally leaves these choices to short, evidence-based spi
 - filesystem choice and language-pack format;
 - battery percentage calibration curve and ADC attenuation;
 - exact display treatment for AP password and long network identifiers.
+
+
+## 14. Verified hardware and build baseline
+
+The initial platform smoke test has been built and run on the physical ESP32-S3-N16R8 module.
+
+- PlatformIO environment: `esp32s3_devkitc1`; board definition: `esp32-s3-devkitc-1`.
+- Resolved platform: Espressif32 `55.3.311`; Arduino framework `3.3.11`; framework libraries `5.5.5+sha.b774170ff46`; Xtensa toolchain `14.2.0+20260121`.
+- Audio dependency: `ESP32-audioI2S 4.0.0` (resolved as `4.0.0+sha.490ff72`).
+- Build completed successfully, including firmware and factory image generation.
+- Runtime detection on the physical module: Flash `16,777,216` bytes (16 MiB); PSRAM detected; PSRAM `8,388,608` bytes (8 MiB).
+- Before constructing the audio object, the diagnostic reported `8,384,788` bytes of free PSRAM and `336,968` bytes of free heap.
+- The `Audio` object was created successfully. Internet-stream playback and MAX98357A output have not yet been tested.
+- The build report showed IRAM at 100% usage. Treat this as a tight constraint: inspect IRAM impact before adding code or dependencies.
+
+The generic PlatformIO board banner describes the N8 board definition; the physical module's 16 MiB Flash and 8 MiB PSRAM were independently confirmed at runtime. The boot log also reports that no core-dump partition is configured; this did not prevent startup and is not currently required by the smoke test.
