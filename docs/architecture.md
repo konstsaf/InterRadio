@@ -205,3 +205,8 @@ The initial platform smoke test has been built and run on the physical ESP32-S3-
 - The build report showed IRAM at 100% usage. Treat this as a tight constraint: inspect IRAM impact before adding code or dependencies.
 
 The generic PlatformIO board banner describes the N8 board definition; the physical module's 16 MiB Flash and 8 MiB PSRAM were independently confirmed at runtime. The boot log also reports that no core-dump partition is configured; this did not prevent startup and is not currently required by the smoke test.
+
+
+### OLED bring-up status
+
+The first SSD1306 integration step is implemented on `feature/oled-smoke-test` using the Adafruit SSD1306 driver, I2C address `0x3C`, SDA GPIO8 and SCL GPIO9. The display is initialized independently of the audio path; a missing or unresponsive panel is logged as a warning and does not prevent radio startup. A bounded 500 ms refresh shows the network/AP status, setup AP password, current station placeholder and volume bar. This is a firmware implementation only: compilation and physical panel operation still require local verification. The initial diagnostic text is ASCII; localized typography and the final screen layout remain subsequent work.
