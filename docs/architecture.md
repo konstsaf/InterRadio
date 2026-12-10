@@ -149,6 +149,19 @@ Encoder modes:
 
 Encoder handling includes switch debounce and direction validation. At boot the device starts in Normal mode.
 
+The encoder input driver polls the quadrature state from the main loop; it does not install GPIO interrupts or create another task. Invalid two-bit transitions are ignored. A full detent produces a rotation event. Button debounce is 30 ms; a press shorter than 800 ms produces a short-press event, while a held press produces one long-press event.
+
+Integrated control behavior:
+- In Normal mode, each detent changes the 0–25 user-facing volume by one step. The audio library volume is mapped to its supported 0–18 range. Encoder changes are saved to NVS one second after the last adjustment, avoiding a flash write for every detent.
+- A short press enters Station Selection. Rotation previews entries in catalog order; a short press confirms the preview and returns to Normal.
+- Five seconds without interaction exits Station Selection without changing the current station.
+- A long press is currently informational only and has no assigned action.
+- The initial catalog contains only the existing Наше Радио stream. Browsing additional stations becomes useful when more verified station entries are added; no stream URLs are fabricated.
+
+### Encoder hardware smoke test
+
+The encoder was physically validated on the ESP32-S3 board: clockwise/counter-clockwise rotation and short/long button presses were correctly reported over Serial. The same tested input driver now emits typed events consumed by the control state machine.
+
 ## 10. Battery measurement
 
 Read the divider output on GPIO7 using calibrated ADC conversion. Convert ADC reading to battery voltage using the actual divider ratio and measured reference behavior.

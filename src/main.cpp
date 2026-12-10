@@ -2,6 +2,7 @@
 #include <esp32-hal-rgb-led.h>
 #include <Audio.h>
 #include "oled_display.h"
+#include "encoder_input.h"
 #include <DNSServer.h>
 #include <esp_random.h>
 #include <Preferences.h>
@@ -33,12 +34,28 @@ constexpr uint8_t AUDIO_VOLUME_MAX = 18;
 constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 25000;
 constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 30000;
 constexpr uint32_t STREAM_RETRY_INTERVAL_MS = 15000;
+constexpr uint32_t STATION_SELECTION_TIMEOUT_MS = 5000;
+constexpr uint32_t VOLUME_SAVE_DELAY_MS = 1000;
 constexpr uint16_t HTTP_PORT = 80;
 constexpr char SETTINGS_NAMESPACE[] = "interradio";
 constexpr char NASHE_RADIO_URL[] =
     "https://nashe1.hostingradio.ru:80/nashe-128.mp3";
 
+struct RadioStation {
+    const char* name;
+    const char* url;
+};
+
+// Initial catalog entry. Additional stations will be added through the
+// station-catalog feature; do not infer or invent stream URLs.
+constexpr RadioStation RADIO_STATIONS[] = {
+    {"Наше Радио", NASHE_RADIO_URL},
+};
+constexpr size_t RADIO_STATION_COUNT =
+    sizeof(RADIO_STATIONS) / sizeof(RADIO_STATIONS[0]);
+
 Audio* audioEngine = nullptr;
+InterRadioEncoder::Input encoderInput;
 WebServer webServer(HTTP_PORT);
 DNSServer dnsServer;
 Preferences preferences;
@@ -59,6 +76,20 @@ bool wasWiFiConnected = false;
 bool streamRequested = false;
 
 uint8_t currentVolume = DEFAULT_VOLUME;  // User-facing 0..25 scale
+size_t currentStationIndex = 0;
+size_t previewStationIndex = 0;
+bool stationSelectionMode = false;
+uint32_t stationSelectionDeadline = 0;
+uint32_t volumeSaveDeadline = 0;
+bool volumeNeedsSave = false;
+
+const RadioStation& currentStation() {
+    return RADIO_STATIONS[currentStationIndex];
+}
+
+const RadioStation& previewStation() {
+    return RADIO_STATIONS[previewStationIndex];
+}
 
 uint8_t toAudioVolume(uint8_t webVolume) {
     return static_cast<uint8_t>(
@@ -227,6 +258,9 @@ void handleStatus() {
     json += ",\"apIp\":\"" +
             (setupAPActive ? WiFi.softAPIP().toString() : String("")) + "\"";
     json += ",\"volume\":" + String(static_cast<unsigned int>(currentVolume));
+    json += ",\"station\":\"" + jsonEscape(currentStation().name) + "\"";
+    json += ",\"stationSelection\":";
+    json += stationSelectionMode ? "true" : "false";
     json += ",\"radioRequested\":";
     json += streamRequested ? "true" : "false";
     json += ",\"error\":\"" + jsonEscape(lastWiFiError) + "\"";
@@ -335,6 +369,7 @@ void handleVolume() {
     // Persist only the final slider value, never every live movement update.
     if (webServer.hasArg("save") && webServer.arg("save") == "1") {
         preferences.putUChar("volume25", currentVolume);
+        volumeNeedsSave = false;
     }
     sendJson(200, String("{\"volume\":") +
                      String(static_cast<unsigned int>(currentVolume)) + "}");
@@ -424,6 +459,90 @@ void serviceNetwork() {
 }
 
 
+void serviceEncoderControls() {
+    const uint32_t now = millis();
+    const InterRadioEncoder::Event event = encoderInput.service();
+
+    if (event == InterRadioEncoder::Event::RotateCW ||
+        event == InterRadioEncoder::Event::RotateCCW) {
+        const int direction =
+            event == InterRadioEncoder::Event::RotateCW ? 1 : -1;
+
+        if (stationSelectionMode) {
+            if (RADIO_STATION_COUNT > 1) {
+                const int count = static_cast<int>(RADIO_STATION_COUNT);
+                int next = static_cast<int>(previewStationIndex) + direction;
+                if (next < 0) {
+                    next = count - 1;
+                } else if (next >= count) {
+                    next = 0;
+                }
+                previewStationIndex = static_cast<size_t>(next);
+            }
+            stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+            Serial.printf("[CONTROL] Station preview: %s (%u/%u)\n",
+                          previewStation().name,
+                          static_cast<unsigned int>(previewStationIndex + 1),
+                          static_cast<unsigned int>(RADIO_STATION_COUNT));
+        } else {
+            const int next = static_cast<int>(currentVolume) + direction;
+            const int bounded = next < 0 ? 0 :
+                                next > WEB_VOLUME_MAX ? WEB_VOLUME_MAX : next;
+            if (bounded != currentVolume) {
+                currentVolume = static_cast<uint8_t>(bounded);
+                if (audioEngine != nullptr) {
+                    audioEngine->setVolume(toAudioVolume(currentVolume));
+                }
+                volumeNeedsSave = true;
+                volumeSaveDeadline = now + VOLUME_SAVE_DELAY_MS;
+                Serial.printf("[CONTROL] Volume: %u/25 (%u%%)\n",
+                              static_cast<unsigned int>(currentVolume),
+                              static_cast<unsigned int>(currentVolume) * 4);
+            }
+        }
+    } else if (event == InterRadioEncoder::Event::ButtonShort) {
+        if (!stationSelectionMode) {
+            stationSelectionMode = true;
+            previewStationIndex = currentStationIndex;
+            stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+            Serial.printf("[CONTROL] Station selection: %s\n",
+                          previewStation().name);
+        } else {
+            const bool stationChanged =
+                previewStationIndex != currentStationIndex;
+            currentStationIndex = previewStationIndex;
+            stationSelectionMode = false;
+            stationSelectionDeadline = 0;
+            Serial.printf("[CONTROL] Station selected: %s\n",
+                          currentStation().name);
+            if (stationChanged && audioEngine != nullptr) {
+                audioEngine->stopSong();
+                streamRequested = false;
+                digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
+                nextStreamAttemptAt = now;
+            }
+        }
+    } else if (event == InterRadioEncoder::Event::ButtonLong) {
+        Serial.println("[CONTROL] Long press: no action assigned");
+    }
+
+    if (stationSelectionMode &&
+        static_cast<int32_t>(now - stationSelectionDeadline) >= 0) {
+        stationSelectionMode = false;
+        previewStationIndex = currentStationIndex;
+        Serial.printf("[CONTROL] Station selection timeout; keeping %s\n",
+                      currentStation().name);
+    }
+
+    if (volumeNeedsSave &&
+        static_cast<int32_t>(now - volumeSaveDeadline) >= 0) {
+        preferences.putUChar("volume25", currentVolume);
+        volumeNeedsSave = false;
+        Serial.printf("[SETTINGS] Encoder volume saved: %u/25\n",
+                      static_cast<unsigned int>(currentVolume));
+    }
+}
+
 void serviceDisplay() {
     if (!InterRadioDisplay::ready) {
         return;
@@ -436,7 +555,9 @@ void serviceDisplay() {
     nextDisplayUpdateAt = now + 500;
 
     InterRadioDisplay::render(
-        "NASHE RADIO", currentVolume, setupAPActive, setupSSID, setupPassword);
+        stationSelectionMode ? String("> ") + previewStation().name
+                             : String(currentStation().name),
+        currentVolume, setupAPActive, setupSSID, setupPassword);
 }
 
 void startRadioStream() {
@@ -444,10 +565,11 @@ void startRadioStream() {
         return;
     }
 
-    Serial.printf("[RADIO] Connecting to %s\n", NASHE_RADIO_URL);
+    Serial.printf("[RADIO] Connecting to %s (%s)\n",
+                  currentStation().name, currentStation().url);
     digitalWrite(AMPLIFIER_ENABLE_PIN, HIGH);
 
-    if (audioEngine->connecttohost(NASHE_RADIO_URL)) {
+    if (audioEngine->connecttohost(currentStation().url)) {
         streamRequested = true;
         Serial.println("[RADIO] Stream request accepted by audio library");
     } else {
@@ -494,6 +616,8 @@ void setup() {
     Serial.printf("[POWER] Onboard RGB LED forced off on GPIO%u\n", RGB_LED_PIN);
 
     printMemoryDiagnostics();
+
+    encoderInput.begin();
 
     if (InterRadioDisplay::begin()) {
         Serial.printf("[OLED] SSD1306 ready: %dx%d, I2C 0x%02X, SDA=%u SCL=%u\n",
@@ -572,6 +696,7 @@ void loop() {
         audioEngine->loop();
     }
 
+    serviceEncoderControls();
     serviceNetwork();
     serviceDisplay();
 
