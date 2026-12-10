@@ -169,7 +169,9 @@ async function refreshLanguageStatus(){
   select.replaceChildren();
   options.forEach(p=>{const option=document.createElement('option');option.value=p.locale;option.textContent=p.displayName+' · '+p.locale;select.append(option)});
   select.value=options.some(o=>o.locale===locale.locale)?locale.locale:(options.some(o=>o.locale===previous)?previous:'ru-RU');
-  if(s.message){$('language-message').textContent=s.message;$('language-message').className=s.state==='failed'?'message error':'message';$('language-message').style.display='block'}
+  if(s.state==='failed'&&s.message){$('language-message').textContent=s.message;$('language-message').className='message error';$('language-message').style.display='block'}
+  else if(s.state==='installed'){$('language-message').textContent=tr('web.language.installed','Language package installed successfully.');$('language-message').className='message';$('language-message').style.display='block'}
+  else{$('language-message').style.display='none'}
   return s;
  }catch(e){$('language-install-state').textContent='Нет связи';$('language-message').textContent=e.message;$('language-message').className='message error';$('language-message').style.display='block';return null}
 }
