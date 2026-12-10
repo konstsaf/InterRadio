@@ -466,9 +466,8 @@ void setup() {
 
     WiFi.persistent(false);
     WiFi.setSleep(false);
-    configureWebServer();
 
-    if (!savedSSID.isEmpty()) {
+    if (savedSSID.length() > 0) {
         Serial.printf("[WiFi] Connecting to saved network '%s'\n",
                       savedSSID.c_str());
         WiFi.mode(WIFI_STA);
