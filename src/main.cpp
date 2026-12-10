@@ -77,6 +77,7 @@ bool wasWiFiConnected = false;
 bool streamRequested = false;
 bool firmwareUploadActive = false;
 bool firmwareUploadSucceeded = false;
+size_t firmwareUploadBytesReceived = 0;
 String firmwareUploadError;
 
 uint8_t currentVolume = DEFAULT_VOLUME;  // User-facing 0..25 scale
@@ -385,6 +386,7 @@ void handleFirmwareUploadStream() {
     if (upload.status == UPLOAD_FILE_START) {
         firmwareUploadActive = false;
         firmwareUploadSucceeded = false;
+        firmwareUploadBytesReceived = 0;
         firmwareUploadError = "";
 
         String filename = upload.filename;
@@ -423,41 +425,40 @@ void handleFirmwareUploadStream() {
             firmwareUploadError = String("Ошибка записи прошивки: ") +
                                   Update.errorString();
             Serial.printf("[OTA] Write failed: %s\n", Update.errorString());
+        } else {
+            firmwareUploadBytesReceived += written;
         }
         return;
     }
 
     if (upload.status == UPLOAD_FILE_END) {
         if (firmwareUploadActive && firmwareUploadError.length() == 0) {
-            if (upload.totalSize == 0) {
-                firmwareUploadError = "Получен пустой файл прошивки.";
+            if (upload.totalSize == 0 ||
+                firmwareUploadBytesReceived != upload.totalSize) {
+                firmwareUploadError =
+                    "Размер принятого файла не совпадает с объёмом полученных данных.";
+                Serial.printf(
+                    "[OTA] Upload size mismatch: received=%lu, expected=%lu\n",
+                    static_cast<unsigned long>(firmwareUploadBytesReceived),
+                    static_cast<unsigned long>(upload.totalSize));
                 Update.abort();
             } else {
-                // Update buffers the final partial flash block. end(true) flushes it,
-                // so progress must only be compared with the HTTP upload size afterward.
+                // Update.progress() excludes its buffered final block until end(true).
+                // Compare HTTP bytes received above; end(true) flushes and finalizes OTA.
+                const size_t bytesReceived = firmwareUploadBytesReceived;
                 const bool finalized = Update.end(true);
-                const size_t writtenSize = Update.progress();
-                const int updateError = Update.getError();
-
-                if (finalized && writtenSize == upload.totalSize) {
+                if (finalized) {
                     firmwareUploadSucceeded = true;
                     Serial.printf("[OTA] Firmware accepted: %lu bytes\n",
-                                  static_cast<unsigned long>(writtenSize));
-                } else if (finalized) {
-                    firmwareUploadError =
-                        "Размер принятого файла не совпадает с объёмом записанных данных.";
-                    Serial.printf(
-                        "[OTA] Finalized size mismatch: written=%lu, received=%lu\n",
-                        static_cast<unsigned long>(writtenSize),
-                        static_cast<unsigned long>(upload.totalSize));
+                                  static_cast<unsigned long>(bytesReceived));
                 } else {
+                    const int updateError = Update.getError();
                     firmwareUploadError =
                         String("Образ не прошёл проверку: ") + Update.errorString();
                     Serial.printf(
-                        "[OTA] Finalization failed: error=%d (%s), written=%lu, received=%lu\n",
+                        "[OTA] Finalization failed: error=%d (%s), received=%lu\n",
                         updateError, Update.errorString(),
-                        static_cast<unsigned long>(writtenSize),
-                        static_cast<unsigned long>(upload.totalSize));
+                        static_cast<unsigned long>(bytesReceived));
                 }
             }
         } else if (firmwareUploadActive) {
