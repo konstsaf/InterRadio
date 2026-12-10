@@ -178,6 +178,7 @@ $('locale-apply').addEventListener('click',async()=>{
  try{
   await api('/api/v1/languages/select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({locale:$('locale-select').value})});
   await refreshLocalization();
+  await refreshStatus();
   $('locale-message').textContent=tr('web.language.changed','Язык интерфейса и экрана изменён.');
   $('locale-message').className='message';$('locale-message').style.display='block';
  }catch(e){$('locale-message').textContent=e.message;$('locale-message').className='message error';$('locale-message').style.display='block'}
