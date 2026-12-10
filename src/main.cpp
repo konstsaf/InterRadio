@@ -990,16 +990,16 @@ void setup() {
     filesystemReady = initializeFilesystem();
     if (filesystemReady) {
         InterRadioLanguagePacks::begin();
-        InterRadioLocalization::begin(preferences);
-        if (InterRadioLocalization::lastError().length() > 0) {
-            logEvent("WARN", InterRadioLocalization::lastError());
-        }
-        logEvent("LANG", String("Active locale: ") +
-                            InterRadioLocalization::activeLocale());
+    } else {
+        logEvent("WARN", "LittleFS unavailable; installed language packs cannot be loaded");
     }
-    if (!filesystemReady) {
-        logEvent("WARN", "LittleFS unavailable; built-in localization fallback will be used");
+    // Initialize the built-in Russian font even when LittleFS is unavailable.
+    InterRadioLocalization::begin(preferences);
+    if (InterRadioLocalization::lastError().length() > 0) {
+        logEvent("WARN", InterRadioLocalization::lastError());
     }
+    logEvent("LANG", String("Active locale: ") +
+                        InterRadioLocalization::activeLocale());
     savedSSID = preferences.getString("ssid", "");
     savedPassword = preferences.getString("password", "");
     if (preferences.isKey("volume25")) {
