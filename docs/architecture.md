@@ -34,6 +34,8 @@ Target build environment: PlatformIO with the official `espressif32` platform, A
 
 Hardware drivers are accessed through narrow interfaces. Application modules must not directly manipulate each other's internal state.
 
+The Localization Manager loads the selected locale from LittleFS, persists the selection in NVS and exposes the active dictionary to the browser UI. The built-in `ru-RU` fallback includes a UTF-8 6×8 OLED font with Cyrillic glyphs; installed language packs supply their own dictionary and OLED font. Locale changes are applied without restarting the audio engine.
+
 ### GPIO ownership and low-power idle state
 
 The onboard addressable RGB LED is explicitly sent an all-zero frame during startup. The current ESP32-S3-N16R8 / DevKitC-1 profile defaults to GPIO48; ESP32-S3-DevKitC-1 v1.1 boards use GPIO38 and can override this with `INTER_RADIO_RGB_LED_PIN`. Unused GPIOs are left in their default high-impedance input state; firmware must not blanket-drive unassigned pins LOW because board revisions may use them for Flash/PSRAM, USB, strapping or other circuitry. Any further pin parking requires a verified schematic and board revision.
