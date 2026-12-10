@@ -1,11 +1,9 @@
 #pragma once
 
 #include <Arduino.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
+#include <U8g2lib.h>
 #include <Wire.h>
 #include <WiFi.h>
-#include "localization.h"
 
 namespace InterRadioDisplay {
 
@@ -15,117 +13,105 @@ constexpr uint8_t I2C_ADDRESS = 0x3C;
 constexpr int16_t WIDTH = 128;
 constexpr int16_t HEIGHT = 64;
 
-static Adafruit_SSD1306 display(WIDTH, HEIGHT, &Wire, -1);
+extern const uint8_t u8g2_font_n3310_small[];
+extern const uint8_t u8g2_font_n3310_small_bold[];
+
+static U8G2_SSD1306_128X64_NONAME_F_HW_I2C display(
+    U8G2_R0, U8X8_PIN_NONE);
 static bool ready = false;
 
 inline bool begin() {
     Wire.begin(SDA_PIN, SCL_PIN);
     Wire.setClock(100000);
 
-    ready = display.begin(SSD1306_SWITCHCAPVCC, I2C_ADDRESS);
-    if (!ready) {
-        return false;
-    }
+    display.setI2CAddress(I2C_ADDRESS << 1);
+    display.setBusClock(100000);
+    ready = display.begin();
+    if (!ready) return false;
 
-    display.clearDisplay();
-    display.setTextSize(1);
-    display.setTextColor(SSD1306_WHITE);
-    display.setTextWrap(false);
-    display.setCursor(0, 0);
-    display.println(F("INTERRADIO"));
-    display.println(F("OLED INITIALIZED"));
-    display.display();
+    display.enableUTF8Print();
+    display.setFontMode(1);
+    display.setFontDirection(0);
+    display.clearBuffer();
+    display.setFont(u8g2_font_n3310_small);
+    display.drawUTF8(2, 10, "InterRadio");
+    display.sendBuffer();
     return true;
 }
 
-inline uint32_t decodeUtf8(const char*& cursor) {
-    const uint8_t first = static_cast<uint8_t>(*cursor++);
-    if (first < 0x80) return first;
-    if ((first & 0xE0) == 0xC0) {
-        const uint8_t second = static_cast<uint8_t>(*cursor++);
-        return ((first & 0x1F) << 6) | (second & 0x3F);
-    }
-    if ((first & 0xF0) == 0xE0) {
-        const uint8_t second = static_cast<uint8_t>(*cursor++);
-        const uint8_t third = static_cast<uint8_t>(*cursor++);
-        return ((first & 0x0F) << 12) | ((second & 0x3F) << 6) |
-               (third & 0x3F);
-    }
-    if ((first & 0xF8) == 0xF0) {
-        const uint8_t second = static_cast<uint8_t>(*cursor++);
-        const uint8_t third = static_cast<uint8_t>(*cursor++);
-        const uint8_t fourth = static_cast<uint8_t>(*cursor++);
-        return ((first & 0x07) << 18) | ((second & 0x3F) << 12) |
-               ((third & 0x3F) << 6) | (fourth & 0x3F);
-    }
-    return '?';
-}
-
-inline void drawUtf8(int16_t x, int16_t y, const String& value,
-                     uint16_t color) {
-    const char* cursor = value.c_str();
-    while (*cursor != '\0' && x < WIDTH) {
-        const uint32_t codepoint = decodeUtf8(cursor);
-        uint8_t rows[8] = {};
-        if (!InterRadioLocalization::glyph(codepoint, rows)) {
-            InterRadioLocalization::glyph('?', rows);
+inline String fitUtf8(const String& source, uint16_t maxWidth) {
+    String value = source;
+    display.setFont(u8g2_font_n3310_small);
+    while (value.length() > 0 &&
+           display.getUTF8Width(value.c_str()) > maxWidth) {
+        size_t cut = value.length() - 1;
+        while (cut > 0 &&
+               (static_cast<uint8_t>(value[cut]) & 0xC0) == 0x80) {
+            --cut;
         }
-        for (uint8_t row = 0; row < 8; ++row) {
-            for (uint8_t column = 0; column < 6; ++column) {
-                if ((rows[row] & (0x80 >> column)) != 0 &&
-                    x + column >= 0 && x + column < WIDTH &&
-                    y + row >= 0 && y + row < HEIGHT) {
-                    display.drawPixel(x + column, y + row, color);
-                }
+        value.remove(cut);
+    }
+    if (value != source && maxWidth >= 12) {
+        while (value.length() > 0 &&
+               display.getUTF8Width((value + "..").c_str()) > maxWidth) {
+            size_t cut = value.length() - 1;
+            while (cut > 0 &&
+                   (static_cast<uint8_t>(value[cut]) & 0xC0) == 0x80) {
+                --cut;
             }
+            value.remove(cut);
         }
-        x += 6;
+        value += "..";
     }
+    return value;
 }
 
-inline void render(const String& station, uint8_t volume,
-                   bool apActive, const String& apSsid,
-                   const String& apPassword) {
+inline void drawLine(const String& text, int16_t baseline,
+                     uint16_t maxWidth, bool bold = false) {
+    display.setFont(bold ? u8g2_font_n3310_small_bold
+                         : u8g2_font_n3310_small);
+    const String fitted = fitUtf8(text, maxWidth);
+    display.drawUTF8(2, baseline, fitted.c_str());
+}
+
+inline void render(const String& status, const String& station,
+                   const String& track, uint8_t volume) {
     if (!ready) return;
 
-    display.clearDisplay();
+    display.clearBuffer();
 
-    display.fillRect(0, 0, WIDTH, 12, SSD1306_WHITE);
-    if (apActive) {
-        drawUtf8(2, 2, String(InterRadioLocalization::text("oled.ap")) +
-                           " " + apSsid, SSD1306_BLACK);
-    } else if (WiFi.status() == WL_CONNECTED) {
-        drawUtf8(2, 2, WiFi.localIP().toString(), SSD1306_BLACK);
-    } else {
-        drawUtf8(2, 2, InterRadioLocalization::text("oled.connecting"),
-                 SSD1306_BLACK);
-    }
+    // Inverted first row: network address and concise connection/playback state.
+    display.setDrawColor(1);
+    display.drawBox(0, 0, WIDTH, 13);
+    display.setDrawColor(0);
+    drawLine(status, 10, WIDTH - 4);
 
-    if (apActive) {
-        drawUtf8(2, 16, String(InterRadioLocalization::text("oled.password")) +
-                            " " + apPassword, SSD1306_WHITE);
-    }
+    // Station and current stream title.
+    display.setDrawColor(1);
+    drawLine(station, 27, WIDTH - 4, true);
+    drawLine(track, 42, WIDTH - 4);
 
-    drawUtf8(2, 29, station, SSD1306_WHITE);
-
-    drawUtf8(2, 44, String(InterRadioLocalization::text("oled.volume")) +
-                        " " +
-                        String(static_cast<unsigned int>(volume) * 4) + "%",
-             SSD1306_WHITE);
-
-    const int16_t barX = 2;
-    const int16_t barY = 56;
-    const int16_t barWidth = 124;
-    const int16_t barHeight = 6;
-    display.drawRect(barX, barY, barWidth, barHeight, SSD1306_WHITE);
+    // The percentage occupies three characters for 0..96%; 100% naturally
+    // uses four. The level bar fills the remaining width of the same row.
     const uint8_t boundedVolume = volume > 25 ? 25 : volume;
+    const uint8_t percent = static_cast<uint8_t>(boundedVolume * 4);
+    const String percentText = String(percent) + "%";
+    display.setFont(u8g2_font_n3310_small_bold);
+    display.drawUTF8(2, 62, percentText.c_str());
+
+    constexpr int16_t BAR_X = 29;
+    constexpr int16_t BAR_Y = 55;
+    constexpr int16_t BAR_WIDTH = WIDTH - BAR_X - 2;
+    constexpr int16_t BAR_HEIGHT = 7;
+    display.drawFrame(BAR_X, BAR_Y, BAR_WIDTH, BAR_HEIGHT);
+    const int16_t innerWidth = BAR_WIDTH - 2;
     const int16_t fillWidth =
-        static_cast<int16_t>((barWidth - 2) * boundedVolume / 25);
+        static_cast<int16_t>(innerWidth * boundedVolume / 25);
     if (fillWidth > 0) {
-        display.fillRect(barX + 1, barY + 1, fillWidth, barHeight - 2,
-                         SSD1306_WHITE);
+        display.drawBox(BAR_X + 1, BAR_Y + 1, fillWidth, BAR_HEIGHT - 2);
     }
 
-    display.display();
+    display.sendBuffer();
 }
+
 }  // namespace InterRadioDisplay
