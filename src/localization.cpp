@@ -180,6 +180,16 @@ bool findLatestPackage(const String& locale, String& packagePath,
     return found;
 }
 
+bool hasGlyph(const Glyph* glyphs, size_t count, uint32_t codepoint) {
+    size_t low = 0, high = count;
+    while (low < high) {
+        const size_t middle = low + (high - low) / 2;
+        if (glyphs[middle].codepoint < codepoint) low = middle + 1;
+        else high = middle;
+    }
+    return low < count && glyphs[low].codepoint == codepoint;
+}
+
 bool loadPackage(const String& locale, Glyph* output, size_t& glyphCount,
                  JsonDocument& strings, String& packageVersion,
                  String& packageName, String& error) {
@@ -211,9 +221,13 @@ bool loadPackage(const String& locale, Glyph* output, size_t& glyphCount,
         error = "Не удалось загрузить OLED-шрифт языкового пакета.";
         return false;
     }
-    if (locale.startsWith("en") && glyphCount < 95) {
-        error = "Шрифт пакета не содержит полный набор Basic Latin.";
-        return false;
+    if (locale.startsWith("en")) {
+        for (uint32_t cp = 0x20; cp <= 0x7E; ++cp) {
+            if (!hasGlyph(output, glyphCount, cp)) {
+                error = "Шрифт пакета не содержит полный набор Basic Latin.";
+                return false;
+            }
+        }
     }
     return true;
 }
@@ -309,8 +323,8 @@ String lastError() { return loadError; }
 const char* text(const char* key) {
     if (key == nullptr) return "";
     if (activeStrings.is<JsonObject>()) {
-        const char* value = activeStrings[key] | static_cast<const char*>(nullptr);
-        if (value != nullptr) return value;
+        JsonVariantConst value = activeStrings[key];
+        if (value.is<const char*>()) return value.as<const char*>();
     }
     return builtinText(key);
 }
