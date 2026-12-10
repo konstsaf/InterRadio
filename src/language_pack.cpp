@@ -389,7 +389,9 @@ bool validVersion(const String& version) {
             if (identifierEnd == identifierStart ||
                 (prerelease && numeric && identifierEnd - identifierStart > 1 &&
                  version[identifierStart] == '0')) return false;
+            if (identifierEnd == end) break;
             identifierStart = identifierEnd + 1;
+            if (identifierStart == end) return false;
         }
         return true;
     };
