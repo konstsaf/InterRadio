@@ -472,7 +472,6 @@ bool openCurrentEntry() {
 }  // namespace
 
 void begin() {
-    if (!LittleFS.begin(false, "/littlefs", 10, "spiffs")) return;
     LittleFS.remove(ARCHIVE_PATH);
     removeStagingFiles();
 }
@@ -488,11 +487,6 @@ bool uploadStart(const String& filename, String& error) {
         error = "Выберите ZIP-файл языкового пакета.";
         return false;
     }
-    if (!LittleFS.begin(false, "/littlefs", 10, "spiffs")) {
-        error = "Файловая система LittleFS недоступна.";
-        return false;
-    }
-
     closeArchive();
     removeStagingFiles();
     LittleFS.remove(ARCHIVE_PATH);
