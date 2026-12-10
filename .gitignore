@@ -5,3 +5,6 @@
 *.bin
 *.elf
 *.map
+
+# Local Wi-Fi credentials for hardware bring-up
+/include/secrets.h
