@@ -5,6 +5,7 @@
 #include <Adafruit_SSD1306.h>
 #include <Wire.h>
 #include <WiFi.h>
+#include "localization.h"
 
 namespace InterRadioDisplay {
 
@@ -37,42 +38,80 @@ inline bool begin() {
     return true;
 }
 
+inline uint32_t decodeUtf8(const char*& cursor) {
+    const uint8_t first = static_cast<uint8_t>(*cursor++);
+    if (first < 0x80) return first;
+    if ((first & 0xE0) == 0xC0) {
+        const uint8_t second = static_cast<uint8_t>(*cursor++);
+        return ((first & 0x1F) << 6) | (second & 0x3F);
+    }
+    if ((first & 0xF0) == 0xE0) {
+        const uint8_t second = static_cast<uint8_t>(*cursor++);
+        const uint8_t third = static_cast<uint8_t>(*cursor++);
+        return ((first & 0x0F) << 12) | ((second & 0x3F) << 6) |
+               (third & 0x3F);
+    }
+    if ((first & 0xF8) == 0xF0) {
+        const uint8_t second = static_cast<uint8_t>(*cursor++);
+        const uint8_t third = static_cast<uint8_t>(*cursor++);
+        const uint8_t fourth = static_cast<uint8_t>(*cursor++);
+        return ((first & 0x07) << 18) | ((second & 0x3F) << 12) |
+               ((third & 0x3F) << 6) | (fourth & 0x3F);
+    }
+    return '?';
+}
+
+inline void drawUtf8(int16_t x, int16_t y, const String& value,
+                     uint16_t color) {
+    const char* cursor = value.c_str();
+    while (*cursor != '\0' && x < WIDTH) {
+        const uint32_t codepoint = decodeUtf8(cursor);
+        uint8_t rows[8] = {};
+        if (!InterRadioLocalization::glyph(codepoint, rows)) {
+            InterRadioLocalization::glyph('?', rows);
+        }
+        for (uint8_t row = 0; row < 8; ++row) {
+            for (uint8_t column = 0; column < 6; ++column) {
+                if ((rows[row] & (0x80 >> column)) != 0 &&
+                    x + column >= 0 && x + column < WIDTH &&
+                    y + row >= 0 && y + row < HEIGHT) {
+                    display.drawPixel(x + column, y + row, color);
+                }
+            }
+        }
+        x += 6;
+    }
+}
+
 inline void render(const String& station, uint8_t volume,
                    bool apActive, const String& apSsid,
                    const String& apPassword) {
-    if (!ready) {
-        return;
-    }
+    if (!ready) return;
 
     display.clearDisplay();
 
-    // Inverted network/status line.
     display.fillRect(0, 0, WIDTH, 12, SSD1306_WHITE);
-    display.setTextColor(SSD1306_BLACK);
-    display.setCursor(2, 2);
     if (apActive) {
-        display.print(F("AP "));
-        display.print(apSsid);
+        drawUtf8(2, 2, String(InterRadioLocalization::text("oled.ap")) +
+                           " " + apSsid, SSD1306_BLACK);
     } else if (WiFi.status() == WL_CONNECTED) {
-        display.print(WiFi.localIP().toString());
+        drawUtf8(2, 2, WiFi.localIP().toString(), SSD1306_BLACK);
     } else {
-        display.print(F("WIFI: CONNECTING"));
+        drawUtf8(2, 2, InterRadioLocalization::text("oled.connecting"),
+                 SSD1306_BLACK);
     }
 
-    display.setTextColor(SSD1306_WHITE);
     if (apActive) {
-        display.setCursor(2, 16);
-        display.print(F("PW "));
-        display.print(apPassword);
+        drawUtf8(2, 16, String(InterRadioLocalization::text("oled.password")) +
+                            " " + apPassword, SSD1306_WHITE);
     }
 
-    display.setCursor(2, 29);
-    display.print(station);
+    drawUtf8(2, 29, station, SSD1306_WHITE);
 
-    display.setCursor(2, 44);
-    display.print(F("VOL "));
-    display.print(static_cast<unsigned int>(volume) * 4);
-    display.print(F("%"));
+    drawUtf8(2, 44, String(InterRadioLocalization::text("oled.volume")) +
+                        " " +
+                        String(static_cast<unsigned int>(volume) * 4) + "%",
+             SSD1306_WHITE);
 
     const int16_t barX = 2;
     const int16_t barY = 56;
@@ -89,5 +128,4 @@ inline void render(const String& station, uint8_t volume,
 
     display.display();
 }
-
 }  // namespace InterRadioDisplay
