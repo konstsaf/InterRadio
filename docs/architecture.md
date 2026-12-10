@@ -109,7 +109,7 @@ The web UI reports source, progress, result and recovery state. Do not interrupt
 
 ## 8. Audio path and equalizer
 
-The initial audio engine is **ESP32-audioI2S 4.0.1**, pinned as a PlatformIO Git dependency. It targets ESP32-S3-class chips with PSRAM and an external I2S DAC; MAX98357A is listed by upstream as supported. It provides common internet-radio codecs and stream metadata callbacks.
+The initial audio engine is **ESP32-audioI2S 4.0.0**, pinned as a PlatformIO Git dependency. It targets ESP32-S3-class chips with PSRAM and an external I2S DAC; MAX98357A is listed by upstream as supported. It provides common internet-radio codecs and stream metadata callbacks.
 
 The audio path is isolated from UI work. The selected stream is decoded and sent to MAX98357 over I2S. Stream metadata is surfaced as events for the web UI.
 
