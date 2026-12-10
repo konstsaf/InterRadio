@@ -83,6 +83,8 @@ The browser uses native UTF-8 rendering and does not load the OLED bitmap font.
 
 Local installation from a computer is the first delivery path. It must work while connected to the device's setup AP and without internet access. The current installer accepts archives up to 256 KiB with exactly three root files; expanded content is limited to 64 KiB, with per-file limits of 2 KiB for the manifest, 24 KiB for strings, and 16 KiB for the OLED font. Extraction runs in 512-byte steps from the main loop so audio servicing continues. A validated package is stored under `/languages/<locale>/<package_version>`; the active locale is not switched yet. Remote download from the project's release repository is a later path and must use HTTPS with certificate validation; the audio library's current insecure TLS configuration must not be reused.
 
+The browser uploads the archive as multipart field `language` to `POST /api/v1/languages/upload`. The endpoint returns HTTP 202 when the archive is safely received; the browser polls `GET /api/v1/languages` for extraction status and the persistent installed-package list.
+
 Installation is transactional:
 1. Receive the ZIP as a stream and enforce compressed-size limits.
 2. Inspect the ZIP directory and reject unsafe or unsupported entries.
