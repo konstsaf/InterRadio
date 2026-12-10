@@ -429,7 +429,10 @@ void handleFirmwareUploadStream() {
 
     if (upload.status == UPLOAD_FILE_END) {
         if (firmwareUploadActive && firmwareUploadError.length() == 0) {
-            if (Update.end(true)) {
+            if (upload.totalSize == 0 || Update.progress() != upload.totalSize) {
+                firmwareUploadError = "Размер принятого файла не совпадает с объёмом записанных данных.";
+            }
+            if (firmwareUploadError.length() == 0 && Update.end(true)) {
                 firmwareUploadSucceeded = true;
                 Serial.printf("[OTA] Firmware accepted: %u bytes\n",
                               static_cast<unsigned int>(upload.totalSize));
