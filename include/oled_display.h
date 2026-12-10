@@ -29,7 +29,6 @@ static bool ready = false;
 inline bool begin() {
     Wire.begin(SDA_PIN, SCL_PIN);
     Wire.setClock(100000);
-
     display.setI2CAddress(I2C_ADDRESS << 1);
     display.setBusClock(100000);
     ready = display.begin();
@@ -39,8 +38,8 @@ inline bool begin() {
     display.setFontMode(1);
     display.setFontDirection(0);
     display.clearBuffer();
-    display.setFont(u8g2_font_n3310_small);
-    display.drawUTF8(2, 10, "InterRadio");
+    display.setFont(u8g2_font_5x7_tf);
+    display.drawStr(2, 10, "InterRadio");
     display.sendBuffer();
     return true;
 }
@@ -75,6 +74,7 @@ inline void drawLine(const String& text, int16_t baseline,
                                   : u8g2_font_n3310_small));
     const char* cursor = text.c_str();
     int16_t x = 2;
+    constexpr int16_t LETTER_SPACING = 2;
     while (*cursor != '\0' && x < static_cast<int16_t>(maxWidth)) {
         const char* start = cursor;
         const uint32_t cp = decodeUtf8(cursor);
@@ -84,13 +84,11 @@ inline void drawLine(const String& text, int16_t baseline,
             if (width > 0) {
                 if (x + width > static_cast<int16_t>(maxWidth)) break;
                 display.drawUTF8(x, baseline, symbol.c_str());
-                x += width;
+                x += width + LETTER_SPACING;
                 continue;
             }
         }
 
-        // Installed locale fonts remain available for scripts not present in
-        // the compact built-in Latin/Cyrillic face.
         uint8_t rows[8] = {};
         if (InterRadioLocalization::glyph(cp, rows)) {
             for (uint8_t row = 0; row < 8; ++row) {
@@ -101,29 +99,68 @@ inline void drawLine(const String& text, int16_t baseline,
                 }
             }
         }
-        x += 6;
+        x += 6 + LETTER_SPACING;
     }
 }
 
-inline void render(const String& status, const String& station,
-                   const String& track, uint8_t volume) {
-    if (!ready) return;
+inline void drawBattery(int16_t x, int16_t y, uint8_t percent) {
+    display.drawFrame(x, y, 9, 6);
+    display.drawBox(x + 9, y + 2, 2, 2);
+    const uint8_t bounded = percent > 100 ? 100 : percent;
+    const int16_t fill = static_cast<int16_t>((bounded * 5 + 50) / 100);
+    if (fill > 0) display.drawBox(x + 2, y + 2, fill, 2);
+}
 
+inline void drawWifi(int16_t x, int16_t y, int8_t rssi, bool connected) {
+    // A dot with three progressively wider radio-wave sectors.
+    display.drawDisc(x + 4, y + 8, 1);
+    if (!connected) return;
+    uint8_t sectors = rssi >= -55 ? 3 : (rssi >= -67 ? 2 : (rssi >= -78 ? 1 : 0));
+    if (sectors >= 1) {
+        display.drawLine(x + 2, y + 5, x + 4, y + 3);
+        display.drawLine(x + 4, y + 3, x + 6, y + 5);
+    }
+    if (sectors >= 2) {
+        display.drawLine(x, y + 3, x + 4, y);
+        display.drawLine(x + 4, y, x + 8, y + 3);
+    }
+    if (sectors >= 3) {
+        display.drawLine(x - 2, y + 1, x + 4, y - 3);
+        display.drawLine(x + 4, y - 3, x + 10, y + 1);
+    }
+}
+
+inline void render(const String& address, const String& clockText,
+                   uint8_t batteryPercent, int8_t rssi, bool wifiConnected,
+                   const String& station, const String& track, uint8_t volume) {
+    if (!ready) return;
     display.clearBuffer();
 
-    // Inverted first row: network address and concise connection/playback state.
+    // Inverted status row: address at left; clock, battery and Wi-Fi at right.
     display.setDrawColor(1);
     display.drawBox(0, 0, WIDTH, 13);
     display.setDrawColor(0);
-    drawLine(status, 10, WIDTH - 4);
+    display.setFont(u8g2_font_5x7_tf);
 
-    // Station and current stream title.
+    String shownAddress = address;
+    constexpr int16_t RIGHT_EDGE = 75;
+    while (shownAddress.length() > 0 &&
+           display.getStrWidth(shownAddress.c_str()) > RIGHT_EDGE - 2) {
+        shownAddress.remove(shownAddress.length() - 1);
+    }
+    display.drawStr(2, 9, shownAddress.c_str());
+
+    const int16_t clockWidth = display.getStrWidth(clockText.c_str());
+    display.drawStr(77 + (25 - clockWidth), 9, clockText.c_str());
+    drawBattery(105, 3, batteryPercent);
+    drawWifi(119, 1, rssi, wifiConnected);
+
+    // Station and stream title use the proportional Cyrillic font with
+    // additional tracking to prevent adjacent glyphs from visually merging.
     display.setDrawColor(1);
-    drawLine(station, 29, WIDTH - 4, true);
-    drawLine(track, 46, WIDTH - 4, true);
+    drawLine(station, 29, WIDTH - 2, true);
+    drawLine(track, 46, WIDTH - 2, true);
 
-    // The percentage occupies three characters for 0..96%; 100% naturally
-    // uses four. The level bar fills the remaining width of the same row.
     const uint8_t boundedVolume = volume > 25 ? 25 : volume;
     const uint8_t percent = static_cast<uint8_t>(boundedVolume * 4);
     const String percentText = (percent < 10 ? String(" ") : String("")) +
@@ -142,7 +179,6 @@ inline void render(const String& status, const String& station,
     if (fillWidth > 0) {
         display.drawBox(BAR_X + 1, BAR_Y + 1, fillWidth, BAR_HEIGHT - 2);
     }
-
     display.sendBuffer();
 }
 
