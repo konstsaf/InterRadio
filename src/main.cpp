@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <cstring>
 #include <esp32-hal-rgb-led.h>
 #include <Audio.h>
 #include "oled_display.h"
@@ -929,6 +930,9 @@ void startRadioStream() {
         return;
     }
 
+    radioStreamReady = false;
+    currentStreamTitle = "";
+    currentStreamStationName = "";
     Serial.printf("[RADIO] Connecting to %s (%s)\n",
                   currentStation().name, currentStation().url);
     digitalWrite(AMPLIFIER_ENABLE_PIN, HIGH);
@@ -951,6 +955,8 @@ void serviceRadio() {
         if (streamRequested) {
             Serial.println("[WiFi] Connection lost; stopping current stream");
             audioEngine->stopSong();
+            radioStreamReady = false;
+            currentStreamTitle = "";
             streamRequested = false;
             digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
             nextStreamAttemptAt = now + STREAM_RETRY_INTERVAL_MS;
