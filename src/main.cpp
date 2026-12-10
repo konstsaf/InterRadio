@@ -147,6 +147,7 @@ void startSetupAccessPoint() {
     if (!WiFi.softAP(setupSSID.c_str(), setupPassword.c_str())) {
         lastWiFiError = "Не удалось запустить точку доступа настройки.";
         Serial.println("[WiFi] ERROR: setup AP could not be started");
+        nextWiFiAttemptAt = millis() + WIFI_RETRY_INTERVAL_MS;
         return;
     }
 
@@ -202,7 +203,7 @@ void handleStatus() {
     json += ",\"apSsid\":\"" + jsonEscape(setupSSID) + "\"";
     json += ",\"apIp\":\"" +
             (setupAPActive ? WiFi.softAPIP().toString() : String("")) + "\"";
-    json += ",\"volume\":" + String(currentVolume);
+    json += ",\"volume\":" + String(static_cast<unsigned int>(currentVolume));
     json += ",\"error\":\"" + jsonEscape(lastWiFiError) + "\"";
     json += "}";
     sendJson(200, json);
@@ -306,7 +307,8 @@ void handleVolume() {
 
     currentVolume = static_cast<uint8_t>(requestedVolume);
     audioEngine->setVolume(currentVolume);
-    sendJson(200, String("{\"volume\":") + currentVolume + "}");
+    sendJson(200, String("{\"volume\":") +
+                     String(static_cast<unsigned int>(currentVolume)) + "}");
 }
 
 void configureWebServer() {
