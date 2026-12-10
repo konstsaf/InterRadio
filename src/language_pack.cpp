@@ -527,7 +527,8 @@ bool prepareArchive() {
         }
         if (entryCount >= REQUIRED_FILES || !isAllowedArchiveName(name) ||
             strchr(name, '/') != nullptr || strchr(name, '\\') != nullptr ||
-            (info.flag & 0x41) != 0 ||
+            (info.flag & ~static_cast<uint32_t>(0x080E)) != 0 ||
+            info.version_needed > 20 ||
             (info.compression_method != 0 && info.compression_method != 8) ||
             info.uncompressed_size == 0 ||
             info.uncompressed_size > MAX_TOTAL_EXPANDED ||
