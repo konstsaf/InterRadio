@@ -1,0 +1,633 @@
+#include "language_pack.h"
+
+#include <ArduinoJson.h>
+#include <FS.h>
+#include <LittleFS.h>
+#include <unzipLIB.h>
+
+#include <stdio.h>
+#include <string.h>
+
+namespace InterRadioLanguagePacks {
+namespace {
+
+constexpr char ARCHIVE_PATH[] = "/language-upload.tmp";
+constexpr char STAGING_PATH[] = "/.language-stage";
+constexpr size_t MAX_ARCHIVE_BYTES = 256 * 1024;
+constexpr size_t MAX_TOTAL_EXPANDED = 64 * 1024;
+constexpr size_t MAX_MANIFEST_BYTES = 2048;
+constexpr size_t MAX_STRINGS_BYTES = 24 * 1024;
+constexpr size_t MAX_FONT_BYTES = 16 * 1024;
+constexpr size_t EXTRACT_CHUNK_BYTES = 512;
+constexpr size_t REQUIRED_FILES = 3;
+
+enum class InstallState : uint8_t {
+    Idle,
+    Receiving,
+    Processing,
+    Installed,
+    Failed
+};
+
+struct ArchiveEntry {
+    char name[24];
+    uint32_t size;
+};
+
+UNZIP zipReader;
+File archiveUpload;
+File extractedFile;
+InstallState state = InstallState::Idle;
+ArchiveEntry entries[REQUIRED_FILES] = {};
+size_t entryCount = 0;
+size_t currentEntry = 0;
+size_t currentEntryBytes = 0;
+size_t uploadedBytes = 0;
+size_t expandedBytes = 0;
+bool archiveOpened = false;
+bool currentFileOpened = false;
+String lastMessage = "Языковые пакеты ещё не загружались.";
+String lastLocale;
+String lastVersion;
+String lastDisplayName;
+
+String escapeJson(const String& input) {
+    String output;
+    output.reserve(input.length() + 8);
+    for (size_t i = 0; i < input.length(); ++i) {
+        const char ch = input[i];
+        if (ch == '"') output += "\\\"";
+        else if (ch == '\\') output += "\\\\";
+        else if (ch == '\n') output += "\\n";
+        else if (ch == '\r') output += "\\r";
+        else if (ch == '\t') output += "\\t";
+        else if (static_cast<uint8_t>(ch) < 0x20) output += ' ';
+        else output += ch;
+    }
+    return output;
+}
+
+bool isAllowedArchiveName(const char* name) {
+    return strcmp(name, "manifest.json") == 0 ||
+           strcmp(name, "strings.json") == 0 ||
+           strcmp(name, "oled_font.bin") == 0;
+}
+
+const char* stageFilePath(const char* name) {
+    if (strcmp(name, "manifest.json") == 0) return "/.language-stage/manifest.json";
+    if (strcmp(name, "strings.json") == 0) return "/.language-stage/strings.json";
+    return "/.language-stage/oled_font.bin";
+}
+
+void* zipOpenCallback(const char* filename, int32_t* size) {
+    File* file = new File(LittleFS.open(filename, FILE_READ));
+    if (file == nullptr || !*file) {
+        delete file;
+        return nullptr;
+    }
+    const size_t fileSize = file->size();
+    if (fileSize > INT32_MAX) {
+        file->close();
+        delete file;
+        return nullptr;
+    }
+    *size = static_cast<int32_t>(fileSize);
+    return file;
+}
+
+void zipCloseCallback(void* opaque) {
+    ZIPFILE* zipFile = static_cast<ZIPFILE*>(opaque);
+    if (zipFile == nullptr || zipFile->fHandle == nullptr) return;
+    File* file = static_cast<File*>(zipFile->fHandle);
+    file->close();
+    delete file;
+    zipFile->fHandle = nullptr;
+}
+
+int32_t zipReadCallback(void* opaque, uint8_t* buffer, int32_t length) {
+    ZIPFILE* zipFile = static_cast<ZIPFILE*>(opaque);
+    if (zipFile == nullptr || zipFile->fHandle == nullptr || length < 0) return -1;
+    File* file = static_cast<File*>(zipFile->fHandle);
+    const int32_t count = static_cast<int32_t>(file->read(buffer, static_cast<size_t>(length)));
+    if (count > 0) zipFile->iPos += count;
+    return count;
+}
+
+int32_t zipSeekCallback(void* opaque, int32_t position, int type) {
+    ZIPFILE* zipFile = static_cast<ZIPFILE*>(opaque);
+    if (zipFile == nullptr || zipFile->fHandle == nullptr || position < 0) return -1;
+    File* file = static_cast<File*>(zipFile->fHandle);
+    int64_t target = position;
+    if (type == SEEK_CUR) target += file->position();
+    else if (type == SEEK_END) target += file->size();
+    if (target < 0 || target > file->size()) return -1;
+    if (!file->seek(static_cast<uint32_t>(target), SeekSet)) return -1;
+    zipFile->iPos = static_cast<int32_t>(target);
+    return 0;
+}
+
+void removeStagingFiles() {
+    LittleFS.remove("/.language-stage/manifest.json");
+    LittleFS.remove("/.language-stage/strings.json");
+    LittleFS.remove("/.language-stage/oled_font.bin");
+    LittleFS.rmdir(STAGING_PATH);
+}
+
+void closeArchive() {
+    if (currentFileOpened) {
+        zipReader.closeCurrentFile();
+        currentFileOpened = false;
+    }
+    if (extractedFile) extractedFile.close();
+    if (archiveOpened) {
+        zipReader.closeZIP();
+        archiveOpened = false;
+    }
+}
+
+void failInstall(const String& reason) {
+    closeArchive();
+    if (archiveUpload) archiveUpload.close();
+    removeStagingFiles();
+    LittleFS.remove(ARCHIVE_PATH);
+    state = InstallState::Failed;
+    lastMessage = reason;
+}
+
+bool validUtf8(const char* value) {
+    if (value == nullptr) return false;
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(value);
+    while (*p != 0) {
+        if (*p <= 0x7F) {
+            ++p;
+            continue;
+        }
+        uint32_t codepoint = 0;
+        size_t continuation = 0;
+        if ((*p & 0xE0) == 0xC0) {
+            codepoint = *p & 0x1F;
+            continuation = 1;
+            if (codepoint < 2) return false;
+        } else if ((*p & 0xF0) == 0xE0) {
+            codepoint = *p & 0x0F;
+            continuation = 2;
+        } else if ((*p & 0xF8) == 0xF0) {
+            codepoint = *p & 0x07;
+            continuation = 3;
+        } else {
+            return false;
+        }
+        ++p;
+        for (size_t i = 0; i < continuation; ++i) {
+            if ((p[i] & 0xC0) != 0x80) return false;
+            codepoint = (codepoint << 6) | (p[i] & 0x3F);
+        }
+        if ((continuation == 2 && codepoint < 0x800) ||
+            (continuation == 3 && codepoint < 0x10000) ||
+            codepoint > 0x10FFFF ||
+            (codepoint >= 0xD800 && codepoint <= 0xDFFF)) {
+            return false;
+        }
+        p += continuation;
+    }
+    return true;
+}
+
+bool validLocale(const String& locale) {
+    if (locale.length() < 5 || locale.length() > 35) return false;
+    bool separator = false;
+    size_t segmentLength = 0;
+    for (size_t i = 0; i < locale.length(); ++i) {
+        const char ch = locale[i];
+        if (ch == '-') {
+            if (separator || segmentLength < 2 || segmentLength > 8) return false;
+            separator = true;
+            segmentLength = 0;
+        } else if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+                   (ch >= '0' && ch <= '9')) {
+            ++segmentLength;
+        } else {
+            return false;
+        }
+    }
+    return separator && segmentLength >= 2 && segmentLength <= 8;
+}
+
+bool validVersion(const String& version) {
+    if (version.length() == 0 || version.length() > 32) return false;
+    for (size_t i = 0; i < version.length(); ++i) {
+        const char ch = version[i];
+        if (!((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+              (ch >= '0' && ch <= '9') || ch == '.' || ch == '-' || ch == '+')) {
+            return false;
+        }
+    }
+    return version[0] != '.' && version[0] != '-' && version[0] != '+';
+}
+
+bool validateManifest(String& locale, String& version, String& displayName) {
+    File file = LittleFS.open("/.language-stage/manifest.json", FILE_READ);
+    if (!file || file.size() == 0 || file.size() > MAX_MANIFEST_BYTES) return false;
+
+    JsonDocument document;
+    const DeserializationError error = deserializeJson(document, file);
+    file.close();
+    if (error || !document.is<JsonObject>()) return false;
+
+    const char* format = document["format"] | "";
+    const int formatVersion = document["format_version"] | 0;
+    const char* localeValue = document["locale"] | "";
+    const char* displayValue = document["display_name"] | "";
+    const char* versionValue = document["package_version"] | "";
+    const int translationSchema = document["translation_schema"] | 0;
+    const int fontFormat = document["oled_font_format"] | 0;
+
+    if (strcmp(format, "interradio-language-pack") != 0 ||
+        formatVersion != 1 || translationSchema != 1 || fontFormat != 1) {
+        return false;
+    }
+
+    locale = localeValue;
+    version = versionValue;
+    displayName = displayValue;
+    return validLocale(locale) && validVersion(version) &&
+           displayName.length() > 0 && displayName.length() <= 48 &&
+           validUtf8(displayName.c_str());
+}
+
+bool validateStrings() {
+    File file = LittleFS.open("/.language-stage/strings.json", FILE_READ);
+    if (!file || file.size() == 0 || file.size() > MAX_STRINGS_BYTES) return false;
+
+    JsonDocument document;
+    const DeserializationError error = deserializeJson(document, file);
+    file.close();
+    if (error || !document.is<JsonObject>()) return false;
+
+    JsonObjectConst object = document.as<JsonObjectConst>();
+    if (object.size() == 0 || object.size() > 128) return false;
+    for (JsonPairConst pair : object) {
+        const char* key = pair.key().c_str();
+        JsonVariantConst value = pair.value();
+        if (key == nullptr || key[0] == '\0' || !validUtf8(key) ||
+            !value.is<const char*>()) return false;
+        const char* text = value.as<const char*>();
+        if (text == nullptr || !validUtf8(text) || strlen(text) > 512) return false;
+    }
+    return true;
+}
+
+bool validateFont() {
+    File file = LittleFS.open("/.language-stage/oled_font.bin", FILE_READ);
+    if (!file || file.size() < 8 || file.size() > MAX_FONT_BYTES) return false;
+
+    uint8_t header[8];
+    if (file.read(header, sizeof(header)) != sizeof(header)) {
+        file.close();
+        return false;
+    }
+    const uint16_t glyphCount =
+        static_cast<uint16_t>(header[6]) |
+        (static_cast<uint16_t>(header[7]) << 8);
+    const size_t expectedSize = 8 + static_cast<size_t>(glyphCount) * 12;
+    if (memcmp(header, "IRF1", 4) != 0 || header[4] != 1 ||
+        header[5] != 6 || header[6] == 0 && header[7] == 0 ||
+        glyphCount > 512 || file.size() != expectedSize) {
+        file.close();
+        return false;
+    }
+
+    uint32_t previousCodepoint = 0;
+    uint8_t record[12];
+    for (uint16_t i = 0; i < glyphCount; ++i) {
+        if (file.read(record, sizeof(record)) != sizeof(record)) {
+            file.close();
+            return false;
+        }
+        const uint32_t codepoint =
+            static_cast<uint32_t>(record[0]) |
+            (static_cast<uint32_t>(record[1]) << 8) |
+            (static_cast<uint32_t>(record[2]) << 16) |
+            (static_cast<uint32_t>(record[3]) << 24);
+        if (codepoint > 0x10FFFF ||
+            (codepoint >= 0xD800 && codepoint <= 0xDFFF) ||
+            (i > 0 && codepoint <= previousCodepoint)) {
+            file.close();
+            return false;
+        }
+        previousCodepoint = codepoint;
+    }
+    file.close();
+    return true;
+}
+
+bool validateAndInstall() {
+    String locale;
+    String version;
+    String displayName;
+    if (!validateManifest(locale, version, displayName)) {
+        failInstall("Пакет отклонён: manifest.json не соответствует схеме InterRadio v1.");
+        return false;
+    }
+    if (!validateStrings()) {
+        failInstall("Пакет отклонён: strings.json содержит некорректный JSON или UTF-8.");
+        return false;
+    }
+    if (!validateFont()) {
+        failInstall("Пакет отклонён: oled_font.bin имеет неверный формат или записи.");
+        return false;
+    }
+
+    if (!LittleFS.exists("/languages")) LittleFS.mkdir("/languages");
+    const String localePath = String("/languages/") + locale;
+    if (!LittleFS.exists(localePath)) LittleFS.mkdir(localePath);
+    const String destination = localePath + "/" + version;
+    if (LittleFS.exists(destination)) {
+        failInstall("Эта версия языкового пакета уже установлена.");
+        return false;
+    }
+    if (!LittleFS.rename(STAGING_PATH, destination)) {
+        failInstall("Не удалось атомарно переместить проверенный пакет в каталог языков.");
+        return false;
+    }
+
+    LittleFS.remove(ARCHIVE_PATH);
+    lastLocale = locale;
+    lastVersion = version;
+    lastDisplayName = displayName;
+    lastMessage = String("Пакет ") + displayName + " (" + locale + "), версия " +
+                  version + ", успешно проверен и установлен.";
+    state = InstallState::Installed;
+    return true;
+}
+
+bool prepareArchive() {
+    if (!LittleFS.mkdir(STAGING_PATH) && !LittleFS.exists(STAGING_PATH)) {
+        failInstall("Не удалось создать временный каталог установки.");
+        return false;
+    }
+    removeStagingFiles();
+    if (!LittleFS.mkdir(STAGING_PATH)) {
+        failInstall("Не удалось подготовить временный каталог установки.");
+        return false;
+    }
+
+    if (zipReader.openZIP(ARCHIVE_PATH, zipOpenCallback, zipCloseCallback,
+                          zipReadCallback, zipSeekCallback) != UNZ_OK) {
+        failInstall("Загруженный файл не является корректным ZIP-архивом.");
+        return false;
+    }
+    archiveOpened = true;
+
+    if (zipReader.gotoFirstFile() != UNZ_OK) {
+        failInstall("ZIP-архив пуст или не содержит корректного каталога.");
+        return false;
+    }
+
+    entryCount = 0;
+    expandedBytes = 0;
+    int result = UNZ_OK;
+    while (result == UNZ_OK) {
+        unz_file_info info = {};
+        char name[UNZ_MAXFILENAMEINZIP + 1] = {};
+        if (zipReader.getFileInfo(&info, name, sizeof(name), nullptr, 0,
+                                  nullptr, 0) != UNZ_OK) {
+            failInstall("Не удалось прочитать запись ZIP-каталога.");
+            return false;
+        }
+        if (entryCount >= REQUIRED_FILES || !isAllowedArchiveName(name) ||
+            strchr(name, '/') != nullptr || strchr(name, '\\') != nullptr ||
+            (info.flag & 0x41) != 0 ||
+            (info.compression_method != 0 && info.compression_method != 8) ||
+            info.uncompressed_size == 0 ||
+            info.uncompressed_size > MAX_TOTAL_EXPANDED ||
+            info.compressed_size > MAX_ARCHIVE_BYTES) {
+            failInstall("ZIP содержит запрещённую запись, путь, метод сжатия или размер.");
+            return false;
+        }
+
+        const uint32_t unixMode = static_cast<uint32_t>(info.external_fa >> 16);
+        const uint32_t fileType = unixMode & 0170000;
+        if (fileType != 0 && fileType != 0100000) {
+            failInstall("ZIP содержит не обычный файл (например, ссылку или каталог).");
+            return false;
+        }
+
+        for (size_t i = 0; i < entryCount; ++i) {
+            if (strcmp(entries[i].name, name) == 0) {
+                failInstall("ZIP содержит повторяющееся имя файла.");
+                return false;
+            }
+        }
+
+        size_t limit = MAX_FONT_BYTES;
+        if (strcmp(name, "manifest.json") == 0) limit = MAX_MANIFEST_BYTES;
+        else if (strcmp(name, "strings.json") == 0) limit = MAX_STRINGS_BYTES;
+        if (info.uncompressed_size > limit ||
+            expandedBytes + info.uncompressed_size > MAX_TOTAL_EXPANDED) {
+            failInstall("Распакованный пакет превышает допустимый размер.");
+            return false;
+        }
+
+        strlcpy(entries[entryCount].name, name, sizeof(entries[entryCount].name));
+        entries[entryCount].size = static_cast<uint32_t>(info.uncompressed_size);
+        expandedBytes += info.uncompressed_size;
+        ++entryCount;
+        result = zipReader.gotoNextFile();
+    }
+
+    if (result != UNZ_END_OF_LIST_OF_FILE || entryCount != REQUIRED_FILES) {
+        failInstall("ZIP должен содержать ровно manifest.json, strings.json и oled_font.bin.");
+        return false;
+    }
+
+    if (zipReader.gotoFirstFile() != UNZ_OK) {
+        failInstall("Не удалось вернуться к первой записи ZIP.");
+        return false;
+    }
+    currentEntry = 0;
+    currentEntryBytes = 0;
+    return true;
+}
+
+bool openCurrentEntry() {
+    unz_file_info info = {};
+    char name[UNZ_MAXFILENAMEINZIP + 1] = {};
+    if (zipReader.getFileInfo(&info, name, sizeof(name), nullptr, 0,
+                              nullptr, 0) != UNZ_OK ||
+        zipReader.openCurrentFile() != UNZ_OK) {
+        failInstall("Не удалось открыть файл внутри ZIP.");
+        return false;
+    }
+    currentFileOpened = true;
+    currentEntryBytes = 0;
+    extractedFile = LittleFS.open(stageFilePath(name), FILE_WRITE);
+    if (!extractedFile) {
+        failInstall("Не удалось создать файл во временном каталоге LittleFS.");
+        return false;
+    }
+    return true;
+}
+
+}  // namespace
+
+void begin() {
+    if (!LittleFS.begin(false, "/littlefs", 10, "spiffs")) return;
+    LittleFS.remove(ARCHIVE_PATH);
+    removeStagingFiles();
+}
+
+bool uploadStart(const String& filename, String& error) {
+    if (state == InstallState::Receiving || state == InstallState::Processing) {
+        error = "Установка языкового пакета уже выполняется.";
+        return false;
+    }
+    String lower = filename;
+    lower.toLowerCase();
+    if (!lower.endsWith(".zip")) {
+        error = "Выберите ZIP-файл языкового пакета.";
+        return false;
+    }
+    if (!LittleFS.begin(false, "/littlefs", 10, "spiffs")) {
+        error = "Файловая система LittleFS недоступна.";
+        return false;
+    }
+
+    closeArchive();
+    removeStagingFiles();
+    LittleFS.remove(ARCHIVE_PATH);
+    archiveUpload = LittleFS.open(ARCHIVE_PATH, FILE_WRITE);
+    if (!archiveUpload) {
+        error = "Не удалось создать временный файл загрузки в LittleFS.";
+        return false;
+    }
+
+    uploadedBytes = 0;
+    expandedBytes = 0;
+    entryCount = 0;
+    archiveOpened = false;
+    currentFileOpened = false;
+    state = InstallState::Receiving;
+    lastMessage = "Приём ZIP-пакета...";
+    lastLocale = "";
+    lastVersion = "";
+    lastDisplayName = "";
+    return true;
+}
+
+bool uploadWrite(const uint8_t* data, size_t length, String& error) {
+    if (state != InstallState::Receiving || !archiveUpload) {
+        error = "Загрузка пакета не была начата.";
+        return false;
+    }
+    if (length == 0 || uploadedBytes + length > MAX_ARCHIVE_BYTES) {
+        error = "ZIP-архив превышает ограничение 256 КиБ.";
+        return false;
+    }
+    const size_t written = archiveUpload.write(data, length);
+    if (written != length) {
+        error = "Ошибка записи ZIP-архива в LittleFS.";
+        return false;
+    }
+    uploadedBytes += written;
+    return true;
+}
+
+bool uploadFinish(String& error) {
+    if (state != InstallState::Receiving || !archiveUpload) {
+        error = "Нет активной загрузки языкового пакета.";
+        return false;
+    }
+    archiveUpload.flush();
+    archiveUpload.close();
+    if (uploadedBytes < 22) {
+        error = "Загруженный ZIP-файл слишком мал.";
+        failInstall(error);
+        return false;
+    }
+    state = InstallState::Processing;
+    lastMessage = "Архив получен. Проверяем каталог и распаковываем файлы...";
+    return true;
+}
+
+void uploadAbort() {
+    if (archiveUpload) archiveUpload.close();
+    if (state == InstallState::Receiving) {
+        LittleFS.remove(ARCHIVE_PATH);
+        state = InstallState::Failed;
+        lastMessage = "Загрузка языкового пакета прервана.";
+    }
+}
+
+void service() {
+    if (state != InstallState::Processing) return;
+
+    if (!archiveOpened) {
+        if (!prepareArchive()) return;
+        if (!openCurrentEntry()) return;
+        return;
+    }
+
+    uint8_t buffer[EXTRACT_CHUNK_BYTES];
+    const int count = zipReader.readCurrentFile(buffer, sizeof(buffer));
+    if (count < 0) {
+        failInstall("Ошибка распаковки ZIP-записи.");
+        return;
+    }
+    if (count > 0) {
+        if (currentEntryBytes + static_cast<size_t>(count) > entries[currentEntry].size ||
+            expandedBytes > MAX_TOTAL_EXPANDED) {
+            failInstall("Распакованный файл превысил объявленный размер.");
+            return;
+        }
+        if (extractedFile.write(buffer, static_cast<size_t>(count)) !=
+            static_cast<size_t>(count)) {
+            failInstall("Ошибка записи распакованного файла в LittleFS.");
+            return;
+        }
+        currentEntryBytes += static_cast<size_t>(count);
+        delay(0);
+        return;
+    }
+
+    if (extractedFile) {
+        extractedFile.flush();
+        extractedFile.close();
+    }
+    if (zipReader.closeCurrentFile() != UNZ_OK ||
+        currentEntryBytes != entries[currentEntry].size) {
+        currentFileOpened = false;
+        failInstall("Контрольная сумма или размер ZIP-файла не совпадает.");
+        return;
+    }
+    currentFileOpened = false;
+    ++currentEntry;
+    if (currentEntry < entryCount) {
+        if (zipReader.gotoNextFile() != UNZ_OK || !openCurrentEntry()) return;
+        return;
+    }
+
+    zipReader.closeZIP();
+    archiveOpened = false;
+    validateAndInstall();
+}
+
+String statusJson() {
+    const char* stateName = "idle";
+    if (state == InstallState::Receiving) stateName = "receiving";
+    else if (state == InstallState::Processing) stateName = "processing";
+    else if (state == InstallState::Installed) stateName = "installed";
+    else if (state == InstallState::Failed) stateName = "failed";
+
+    String json = "{\"state\":\"";
+    json += stateName;
+    json += "\",\"message\":\"" + escapeJson(lastMessage) + "\"";
+    json += ",\"locale\":\"" + escapeJson(lastLocale) + "\"";
+    json += ",\"version\":\"" + escapeJson(lastVersion) + "\"";
+    json += ",\"displayName\":\"" + escapeJson(lastDisplayName) + "\"";
+    json += ",\"uploadedBytes\":" + String(uploadedBytes);
+    json += "}";
+    return json;
+}
+
+}  // namespace InterRadioLanguagePacks
