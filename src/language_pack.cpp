@@ -617,6 +617,51 @@ String statusJson() {
     else if (state == InstallState::Installed) stateName = "installed";
     else if (state == InstallState::Failed) stateName = "failed";
 
+    String installed = "[";
+    bool first = true;
+    File root = LittleFS.open("/languages", FILE_READ);
+    if (root && root.isDirectory()) {
+        File localeDirectory = root.openNextFile();
+        while (localeDirectory) {
+            if (localeDirectory.isDirectory()) {
+                String localePath = localeDirectory.name();
+                if (!localePath.startsWith("/")) localePath = String("/languages/") + localePath;
+                File packageDirectory = localeDirectory.openNextFile();
+                while (packageDirectory) {
+                    if (packageDirectory.isDirectory()) {
+                        String packagePath = packageDirectory.name();
+                        if (!packagePath.startsWith("/")) packagePath = localePath + "/" + packagePath;
+                        File manifest = LittleFS.open(packagePath + "/manifest.json", FILE_READ);
+                        if (manifest) {
+                            JsonDocument document;
+                            const DeserializationError error = deserializeJson(document, manifest);
+                            manifest.close();
+                            if (!error && document.is<JsonObject>()) {
+                                const char* locale = document["locale"] | "";
+                                const char* version = document["package_version"] | "";
+                                const char* displayName = document["display_name"] | "";
+                                if (validLocale(locale) && validVersion(version) &&
+                                    displayName[0] != '\0') {
+                                    if (!first) installed += ",";
+                                    first = false;
+                                    installed += "{\"locale\":\"" + escapeJson(locale) + "\"";
+                                    installed += ",\"version\":\"" + escapeJson(version) + "\"";
+                                    installed += ",\"displayName\":\"" + escapeJson(displayName) + "\"}";
+                                }
+                            }
+                        }
+                    }
+                    packageDirectory.close();
+                    packageDirectory = localeDirectory.openNextFile();
+                }
+            }
+            localeDirectory.close();
+            localeDirectory = root.openNextFile();
+        }
+    }
+    if (root) root.close();
+    installed += "]";
+
     String json = "{\"state\":\"";
     json += stateName;
     json += "\",\"message\":\"" + escapeJson(lastMessage) + "\"";
@@ -624,6 +669,7 @@ String statusJson() {
     json += ",\"version\":\"" + escapeJson(lastVersion) + "\"";
     json += ",\"displayName\":\"" + escapeJson(lastDisplayName) + "\"";
     json += ",\"uploadedBytes\":" + String(uploadedBytes);
+    json += ",\"installed\":" + installed;
     json += "}";
     return json;
 }
