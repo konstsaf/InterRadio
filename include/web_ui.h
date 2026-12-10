@@ -93,7 +93,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div class="eyebrow" data-i18n="web.service">Сервис устройства</div><h1 data-i18n="web.diagnostics.title">Журнал диагностики</h1>
 <p data-i18n="web.diagnostics.instructions">Последние события с момента включения устройства. Журнал хранится в оперативной памяти и доступен без USB/Serial. Обновление выполняется автоматически.</p>
 <div class="statrow"><span data-i18n="web.filesystem">LittleFS</span><span class="value" id="fs-state">Проверка…</span></div>
-<div class="actions"><button class="secondary" id="log-refresh" type="button" data-i18n="web.refresh">Обновить</button><label style="display:flex;align-items:center;gap:8px;margin:0"><input id="log-auto" type="checkbox" checked style="width:auto" data-i18n="web.auto.refresh">Автообновление</label></div>
+<div class="actions"><button class="secondary" id="log-refresh" type="button" data-i18n="web.refresh">Обновить</button><label style="display:flex;align-items:center;gap:8px;margin:0"><input id="log-auto" type="checkbox" checked style="width:auto"> <span data-i18n="web.auto.refresh">Автообновление</span></label></div>
 <pre id="diagnostic-log" class="logbox" aria-live="polite" data-i18n="web.log.waiting">Ожидание журнала…</pre>
 </div>
 </section>
@@ -116,7 +116,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div id="language-message" class="message" role="status"></div>
 </form>
 <div class="statrow"><span data-i18n="web.installed.packs">Установленные пакеты</span><span class="value" id="language-installed">—</span></div>
-<div class="statrow"><span>Состояние</span><span class="value" id="language-install-state">Ожидание</span></div>
+<div class="statrow"><span data-i18n="web.state">Состояние</span><span class="value" id="language-install-state">Ожидание</span></div>
 </div>
 </section>
 <div class="footer">InterRadio · локальный интерфейс устройства · не требует облачного сервиса</div>
@@ -126,19 +126,54 @@ const $=id=>document.getElementById(id);
 function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['radio','network','firmware','diagnostics','languages'].forEach(id=>$(id).classList.toggle('hidden',name!==id));if(name==='network')refreshStatus();if(name==='diagnostics')refreshLog();if(name==='languages')refreshLanguageStatus()}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
 function message(text,error=false){const el=$('wifi-message');el.textContent=text;el.className='message'+(error?' error':'');el.style.display='block'}
+let activeTranslations={};
+function tr(key,fallback=''){return activeTranslations[key]||fallback}
+async function refreshLocalization(){
+ const data=await api('/api/v1/localization');
+ activeTranslations=data.translations||{};
+ document.documentElement.lang=data.locale||'ru-RU';
+ document.title=tr('web.title','InterRadio');
+ document.querySelectorAll('[data-i18n]').forEach(el=>{
+  const value=activeTranslations[el.dataset.i18n];
+  if(value!==undefined)el.textContent=value;
+ });
+ document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{
+  const value=activeTranslations[el.dataset.i18nPlaceholder];
+  if(value!==undefined)el.placeholder=value;
+ });
+ $('locale-current').textContent=tr('web.language.active.value','Активен: ')+data.displayName;
+ return data;
+}
 async function api(path,options){const r=await fetch(path,options);const data=await r.json();if(!r.ok)throw new Error(data.error||'Ошибка запроса');return data}
 async function refreshLog(){try{const data=await api('/api/v1/log');$('fs-state').textContent=data.filesystemReady?'LittleFS доступна':'Недоступна — используется встроенный режим';$('fs-state').style.color=data.filesystemReady?'var(--accent)':'var(--danger)';const lines=data.entries||[];$('diagnostic-log').textContent=lines.length?lines.join('\n'):'Событий пока нет.';$('diagnostic-log').scrollTop=$('diagnostic-log').scrollHeight}catch(e){$('diagnostic-log').textContent='Не удалось получить журнал: '+e.message}}
 $('log-refresh').addEventListener('click',refreshLog);
 async function refreshLanguageStatus(){
  try{
   const s=await api('/api/v1/languages');
+  const locale=await refreshLocalization();
   $('language-install-state').textContent=s.state;
   const installed=s.installed||[];
-  $('language-installed').textContent=installed.length?installed.map(p=>p.displayName+' · '+p.locale+' · '+p.version).join(' | '):(s.locale?(s.displayName+' · '+s.locale+' · '+s.version):'Пакеты не установлены');
+  $('language-installed').textContent=installed.length?installed.map(p=>p.displayName+' · '+p.locale+' · '+p.version).join(' | '):'Пакеты не установлены';
+  const options=[{locale:'ru-RU',displayName:'Русский (встроенный)'}];
+  installed.forEach(p=>{if(!options.some(o=>o.locale===p.locale))options.push({locale:p.locale,displayName:p.displayName})});
+  const select=$('locale-select'), previous=select.value;
+  select.replaceChildren();
+  options.forEach(p=>{const option=document.createElement('option');option.value=p.locale;option.textContent=p.displayName+' · '+p.locale;select.append(option)});
+  select.value=options.some(o=>o.locale===locale.locale)?locale.locale:(options.some(o=>o.locale===previous)?previous:'ru-RU');
   if(s.message){$('language-message').textContent=s.message;$('language-message').className=s.state==='failed'?'message error':'message';$('language-message').style.display='block'}
   return s;
  }catch(e){$('language-install-state').textContent='Нет связи';$('language-message').textContent=e.message;$('language-message').className='message error';$('language-message').style.display='block';return null}
 }
+$('locale-apply').addEventListener('click',async()=>{
+ const button=$('locale-apply');button.disabled=true;
+ try{
+  await api('/api/v1/languages/select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({locale:$('locale-select').value})});
+  await refreshLocalization();
+  $('locale-message').textContent=tr('web.language.changed','Язык интерфейса и экрана изменён.');
+  $('locale-message').className='message';$('locale-message').style.display='block';
+ }catch(e){$('locale-message').textContent=e.message;$('locale-message').className='message error';$('locale-message').style.display='block'}
+ finally{button.disabled=false}
+});
 $('language-form').addEventListener('submit',e=>{
  e.preventDefault();
  const file=$('language-file').files[0];if(!file)return;
@@ -203,7 +238,7 @@ let volumeTimer=null;let volumeRequest=Promise.resolve();
 function sendVolume(save=false){const value=$('volume').value;volumeRequest=volumeRequest.then(()=>api('/api/v1/volume',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({value,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
 $('volume').addEventListener('input',()=>{$('volume-value').textContent=(Number($('volume').value)*4)+'%';clearTimeout(volumeTimer);volumeTimer=setTimeout(()=>sendVolume(false),70)});
 $('volume').addEventListener('change',()=>{clearTimeout(volumeTimer);sendVolume(true)});
-refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('diagnostics').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('languages').classList.contains('hidden'))refreshLanguageStatus()},2000);
+refreshLocalization().catch(()=>{});refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('diagnostics').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('languages').classList.contains('hidden'))refreshLanguageStatus()},2000);
 </script>
 </body></html>
 )INTERRADIO_HTML";
