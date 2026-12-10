@@ -27,14 +27,14 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}.hint{font-size:13px;margin-top:12px}.message{margin-top:14px;padding:11px 13px;border-radius:10px;background:#102b29;color:#aaf0dc;font-size:14px;display:none}.message.error{background:#351d29;color:#ffc0c5}
 .network-list{margin-top:12px;display:grid;gap:8px}.network{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:#101a2a;color:var(--text);cursor:pointer}.network:hover{border-color:#6686a8}.network small{color:var(--muted)}
 .volume{display:flex;align-items:center;gap:14px;margin-top:22px}.volume input{padding:0;accent-color:var(--accent)}.volume strong{min-width:48px;text-align:right}
-.hidden{display:none!important}.full{grid-column:1/-1}.footer{margin-top:20px;text-align:center;font-size:12px;color:#74869f}
+.logbox{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto;background:#08111f;border:1px solid var(--line);border-radius:10px;padding:14px;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c8d7e9}.hidden{display:none!important}.full{grid-column:1/-1}.footer{margin-top:20px;text-align:center;font-size:12px;color:#74869f}
 @media(max-width:720px){header{padding:16px}.grid{grid-template-columns:1fr}.card{padding:19px}main{margin-top:18px}.full{grid-column:auto}}
 </style>
 </head>
 <body>
 <header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><span class="badge" id="top-state">Запуск…</span></header>
 <main>
-<div class="tabs"><button class="tab active" data-tab="radio">Радио</button><button class="tab" data-tab="network">Wi-Fi и сеть</button><button class="tab" data-tab="firmware">Обновление</button></div>
+<div class="tabs"><button class="tab active" data-tab="radio">Радио</button><button class="tab" data-tab="network">Wi-Fi и сеть</button><button class="tab" data-tab="firmware">Обновление</button><button class="tab" data-tab="diagnostics">Диагностика</button></div>
 <section id="radio" class="grid">
 <div class="card">
 <div class="eyebrow">Сейчас</div><h1 id="station">InterRadio</h1><p id="track">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
@@ -88,14 +88,25 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <p>После успешной сборки PlatformIO файл находится в проекте: <code>.pio/build/esp32s3_devkitc1/firmware.bin</code>. Сохраните его на компьютере — этот же файл можно устанавливать повторно без новой сборки.</p>
 </div>
 </section>
+<section id="diagnostics" class="grid hidden">
+<div class="card full">
+<div class="eyebrow">Сервис устройства</div><h1>Журнал диагностики</h1>
+<p>Последние события с момента включения устройства. Журнал хранится в оперативной памяти и доступен без USB/Serial. Обновление выполняется автоматически.</p>
+<div class="statrow"><span>LittleFS</span><span class="value" id="fs-state">Проверка…</span></div>
+<div class="actions"><button class="secondary" id="log-refresh" type="button">Обновить</button><label style="display:flex;align-items:center;gap:8px;margin:0"><input id="log-auto" type="checkbox" checked style="width:auto">Автообновление</label></div>
+<pre id="diagnostic-log" class="logbox" aria-live="polite">Ожидание журнала…</pre>
+</div>
+</section>
 <div class="footer">InterRadio · локальный интерфейс устройства · не требует облачного сервиса</div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));$('radio').classList.toggle('hidden',name!=='radio');$('network').classList.toggle('hidden',name!=='network');$('firmware').classList.toggle('hidden',name!=='firmware');if(name==='network')refreshStatus()}
+function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['radio','network','firmware','diagnostics'].forEach(id=>$(id).classList.toggle('hidden',name!==id));if(name==='network')refreshStatus();if(name==='diagnostics')refreshLog()}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
 function message(text,error=false){const el=$('wifi-message');el.textContent=text;el.className='message'+(error?' error':'');el.style.display='block'}
 async function api(path,options){const r=await fetch(path,options);const data=await r.json();if(!r.ok)throw new Error(data.error||'Ошибка запроса');return data}
+async function refreshLog(){try{const data=await api('/api/v1/log');$('fs-state').textContent=data.filesystemReady?'LittleFS доступна':'Недоступна — используется встроенный режим';$('fs-state').style.color=data.filesystemReady?'var(--accent)':'var(--danger)';const lines=data.entries||[];$('diagnostic-log').textContent=lines.length?lines.join('\\n'):'Событий пока нет.';$('diagnostic-log').scrollTop=$('diagnostic-log').scrollHeight}catch(e){$('diagnostic-log').textContent='Не удалось получить журнал: '+e.message}}
+$('log-refresh').addEventListener('click',refreshLog);
 async function refreshStatus(){try{const s=await api('/api/v1/status');const connected=s.connected;if(document.activeElement!==$('volume')){$('volume').value=s.volume;$('volume-value').textContent=(s.volume*4)+'%'}$('station').textContent=s.station||'InterRadio';$('track').textContent=s.stationSelection?'Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.':(connected?(s.radioRequested?'Запрос радиопотока отправлен. Ожидаем аудиоданные.':'Wi-Fi подключён. Запуск радиопотока…'):'Подключите устройство к Wi-Fi, чтобы начать воспроизведение.');const state=connected?'Подключено':'Нет подключения';$('top-state').textContent=connected?'В сети':'Настройка сети';$('wifi-state').innerHTML='<span class="statusdot '+(connected?'ok':'warn')+'"></span>'+state;$('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';$('wifi-rssi').textContent=connected?s.rssi+' dBm':'—';$('ap-state').textContent=s.apActive?s.apSsid+' · '+s.apIp:'Выключена';$('net-status').textContent=s.connecting?'Подключение…':state;$('net-ssid').textContent=s.ssid||'—';$('net-ip').textContent=s.ip||'—';$('net-ap').textContent=s.apActive?s.apSsid+' · '+s.apIp:'Выключена';if(s.error)message(s.error,true)}catch(e){$('top-state').textContent='Нет связи с устройством'}}
 async function scanNetworks(){const b=$('scan');b.disabled=true;$('scan-state').textContent='Поиск сетей…';$('networks').replaceChildren();try{let data=await api('/api/v1/networks?refresh=1');while(data.scanning){await new Promise(r=>setTimeout(r,900));data=await api('/api/v1/networks')}$('scan-state').textContent=data.networks.length?'Найдено сетей: '+data.networks.length:'Сети не найдены';data.networks.forEach(n=>{const btn=document.createElement('button');btn.type='button';btn.className='network';const name=document.createElement('span');name.textContent=n.ssid||'(скрытая сеть)';const info=document.createElement('small');info.textContent=n.rssi+' dBm · '+(n.secure?'Защищена':'Открытая');btn.append(name,info);btn.addEventListener('click',()=>{$('ssid').value=n.ssid;$('password').focus()});$('networks').append(btn)})}catch(e){$('scan-state').textContent=e.message}finally{b.disabled=false}}
 $('wifi-form').addEventListener('submit',async e=>{e.preventDefault();const b=$('connect');b.disabled=true;message('Отправляем параметры сети…');try{const body=new URLSearchParams({ssid:$('ssid').value,password:$('password').value});await api('/api/v1/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});message('Параметры приняты. Ожидаем подключения к Wi-Fi…');$('password').value='';let attempts=0;const timer=setInterval(async()=>{attempts++;await refreshStatus();try{const s=await api('/api/v1/status');if(s.connected){clearInterval(timer);message('Устройство подключено к сети '+s.ssid+'. IP: '+s.ip);b.disabled=false}else if(attempts>30){clearInterval(timer);message('Подключение не подтверждено. Проверьте пароль и доступность сети.',true);b.disabled=false}}catch(_){if(attempts>30){clearInterval(timer);b.disabled=false}}},1000)}catch(err){message(err.message,true);b.disabled=false}});
@@ -127,7 +138,7 @@ let volumeTimer=null;let volumeRequest=Promise.resolve();
 function sendVolume(save=false){const value=$('volume').value;volumeRequest=volumeRequest.then(()=>api('/api/v1/volume',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({value,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
 $('volume').addEventListener('input',()=>{$('volume-value').textContent=(Number($('volume').value)*4)+'%';clearTimeout(volumeTimer);volumeTimer=setTimeout(()=>sendVolume(false),70)});
 $('volume').addEventListener('change',()=>{clearTimeout(volumeTimer);sendVolume(true)});
-refreshStatus();setInterval(refreshStatus,5000);
+refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('diagnostics').classList.contains('hidden')&&$('log-auto').checked)refreshLog()},2000);
 </script>
 </body></html>
 )INTERRADIO_HTML";
