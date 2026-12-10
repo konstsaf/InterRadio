@@ -149,7 +149,7 @@ async function refreshLog(){
   $('fs-state').textContent=data.filesystemReady?tr('web.fs.available','LittleFS доступна'):tr('web.fs.unavailable','Недоступна — используется встроенный режим');
   $('fs-state').style.color=data.filesystemReady?'var(--accent)':'var(--danger)';
   const lines=data.entries||[];
-  $('diagnostic-log').textContent=lines.length?lines.join('\\n'):tr('web.log.empty','Событий пока нет.');
+  $('diagnostic-log').textContent=lines.length?lines.join('\n'):tr('web.log.empty','Событий пока нет.');
   $('diagnostic-log').scrollTop=$('diagnostic-log').scrollHeight;
  }catch(e){$('diagnostic-log').textContent=tr('web.log.error','Не удалось получить журнал: ')+e.message}
 }
