@@ -464,8 +464,6 @@ void setup() {
     Serial.printf("[AUDIO] I2S BCLK=%u LRC=%u DOUT=%u, AMP_EN=%u\n",
                   I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN,
                   AMPLIFIER_ENABLE_PIN);
-    Serial.printf("[AUDIO] Initial volume: %u/21\n", DEFAULT_VOLUME);
-
     preferences.begin(SETTINGS_NAMESPACE, false);
     savedSSID = preferences.getString("ssid", "");
     savedPassword = preferences.getString("password", "");
@@ -474,6 +472,7 @@ void setup() {
         currentVolume = DEFAULT_VOLUME;
     }
     audioEngine->setVolume(currentVolume);
+    Serial.printf("[AUDIO] Initial volume: %u/21\n", currentVolume);
 
     WiFi.persistent(false);
     WiFi.setSleep(false);
