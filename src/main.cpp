@@ -40,10 +40,10 @@ bool setupAPActive = false;
 bool dnsStarted = false;
 bool pendingWiFiCredentials = false;
 bool reportedWiFiConnection = false;
+bool wasWiFiConnected = false;
 bool streamRequested = false;
 
 uint8_t currentVolume = DEFAULT_VOLUME;
-uint32_t connectionStartedAt = 0;
 uint32_t nextWiFiAttemptAt = 0;
 uint32_t nextStreamAttemptAt = 0;
 
@@ -169,8 +169,7 @@ void beginStationConnection(const String& ssid, const String& password) {
 
     WiFi.disconnect(false, false);
     WiFi.begin(ssid.c_str(), password.c_str());
-    connectionStartedAt = millis();
-    nextWiFiAttemptAt = connectionStartedAt + WIFI_CONNECT_TIMEOUT_MS;
+    nextWiFiAttemptAt = millis() + WIFI_CONNECT_TIMEOUT_MS;
 
     Serial.printf("[WiFi] Connecting to network '%s'\n", ssid.c_str());
 }
@@ -307,6 +306,7 @@ void handleVolume() {
 
     currentVolume = static_cast<uint8_t>(requestedVolume);
     audioEngine->setVolume(currentVolume);
+    preferences.putUChar("volume", currentVolume);
     sendJson(200, String("{\"volume\":") +
                      String(static_cast<unsigned int>(currentVolume)) + "}");
 }
@@ -344,6 +344,7 @@ void serviceNetwork() {
                           WiFi.localIP().toString().c_str(), WiFi.RSSI());
             reportedWiFiConnection = true;
         }
+        wasWiFiConnected = true;
 
         if (pendingWiFiCredentials) {
             preferences.putString("ssid", pendingSSID);
@@ -360,6 +361,10 @@ void serviceNetwork() {
     }
 
     reportedWiFiConnection = false;
+    if (wasWiFiConnected) {
+        wasWiFiConnected = false;
+        nextWiFiAttemptAt = now + WIFI_CONNECT_TIMEOUT_MS;
+    }
 
     if (pendingWiFiCredentials &&
         static_cast<int32_t>(now - nextWiFiAttemptAt) >= 0) {
@@ -454,7 +459,6 @@ void setup() {
         return;
     }
 
-    audioEngine->setVolume(DEFAULT_VOLUME);
     audioEngine->setConnectionTimeout(10000, 20000);
 
     Serial.printf("[AUDIO] I2S BCLK=%u LRC=%u DOUT=%u, AMP_EN=%u\n",
@@ -465,6 +469,11 @@ void setup() {
     preferences.begin(SETTINGS_NAMESPACE, false);
     savedSSID = preferences.getString("ssid", "");
     savedPassword = preferences.getString("password", "");
+    currentVolume = preferences.getUChar("volume", DEFAULT_VOLUME);
+    if (currentVolume > 21) {
+        currentVolume = DEFAULT_VOLUME;
+    }
+    audioEngine->setVolume(currentVolume);
 
     WiFi.persistent(false);
     WiFi.setSleep(false);
@@ -475,8 +484,7 @@ void setup() {
         WiFi.mode(WIFI_STA);
         WiFi.setAutoReconnect(true);
         WiFi.begin(savedSSID.c_str(), savedPassword.c_str());
-        connectionStartedAt = millis();
-        nextWiFiAttemptAt = connectionStartedAt + WIFI_CONNECT_TIMEOUT_MS;
+        nextWiFiAttemptAt = millis() + WIFI_CONNECT_TIMEOUT_MS;
     } else {
         Serial.println("[WiFi] No saved network; starting setup access point");
         nextWiFiAttemptAt = millis();
