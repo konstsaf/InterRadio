@@ -160,10 +160,10 @@ async function refreshLanguageStatus(){
  try{
   const s=await api('/api/v1/languages');
   const locale=await refreshLocalization();
-  $('language-install-state').textContent=s.state;
+  $('language-install-state').textContent=tr('web.language.state.'+s.state,s.state);
   const installed=s.installed||[];
   $('language-installed').textContent=installed.length?installed.map(p=>p.displayName+' · '+p.locale+' · '+p.version).join(' | '):'Пакеты не установлены';
-  const options=[{locale:'ru-RU',displayName:'Русский (встроенный)'}];
+  const options=[{locale:'ru-RU',displayName:tr('web.language.russian','Русский (встроенный)')}];
   installed.forEach(p=>{if(!options.some(o=>o.locale===p.locale))options.push({locale:p.locale,displayName:p.displayName})});
   const select=$('locale-select'), previous=select.value;
   select.replaceChildren();
