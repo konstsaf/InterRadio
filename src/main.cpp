@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <Audio.h>
 #include <DNSServer.h>
+#include <esp_random.h>
 #include <Preferences.h>
 #include <WebServer.h>
 #include <WiFi.h>
@@ -257,13 +258,13 @@ void handleWiFiConnect() {
     const String requestedSSID = webServer.arg("ssid");
     const String requestedPassword = webServer.arg("password");
 
-    if (requestedSSID.isEmpty() || requestedSSID.length() > 32 ||
+    if (requestedSSID.length() == 0 || requestedSSID.length() > 32 ||
         containsControlCharacters(requestedSSID)) {
         sendJsonError(400, "Имя сети должно содержать от 1 до 32 символов.");
         return;
     }
     if (requestedPassword.length() > 63 ||
-        (!requestedPassword.isEmpty() && requestedPassword.length() < 8)) {
+        (!requestedPassword.length() == 0 && requestedPassword.length() < 8)) {
         sendJsonError(400,
                       "Пароль должен быть пустым для открытой сети или "
                       "содержать от 8 до 63 символов.");
@@ -286,7 +287,7 @@ void handleVolume() {
     }
 
     const String value = webServer.arg("value");
-    if (value.isEmpty()) {
+    if (value.length() == 0) {
         sendJsonError(400, "Не задано значение громкости.");
         return;
     }
@@ -318,6 +319,10 @@ void configureWebServer() {
         webServer.sendHeader("Location", "/", true);
         webServer.send(302, "text/plain", "");
     });
+    webServer.on("/generate_204", HTTP_GET, handleRoot);
+    webServer.on("/hotspot-detect.html", HTTP_GET, handleRoot);
+    webServer.on("/connecttest.txt", HTTP_GET, handleRoot);
+    webServer.on("/ncsi.txt", HTTP_GET, handleRoot);
     webServer.begin();
     Serial.printf("[WEB] HTTP server listening on port %u\n", HTTP_PORT);
 }
@@ -366,7 +371,7 @@ void serviceNetwork() {
         Serial.println("[WiFi] Connection attempt timed out");
     }
 
-    if (!setupAPActive && savedSSID.isEmpty() &&
+    if (!setupAPActive && savedSSID.length() == 0 &&
         static_cast<int32_t>(now - nextWiFiAttemptAt) >= 0) {
         startSetupAccessPoint();
     } else if (!setupAPActive && savedSSID.length() > 0 &&
@@ -476,6 +481,8 @@ void setup() {
         nextWiFiAttemptAt = millis();
         startSetupAccessPoint();
     }
+
+    configureWebServer();
 }
 
 void loop() {
