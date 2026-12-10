@@ -7,6 +7,7 @@
 #include <esp_random.h>
 #include <Preferences.h>
 #include <WebServer.h>
+#include <Update.h>
 #include <WiFi.h>
 
 #include "web_ui.h"
@@ -74,6 +75,9 @@ bool pendingWiFiCredentials = false;
 bool reportedWiFiConnection = false;
 bool wasWiFiConnected = false;
 bool streamRequested = false;
+bool firmwareUploadActive = false;
+bool firmwareUploadSucceeded = false;
+String firmwareUploadError;
 
 uint8_t currentVolume = DEFAULT_VOLUME;  // User-facing 0..25 scale
 size_t currentStationIndex = 0;
@@ -375,12 +379,107 @@ void handleVolume() {
                      String(static_cast<unsigned int>(currentVolume)) + "}");
 }
 
+void handleFirmwareUploadStream() {
+    HTTPUpload& upload = webServer.upload();
+
+    if (upload.status == UPLOAD_FILE_START) {
+        firmwareUploadActive = false;
+        firmwareUploadSucceeded = false;
+        firmwareUploadError = "";
+
+        String filename = upload.filename;
+        filename.toLowerCase();
+        if (!filename.endsWith(".bin")) {
+            firmwareUploadError = "Выберите бинарный файл прошивки с расширением .bin.";
+            Serial.println("[OTA] Rejected upload: filename is not .bin");
+            return;
+        }
+
+        if (audioEngine != nullptr && streamRequested) {
+            audioEngine->stopSong();
+            streamRequested = false;
+            digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
+        }
+
+        if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
+            firmwareUploadError = String("Не удалось начать обновление: ") +
+                                  Update.errorString();
+            Serial.printf("[OTA] Begin failed: %s\\n", Update.errorString());
+            return;
+        }
+
+        firmwareUploadActive = true;
+        Serial.printf("[OTA] Receiving firmware: %s\\n", upload.filename.c_str());
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_WRITE) {
+        if (!firmwareUploadActive || firmwareUploadError.length() > 0) {
+            return;
+        }
+
+        const size_t written = Update.write(upload.buf, upload.currentSize);
+        if (written != upload.currentSize) {
+            firmwareUploadError = String("Ошибка записи прошивки: ") +
+                                  Update.errorString();
+            Serial.printf("[OTA] Write failed: %s\\n", Update.errorString());
+        }
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_END) {
+        if (firmwareUploadActive && firmwareUploadError.length() == 0) {
+            if (Update.end(true)) {
+                firmwareUploadSucceeded = true;
+                Serial.printf("[OTA] Firmware accepted: %u bytes\\n",
+                              static_cast<unsigned int>(upload.totalSize));
+            } else {
+                firmwareUploadError = String("Образ не прошёл проверку: ") +
+                                      Update.errorString();
+                Serial.printf("[OTA] Finalization failed: %s\\n",
+                              Update.errorString());
+            }
+        } else if (firmwareUploadActive) {
+            Update.abort();
+        }
+        firmwareUploadActive = false;
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_ABORTED) {
+        if (firmwareUploadActive) {
+            Update.abort();
+        }
+        firmwareUploadActive = false;
+        firmwareUploadSucceeded = false;
+        firmwareUploadError = "Загрузка файла была прервана.";
+        Serial.println("[OTA] Upload aborted");
+    }
+}
+
+void handleFirmwareUploadComplete() {
+    if (!firmwareUploadSucceeded) {
+        const String reason = firmwareUploadError.length() > 0
+                                  ? firmwareUploadError
+                                  : String("Не удалось обновить прошивку.");
+        sendJsonError(400, reason);
+        firmwareUploadActive = false;
+        firmwareUploadSucceeded = false;
+        return;
+    }
+
+    sendJson(200, "{\\"updated\\":true,\\"restarting\\":true}");
+    Serial.println("[OTA] Update complete; restarting device");
+    delay(1200);
+    ESP.restart();
+}
+
 void configureWebServer() {
     webServer.on("/", HTTP_GET, handleRoot);
     webServer.on("/api/v1/status", HTTP_GET, handleStatus);
     webServer.on("/api/v1/networks", HTTP_GET, handleNetworkScan);
     webServer.on("/api/v1/wifi", HTTP_POST, handleWiFiConnect);
-    webServer.on("/api/v1/volume", HTTP_POST, handleVolume);
+    webServer.on("/api/v1/volume", HTTP_POST, handleVolume);\n    webServer.on("/api/v1/update", HTTP_POST, handleFirmwareUploadComplete,\n                  handleFirmwareUploadStream);
     webServer.onNotFound([]() {
         webServer.sendHeader("Location", "/", true);
         webServer.send(302, "text/plain", "");
