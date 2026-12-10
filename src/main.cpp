@@ -2,6 +2,7 @@
 #include <esp32-hal-rgb-led.h>
 #include <Audio.h>
 #include "oled_display.h"
+#include "encoder_input.h"
 #include <DNSServer.h>
 #include <esp_random.h>
 #include <Preferences.h>
@@ -39,6 +40,7 @@ constexpr char NASHE_RADIO_URL[] =
     "https://nashe1.hostingradio.ru:80/nashe-128.mp3";
 
 Audio* audioEngine = nullptr;
+InterRadioEncoder::Input encoderInput;
 WebServer webServer(HTTP_PORT);
 DNSServer dnsServer;
 Preferences preferences;
@@ -495,6 +497,8 @@ void setup() {
 
     printMemoryDiagnostics();
 
+    encoderInput.begin();
+
     if (InterRadioDisplay::begin()) {
         Serial.printf("[OLED] SSD1306 ready: %dx%d, I2C 0x%02X, SDA=%u SCL=%u\n",
                       InterRadioDisplay::WIDTH, InterRadioDisplay::HEIGHT,
@@ -572,6 +576,7 @@ void loop() {
         audioEngine->loop();
     }
 
+    encoderInput.service();
     serviceNetwork();
     serviceDisplay();
 
