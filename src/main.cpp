@@ -468,7 +468,7 @@ void handleFirmwareUploadComplete() {
         return;
     }
 
-    sendJson(200, "{\\"updated\\":true,\\"restarting\\":true}");
+    sendJson(200, "{\"updated\":true,\"restarting\":true}");
     Serial.println("[OTA] Update complete; restarting device");
     delay(1200);
     ESP.restart();
