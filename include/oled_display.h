@@ -143,7 +143,7 @@ inline void render(const String& address, const String& clockText,
     display.setFont(u8g2_font_5x7_tf);
 
     String shownAddress = address;
-    constexpr int16_t RIGHT_EDGE = 75;
+    constexpr int16_t RIGHT_EDGE = 77;
     while (shownAddress.length() > 0 &&
            display.getStrWidth(shownAddress.c_str()) > RIGHT_EDGE - 2) {
         shownAddress.remove(shownAddress.length() - 1);
