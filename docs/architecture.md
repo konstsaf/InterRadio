@@ -82,6 +82,8 @@ The web application is a responsive, minimal interface with Management and Setti
 
 The first web UI remains embedded in firmware flash (PROGMEM), so setup remains available without internet or filesystem initialization. Visible text is resolved through the shared Localization Manager dictionary; HTML structure and styling remain separate from translations. The OLED and browser use the same selected locale. Language packs are independent ZIP resources cached in LittleFS. See [Language-pack specification](localization.md).
 
+The local web UI also exposes a Diagnostics tab and `GET /api/v1/log`. A bounded RAM ring buffer records boot, filesystem, Wi-Fi and OTA events for headless field support. It is volatile and is not continuously written to flash.
+
 ## 6. Persistent data
 
 Use NVS for small critical configuration (Wi-Fi credentials, selected station identifier, volume, language, UI timeout, schema version and other scalar settings). Store the station catalog and language resources in a filesystem partition when size or update behavior makes NVS unsuitable.
