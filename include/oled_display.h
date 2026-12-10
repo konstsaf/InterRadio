@@ -74,7 +74,7 @@ inline void drawLine(const String& text, int16_t baseline,
                                   : u8g2_font_n3310_small));
     const char* cursor = text.c_str();
     int16_t x = 2;
-    constexpr int16_t LETTER_SPACING = 2;
+    constexpr int16_t LETTER_SPACING = 1;
     while (*cursor != '\0' && x < static_cast<int16_t>(maxWidth)) {
         const char* start = cursor;
         const uint32_t cp = decodeUtf8(cursor);
@@ -153,7 +153,7 @@ inline void render(const String& address, const String& clockText,
     const int16_t clockWidth = display.getStrWidth(clockText.c_str());
     display.drawStr(77 + (25 - clockWidth), 9, clockText.c_str());
     drawBattery(105, 3, batteryPercent);
-    drawWifi(119, 1, rssi, wifiConnected);
+    drawWifi(117, 3, rssi, wifiConnected);
 
     // Station and stream title use the proportional Cyrillic font with
     // additional tracking to prevent adjacent glyphs from visually merging.
