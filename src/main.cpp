@@ -429,20 +429,36 @@ void handleFirmwareUploadStream() {
 
     if (upload.status == UPLOAD_FILE_END) {
         if (firmwareUploadActive && firmwareUploadError.length() == 0) {
-            if (upload.totalSize == 0 || Update.progress() != upload.totalSize) {
-                firmwareUploadError = "Размер принятого файла не совпадает с объёмом записанных данных.";
-            }
-            if (firmwareUploadError.length() == 0 && Update.end(true)) {
-                firmwareUploadSucceeded = true;
-                Serial.printf("[OTA] Firmware accepted: %u bytes\n",
-                              static_cast<unsigned int>(upload.totalSize));
+            if (upload.totalSize == 0) {
+                firmwareUploadError = "Получен пустой файл прошивки.";
+                Update.abort();
             } else {
-                if (firmwareUploadError.length() == 0) {
-                    firmwareUploadError = String("Образ не прошёл проверку: ") +
-                                          Update.errorString();
+                // Update buffers the final partial flash block. end(true) flushes it,
+                // so progress must only be compared with the HTTP upload size afterward.
+                const bool finalized = Update.end(true);
+                const size_t writtenSize = Update.progress();
+                const int updateError = Update.getError();
+
+                if (finalized && writtenSize == upload.totalSize) {
+                    firmwareUploadSucceeded = true;
+                    Serial.printf("[OTA] Firmware accepted: %lu bytes\n",
+                                  static_cast<unsigned long>(writtenSize));
+                } else if (finalized) {
+                    firmwareUploadError =
+                        "Размер принятого файла не совпадает с объёмом записанных данных.";
+                    Serial.printf(
+                        "[OTA] Finalized size mismatch: written=%lu, received=%lu\n",
+                        static_cast<unsigned long>(writtenSize),
+                        static_cast<unsigned long>(upload.totalSize));
+                } else {
+                    firmwareUploadError =
+                        String("Образ не прошёл проверку: ") + Update.errorString();
+                    Serial.printf(
+                        "[OTA] Finalization failed: error=%d (%s), written=%lu, received=%lu\n",
+                        updateError, Update.errorString(),
+                        static_cast<unsigned long>(writtenSize),
+                        static_cast<unsigned long>(upload.totalSize));
                 }
-                Serial.printf("[OTA] Finalization failed: %s\n",
-                              Update.errorString());
             }
         } else if (firmwareUploadActive) {
             Update.abort();
