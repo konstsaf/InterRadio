@@ -15,7 +15,7 @@ static const char WEB_UI_HTML[] PROGMEM = R"INTERRADIO_HTML(
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1120,#101b2c 55%,#0b1120);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
 header{padding:22px max(20px,calc((100vw - 960px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
 .brand{display:flex;align-items:center;gap:12px;font-weight:750;font-size:21px;letter-spacing:.2px}.logo{width:38px;height:38px;border-radius:12px;background:var(--accent);color:#09241e;display:grid;place-items:center;font-size:21px}
-.badge{font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:99px;color:var(--muted)}
+.header-language{width:auto;min-width:76px;max-width:130px;padding:8px 30px 8px 11px;border-radius:10px;font-size:13px;font-weight:750;text-align:center;cursor:pointer}
 main{width:min(960px,calc(100% - 32px));margin:28px auto 60px}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.tab{border:1px solid var(--line);background:transparent;color:var(--muted);padding:10px 16px;border-radius:11px;cursor:pointer;font:inherit}.tab.active{background:var(--panel2);border-color:#49617f;color:var(--text)}
 .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px}.card{background:rgba(21,31,49,.94);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 12px 35px #0002}
@@ -32,7 +32,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 </style>
 </head>
 <body>
-<header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><span class="badge" id="top-state">Запуск…</span></header>
+<header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><select id="header-locale" class="header-language" aria-label="Язык интерфейса"><option value="ru-RU">РУС</option></select></header>
 <main>
 <div class="tabs"><button class="tab active" data-tab="radio" data-i18n="web.tab.radio">Радио</button><button class="tab" data-tab="network" data-i18n="web.tab.network">Wi-Fi и сеть</button><button class="tab" data-tab="firmware" data-i18n="web.tab.firmware">Обновление</button><button class="tab" data-tab="diagnostics" data-i18n="web.tab.diagnostics">Диагностика</button><button class="tab" data-tab="languages" data-i18n="web.tab.languages">Языки</button></div>
 <section id="radio" class="grid">
@@ -167,14 +167,33 @@ async function refreshLanguageStatus(){
   installed.forEach(p=>{if(!options.some(o=>o.locale===p.locale))options.push({locale:p.locale,displayName:p.displayName})});
   const select=$('locale-select'), previous=select.value;
   select.replaceChildren();
-  options.forEach(p=>{const option=document.createElement('option');option.value=p.locale;option.textContent=p.displayName+' · '+p.locale;select.append(option)});
-  select.value=options.some(o=>o.locale===locale.locale)?locale.locale:(options.some(o=>o.locale===previous)?previous:'ru-RU');
+  const headerSelect=$('header-locale');headerSelect.replaceChildren();
+  const shortLabel=tag=>{const code=(tag||'').split('-')[0].toLowerCase();return code==='ru'?'РУС':code==='en'?'ENG':code==='el'?'GRE':code.toUpperCase()};
+  options.forEach(p=>{
+   const option=document.createElement('option');option.value=p.locale;option.textContent=p.displayName+' · '+p.locale;select.append(option);
+   const compact=document.createElement('option');compact.value=p.locale;compact.textContent=shortLabel(p.locale);compact.title=p.displayName;headerSelect.append(compact);
+  });
+  const selected=options.some(o=>o.locale===locale.locale)?locale.locale:(options.some(o=>o.locale===previous)?previous:'ru-RU');
+  select.value=selected;headerSelect.value=selected;
   if(s.state==='failed'&&s.message){$('language-message').textContent=s.message;$('language-message').className='message error';$('language-message').style.display='block'}
   else if(s.state==='installed'){$('language-message').textContent=tr('web.language.installed','Language package installed successfully.');$('language-message').className='message';$('language-message').style.display='block'}
   else{$('language-message').style.display='none'}
   return s;
  }catch(e){$('language-install-state').textContent=tr('web.no.connection','Нет связи');$('language-message').textContent=e.message;$('language-message').className='message error';$('language-message').style.display='block';return null}
 }
+$('header-locale').addEventListener('change',async()=>{
+ const select=$('header-locale');select.disabled=true;
+ try{
+  await api('/api/v1/languages/select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({locale:select.value})});
+  await refreshLocalization();
+  $('locale-select').value=select.value;
+  $('locale-message').textContent=tr('web.language.changed','Язык интерфейса и экрана изменён.');
+  $('locale-message').className='message';$('locale-message').style.display='block';
+ }catch(e){
+  $('locale-message').textContent=e.message;$('locale-message').className='message error';$('locale-message').style.display='block';
+  await refreshLanguageStatus();
+ }finally{select.disabled=false}
+});
 $('locale-apply').addEventListener('click',async()=>{
  const button=$('locale-apply');button.disabled=true;
  try{
@@ -226,7 +245,6 @@ async function refreshStatus(){
   $('station').textContent=s.station||'InterRadio';
   $('track').textContent=s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?tr('web.track.playing','Запрос радиопотока отправлен. Ожидаем аудиоданные.'):tr('web.track.starting','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.'));
   const state=connected?tr('web.connected','Подключено'):tr('web.not.connected','Нет подключения');
-  $('top-state').textContent=connected?tr('web.online','В сети'):tr('web.setup.state','Настройка сети');
   $('wifi-state').innerHTML='<span class="statusdot '+(connected?'ok':'warn')+'"></span>'+state;
   $('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';
   $('wifi-rssi').textContent=connected?s.rssi+' dBm':'—';
@@ -235,7 +253,7 @@ async function refreshStatus(){
   $('net-ssid').textContent=s.ssid||'—';$('net-ip').textContent=s.ip||'—';
   $('net-ap').textContent=s.apActive?s.apSsid+' · '+s.apIp:tr('web.disabled','Выключена');
   if(s.error)message(s.error,true);
- }catch(e){$('top-state').textContent=tr('web.no.connection','Нет связи')}
+ }catch(e){$('wifi-state').textContent=tr('web.no.connection','Нет связи')}
 }
 async function scanNetworks(){
  const b=$('scan');b.disabled=true;$('scan-state').textContent=tr('web.scanning','Поиск сетей…');$('networks').replaceChildren();
@@ -280,7 +298,7 @@ let volumeTimer=null;let volumeRequest=Promise.resolve();
 function sendVolume(save=false){const value=$('volume').value;volumeRequest=volumeRequest.then(()=>api('/api/v1/volume',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({value,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
 $('volume').addEventListener('input',()=>{$('volume-value').textContent=(Number($('volume').value)*4)+'%';clearTimeout(volumeTimer);volumeTimer=setTimeout(()=>sendVolume(false),70)});
 $('volume').addEventListener('change',()=>{clearTimeout(volumeTimer);sendVolume(true)});
-refreshLocalization().catch(()=>{});refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('diagnostics').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('languages').classList.contains('hidden'))refreshLanguageStatus()},2000);
+refreshLanguageStatus();refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('diagnostics').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('languages').classList.contains('hidden'))refreshLanguageStatus()},2000);
 </script>
 </body></html>
 )INTERRADIO_HTML";
