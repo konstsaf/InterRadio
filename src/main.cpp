@@ -18,7 +18,11 @@ constexpr uint8_t AMPLIFIER_ENABLE_PIN = 14;
 // ESP32-S3-DevKitC-1 v1.0 / current N16R8 board profile.
 // Some DevKitC-1 v1.1 revisions wire the RGB LED to GPIO38 instead.
 #ifndef INTER_RADIO_RGB_LED_PIN
+#ifdef RGB_BUILTIN
+#define INTER_RADIO_RGB_LED_PIN RGB_BUILTIN
+#else
 #define INTER_RADIO_RGB_LED_PIN 48
+#endif
 #endif
 constexpr uint8_t RGB_LED_PIN = INTER_RADIO_RGB_LED_PIN;
 
