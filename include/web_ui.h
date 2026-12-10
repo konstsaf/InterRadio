@@ -108,7 +108,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <progress id="language-progress" max="100" value="0" style="width:100%;height:12px;margin-top:16px;accent-color:var(--accent);display:none"></progress>
 <div id="language-message" class="message" role="status"></div>
 </form>
-<div class="statrow"><span>Последний пакет</span><span class="value" id="language-installed">—</span></div>
+<div class="statrow"><span>Установленные пакеты</span><span class="value" id="language-installed">—</span></div>
 <div class="statrow"><span>Состояние</span><span class="value" id="language-install-state">Ожидание</span></div>
 </div>
 </section>
