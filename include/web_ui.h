@@ -69,6 +69,17 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div class="statrow"><span data-i18n="web.setup.ap">Точка доступа настройки</span><span class="value" id="net-ap">—</span></div>
 <p class="hint" data-i18n="web.ap.hint">Если домашняя сеть недоступна, InterRadio поднимает собственную точку доступа. Подключитесь к ней и откройте адрес <b>192.168.4.1</b>. Интерфейс предназначен для локальной сети: не публикуйте его в интернете и не настраивайте перенаправление порта 80.</p>
 </div>
+<div class="card full">
+<h2>Часы и часовой пояс</h2>
+<p>Время синхронизируется через NTP при подключении к Wi-Fi. Укажите часовой пояс в формате POSIX TZ; настройка сохраняется в памяти устройства.</p>
+<form id="timezone-form">
+<label for="timezone">Часовой пояс (POSIX TZ)</label>
+<input id="timezone" name="timezone" maxlength="48" required value="UTC0" autocomplete="off" spellcheck="false" placeholder="EST5EDT,M3.2.0/2,M11.1.0/2">
+<p class="hint">Примеры: UTC — <code>UTC0</code>; Торонто — <code>EST5EDT,M3.2.0/2,M11.1.0/2</code>; Москва — <code>MSK-3</code>; Лондон — <code>GMT0BST,M3.5.0/1,M10.5.0/2</code>.</p>
+<div class="actions"><button class="primary" id="timezone-save" type="submit">Сохранить часовой пояс</button><span class="hint" id="timezone-state">Текущее значение загружается…</span></div>
+<div id="timezone-message" class="message" role="status"></div>
+</form>
+</div>
 </section>
 <section id="firmware" class="grid hidden">
 <div class="card full">
@@ -232,12 +243,26 @@ async function refreshStatus(){
   $('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';
   $('wifi-rssi').textContent=connected?s.rssi+' dBm':'—';
   $('ap-state').textContent=s.apActive?s.apSsid+' · '+s.apIp:tr('web.disabled','Выключена');
+  if(document.activeElement!==$('timezone'))$('timezone').value=s.timezone||'UTC0';
+  $('timezone-state').textContent='Сохранено: '+(s.timezone||'UTC0');
   $('net-status').textContent=s.connecting?tr('web.connecting','Подключение…'):state;
   $('net-ssid').textContent=s.ssid||'—';$('net-ip').textContent=s.ip||'—';
   $('net-ap').textContent=s.apActive?s.apSsid+' · '+s.apIp:tr('web.disabled','Выключена');
   if(s.error)message(s.error,true);
  }catch(e){$('wifi-state').textContent=tr('web.no.connection','Нет связи')}
 }
+$('timezone-form').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const button=$('timezone-save'), output=$('timezone-message');
+ button.disabled=true;output.style.display='none';
+ try{
+  const body=new URLSearchParams({timezone:$('timezone').value.trim()});
+  const result=await api('/api/v1/timezone',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+  $('timezone').value=result.timezone;$('timezone-state').textContent='Сохранено: '+result.timezone;
+  output.textContent='Часовой пояс сохранён. При наличии Wi-Fi запрошена синхронизация времени.';output.className='message';output.style.display='block';
+ }catch(err){output.textContent=err.message;output.className='message error';output.style.display='block'}
+ finally{button.disabled=false}
+});
 async function scanNetworks(){
  const b=$('scan');b.disabled=true;$('scan-state').textContent=tr('web.scanning','Поиск сетей…');$('networks').replaceChildren();
  try{
