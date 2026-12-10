@@ -76,7 +76,7 @@ The setup AP uses a generated 10-digit numeric password. Its SSID, password and 
 
 The web application is a responsive, minimal interface with Management and Settings sections. The browser communicates with a versioned JSON API. API handlers validate all inputs, enforce bounds, and send commands to the application controller. They must not call audio or storage internals directly.
 
-Initial implementation should favor a compact embedded web UI served from local flash (LittleFS or equivalent), so basic control remains available without internet access. Language packs are separate downloadable resources cached locally.
+The first web UI is embedded in firmware flash (PROGMEM), so setup remains available without internet access or filesystem initialization. It can move to LittleFS when independently updateable UI assets and language packs are introduced. Language packs remain separate downloadable resources cached locally.
 
 ## 6. Persistent data
 
@@ -127,7 +127,7 @@ The first hardware playback test uses the existing ESP32-S3-N16R8 module and MAX
 
 **TLS caveat:** the pinned ESP32-audioI2S 4.0.0 constructor calls `NetworkClientSecure::setInsecure()`. HTTPS therefore encrypts the connection but does not authenticate the server certificate in this library version. This is acceptable only as a temporary limitation for the public, read-only radio-stream experiment; it is not the required security posture for firmware downloads, language packs or future authenticated services. Certificate validation must be addressed separately before those features are implemented.
 
-The initial AP/STA provisioning flow, NVS credential persistence, local HTTP interface, network scan and volume API are now implemented in the bring-up branch. OLED/encoder integration, persistent station catalog and volume settings, playback metadata in the browser, localization, and OTA remain future work.
+The initial AP/STA provisioning flow, NVS credential persistence, local HTTP interface, network scan and volume API are now implemented in the bring-up branch. OLED/encoder integration, persistent station catalog, playback metadata in the browser, localization, and OTA remain future work.
 
 ## 9. Display and encoder
 
@@ -157,6 +157,7 @@ Display voltage and an estimated charge percentage. The percentage is provisiona
 - Validate station URLs, names, settings and API payloads.
 - Use HTTPS and certificate validation for release and language downloads.
 - Do not expose Wi-Fi credentials in ordinary status responses or logs.
+- The initial web API uses local HTTP without application authentication; do not expose it beyond a trusted local network or forward its port from the internet.
 - Generate AP credentials with a suitable random source; avoid predictable passwords.
 - Verify firmware integrity before switching boot partitions.
 - Use bounded retries, explicit error states and recoverable defaults.
