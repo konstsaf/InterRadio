@@ -19,7 +19,7 @@ Use the Arduino-ESP32 3.3.11 built-in `LittleFS` implementation on the existing 
 - partition entry: `data, spiffs`;
 - size: `0x1E0000` (1.875 MiB).
 
-The Arduino-ESP32 3.3.11 LittleFS wrapper defaults to the partition label `spiffs`; the filesystem implementation locates the partition by label. Therefore the existing partition table can be retained. The partition must be initialized as LittleFS before first use; it must never be formatted automatically on an ordinary mount failure. A one-time initialization path may format it only when the NVS filesystem-initialization marker is absent. If a previously initialized filesystem fails to mount, preserve its contents and use the built-in fallback.
+The Arduino-ESP32 3.3.11 LittleFS wrapper defaults to the partition label `spiffs`; the filesystem implementation locates the partition by label. Therefore the existing partition table can be retained. The partition must be initialized as LittleFS before first use; it must never be formatted automatically on an ordinary mount failure. First attempt a non-formatting mount. If that fails, inspect the entire partition and format it only when every byte is erased (0xFF). Any non-empty partition that fails to mount is left untouched and the built-in fallback is used. This avoids destroying recoverable data even if NVS has been reset.
 
 Do not add a filesystem dependency or change the partition table unless a target-board test proves this arrangement unsuitable.
 
