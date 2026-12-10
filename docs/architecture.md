@@ -115,6 +115,20 @@ The audio path is isolated from UI work. The selected stream is decoded and sent
 
 A three-band Low / Mid / High equalizer is still subject to a PCM/DSP integration spike and CPU-headroom measurements. The upstream library documents IIR low-shelf, peaking and high-shelf filters; verify the exact public API and audio quality before exposing controls. Do not simulate an equalizer with misleading controls.
 
+### First playback bring-up
+
+The first hardware playback test uses the existing ESP32-S3-N16R8 module and MAX98357A wiring:
+- BCLK GPIO4, LRC GPIO5, DOUT GPIO6;
+- amplifier enable GPIO14 (active high);
+- Wi-Fi credentials are supplied only in the untracked local file `include/secrets.h`, created by copying `include/secrets.example.h`;
+- the first station candidate is `https://nashe1.hostingradio.ru:80/nashe-128.mp3` (a third-party directory listing, not an endpoint confirmed by the broadcaster's own technical documentation);
+- serial output reports Wi-Fi state, stream/library messages and stream metadata;
+- the bring-up keeps the audio library's `loop()` serviced continuously and uses a modest initial volume of 12/21.
+
+**TLS caveat:** the pinned ESP32-audioI2S 4.0.0 constructor calls `NetworkClientSecure::setInsecure()`. HTTPS therefore encrypts the connection but does not authenticate the server certificate in this library version. This is acceptable only as a temporary limitation for the public, read-only radio-stream experiment; it is not the required security posture for firmware downloads, language packs or future authenticated services. Certificate validation must be addressed separately before those features are implemented.
+
+This bring-up does not yet implement the production Network Manager, AP fallback, persistent settings, OLED, encoder, web UI, station catalog or OTA.
+
 ## 9. Display and encoder
 
 OLED layout:
@@ -171,7 +185,6 @@ The architecture intentionally leaves these choices to short, evidence-based spi
 - filesystem choice and language-pack format;
 - battery percentage calibration curve and ADC attenuation;
 - exact display treatment for AP password and long network identifiers.
-
 
 ## 14. Verified hardware and build baseline
 
