@@ -12,6 +12,8 @@ The first supported locales are:
 
 Locale identifiers use BCP 47 syntax. The selected locale is stored in NVS; language-pack files are stored in LittleFS.
 
+Device diagnostics are available in the local web UI under **Diagnostics** and through `GET /api/v1/log`. The bounded in-memory ring buffer records boot, filesystem, Wi-Fi and OTA events so field debugging does not depend on USB or Serial. The log is volatile and resets on reboot; it does not write continuously to flash.
+
 ## 2. Storage
 
 Use the Arduino-ESP32 3.3.11 built-in `LittleFS` implementation on the existing data partition:
