@@ -92,7 +92,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 </main>
 <script>
 const $=id=>document.getElementById(id);
-function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));$('radio').classList.toggle('hidden',name!=='radio');$('network').classList.toggle('hidden',name!=='network');if(name==='network')refreshStatus()}
+function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));$('radio').classList.toggle('hidden',name!=='radio');$('network').classList.toggle('hidden',name!=='network');$('firmware').classList.toggle('hidden',name!=='firmware');if(name==='network')refreshStatus()}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
 function message(text,error=false){const el=$('wifi-message');el.textContent=text;el.className='message'+(error?' error':'');el.style.display='block'}
 async function api(path,options){const r=await fetch(path,options);const data=await r.json();if(!r.ok)throw new Error(data.error||'Ошибка запроса');return data}
