@@ -193,6 +193,130 @@ bool validUtf8(const char* value) {
     return true;
 }
 
+
+bool appendUtf8(String& output, uint32_t codepoint) {
+    if (codepoint == 0 || codepoint > 0x10FFFF ||
+        (codepoint >= 0xD800 && codepoint <= 0xDFFF)) return false;
+    if (codepoint <= 0x7F) {
+        output += static_cast<char>(codepoint);
+    } else if (codepoint <= 0x7FF) {
+        output += static_cast<char>(0xC0 | (codepoint >> 6));
+        output += static_cast<char>(0x80 | (codepoint & 0x3F));
+    } else if (codepoint <= 0xFFFF) {
+        output += static_cast<char>(0xE0 | (codepoint >> 12));
+        output += static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
+        output += static_cast<char>(0x80 | (codepoint & 0x3F));
+    } else {
+        output += static_cast<char>(0xF0 | (codepoint >> 18));
+        output += static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F));
+        output += static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
+        output += static_cast<char>(0x80 | (codepoint & 0x3F));
+    }
+    return true;
+}
+
+bool readJsonStringToken(const String& source, size_t& position, String& decoded) {
+    if (position >= source.length() || source[position++] != '"') return false;
+    decoded = "";
+    while (position < source.length()) {
+        const uint8_t ch = static_cast<uint8_t>(source[position++]);
+        if (ch == '"') return true;
+        if (ch < 0x20) return false;
+        if (ch != '\\') {
+            decoded += static_cast<char>(ch);
+            continue;
+        }
+        if (position >= source.length()) return false;
+        const char escape = source[position++];
+        switch (escape) {
+            case '"': decoded += '"'; break;
+            case '\\': decoded += '\\'; break;
+            case '/': decoded += '/'; break;
+            case 'b': decoded += '\b'; break;
+            case 'f': decoded += '\f'; break;
+            case 'n': decoded += '\n'; break;
+            case 'r': decoded += '\r'; break;
+            case 't': decoded += '\t'; break;
+            case 'u': {
+                if (position + 4 > source.length()) return false;
+                uint32_t codepoint = 0;
+                for (size_t i = 0; i < 4; ++i) {
+                    const char digit = source[position++];
+                    codepoint <<= 4;
+                    if (digit >= '0' && digit <= '9') codepoint |= digit - '0';
+                    else if (digit >= 'a' && digit <= 'f') codepoint |= digit - 'a' + 10;
+                    else if (digit >= 'A' && digit <= 'F') codepoint |= digit - 'A' + 10;
+                    else return false;
+                }
+                if (codepoint >= 0xD800 && codepoint <= 0xDBFF) {
+                    if (position + 6 > source.length() ||
+                        source[position] != '\\' || source[position + 1] != 'u') return false;
+                    position += 2;
+                    uint32_t low = 0;
+                    for (size_t i = 0; i < 4; ++i) {
+                        const char digit = source[position++];
+                        low <<= 4;
+                        if (digit >= '0' && digit <= '9') low |= digit - '0';
+                        else if (digit >= 'a' && digit <= 'f') low |= digit - 'a' + 10;
+                        else if (digit >= 'A' && digit <= 'F') low |= digit - 'A' + 10;
+                        else return false;
+                    }
+                    if (low < 0xDC00 || low > 0xDFFF) return false;
+                    codepoint = 0x10000 + ((codepoint - 0xD800) << 10) + (low - 0xDC00);
+                }
+                if (!appendUtf8(decoded, codepoint)) return false;
+                break;
+            }
+            default: return false;
+        }
+    }
+    return false;
+}
+
+bool hasDuplicateStringKeys(const String& source) {
+    size_t position = 0;
+    auto skipWhitespace = [&]() {
+        while (position < source.length() &&
+               (source[position] == ' ' || source[position] == '\t' ||
+                source[position] == '\r' || source[position] == '\n')) ++position;
+    };
+
+    String keys[128];
+    size_t keyCount = 0;
+    skipWhitespace();
+    if (position >= source.length() || source[position++] != '{') return true;
+    skipWhitespace();
+    if (position < source.length() && source[position] == '}') {
+        ++position;
+        skipWhitespace();
+        return position != source.length();
+    }
+
+    while (position < source.length()) {
+        String key;
+        if (!readJsonStringToken(source, position, key) || keyCount >= 128) return true;
+        for (size_t i = 0; i < keyCount; ++i) {
+            if (keys[i] == key) return true;
+        }
+        keys[keyCount++] = key;
+        skipWhitespace();
+        if (position >= source.length() || source[position++] != ':') return true;
+        skipWhitespace();
+        String value;
+        if (!readJsonStringToken(source, position, value)) return true;
+        skipWhitespace();
+        if (position >= source.length()) return true;
+        if (source[position] == '}') {
+            ++position;
+            skipWhitespace();
+            return position != source.length();
+        }
+        if (source[position++] != ',') return true;
+        skipWhitespace();
+    }
+    return true;
+}
+
 bool validLocale(const String& locale) {
     if (locale.length() < 5 || locale.length() > 35) return false;
     bool separator = false;
@@ -259,9 +383,14 @@ bool validateStrings() {
     File file = LittleFS.open("/.language-stage/strings.json", FILE_READ);
     if (!file || file.size() == 0 || file.size() > MAX_STRINGS_BYTES) return false;
 
-    JsonDocument document;
-    const DeserializationError error = deserializeJson(document, file);
+    String raw;
+    raw.reserve(file.size() + 1);
+    while (file.available()) raw += static_cast<char>(file.read());
     file.close();
+    if (hasDuplicateStringKeys(raw)) return false;
+
+    JsonDocument document;
+    const DeserializationError error = deserializeJson(document, raw);
     if (error || !document.is<JsonObject>()) return false;
 
     JsonObjectConst object = document.as<JsonObjectConst>();
