@@ -12,6 +12,7 @@
 #include <WiFi.h>
 #include <LittleFS.h>
 #include <esp_partition.h>
+#include <time.h>
 
 #include "web_ui.h"
 #include "language_pack.h"
@@ -22,6 +23,8 @@ constexpr uint8_t I2S_BCLK_PIN = 4;
 constexpr uint8_t I2S_LRC_PIN = 5;
 constexpr uint8_t I2S_DOUT_PIN = 6;
 constexpr uint8_t AMPLIFIER_ENABLE_PIN = 14;
+constexpr uint8_t BATTERY_ADC_PIN = 7;
+constexpr uint16_t BATTERY_DIVIDER_MULTIPLIER = 2;  // Equal-resistor divider.
 
 // ESP32-S3-DevKitC-1 v1.0 / current N16R8 board profile.
 // Some DevKitC-1 v1.1 revisions wire the RGB LED to GPIO38 instead.
@@ -90,6 +93,7 @@ void logEvent(const char* level, const String& message) {
     Serial.println(entry);
 }
 
+String timezoneSetting = "UTC0";
 String savedSSID;
 String savedPassword;
 String pendingSSID;
@@ -230,6 +234,75 @@ void onAudioInfo(Audio::msg_t message) {
     logEvent(category, detail);
 }
 
+uint8_t readBatteryPercent() {
+    // GPIO7 measures half of the cell voltage through the 1:1 divider.
+    uint32_t pinMillivolts = 0;
+    constexpr uint8_t SAMPLE_COUNT = 8;
+    for (uint8_t i = 0; i < SAMPLE_COUNT; ++i) {
+        pinMillivolts += analogReadMilliVolts(BATTERY_ADC_PIN);
+        delayMicroseconds(250);
+    }
+    const uint32_t batteryMv =
+        (pinMillivolts / SAMPLE_COUNT) * BATTERY_DIVIDER_MULTIPLIER;
+
+    // Approximate resting-voltage curve for a single Li-ion 18650 cell.
+    // Interpolation avoids the misleadingly linear state-of-charge estimate.
+    static const uint16_t voltageMv[] = {
+        3000, 3200, 3300, 3400, 3500, 3600,
+        3700, 3800, 3900, 4000, 4100, 4200
+    };
+    static const uint8_t chargePercent[] = {
+        0, 3, 8, 15, 25, 40, 55, 70, 82, 90, 96, 100
+    };
+    if (batteryMv <= voltageMv[0]) return 0;
+    if (batteryMv >= voltageMv[11]) return 100;
+    for (uint8_t i = 1; i < 12; ++i) {
+        if (batteryMv <= voltageMv[i]) {
+            const uint32_t span = voltageMv[i] - voltageMv[i - 1];
+            const uint32_t offset = batteryMv - voltageMv[i - 1];
+            const uint32_t percentSpan =
+                chargePercent[i] - chargePercent[i - 1];
+            return static_cast<uint8_t>(
+                chargePercent[i - 1] + (percentSpan * offset + span / 2) / span);
+        }
+    }
+    return 100;
+}
+
+bool validTimezone(const String& value) {
+    if (value.length() == 0 || value.length() > 48) return false;
+    for (size_t i = 0; i < value.length(); ++i) {
+        const char ch = value[i];
+        const bool allowed =
+            (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+            (ch >= '0' && ch <= '9') || ch == '+' || ch == '-' ||
+            ch == ',' || ch == '.' || ch == '/' || ch == '<' ||
+            ch == '>' || ch == ':';
+        if (!allowed) return false;
+    }
+    return true;
+}
+
+void applyTimezone(bool synchronize) {
+    setenv("TZ", timezoneSetting.c_str(), 1);
+    tzset();
+    if (synchronize && WiFi.status() == WL_CONNECTED) {
+        configTzTime(timezoneSetting.c_str(),
+                     "pool.ntp.org", "time.nist.gov", "time.google.com");
+        logEvent("TIME", String("NTP synchronization requested; TZ=") +
+                             timezoneSetting);
+    }
+}
+
+String currentClockText() {
+    struct tm localTime;
+    if (!getLocalTime(&localTime, 10)) return "--:--";
+    char buffer[6];
+    snprintf(buffer, sizeof(buffer), "%02d:%02d",
+             localTime.tm_hour, localTime.tm_min);
+    return String(buffer);
+}
+
 String jsonEscape(const String& value) {
     String escaped;
     escaped.reserve(value.length() + 8);
@@ -358,6 +431,8 @@ void handleStatus() {
     json += ",\"ssid\":\"" + jsonEscape(ssid) + "\"";
     json += ",\"ip\":\"" + jsonEscape(ip) + "\"";
     json += ",\"rssi\":" + String(connected ? WiFi.RSSI() : 0);
+    json += ",\"batteryPercent\":" + String(readBatteryPercent());
+    json += ",\"timezone\":\"" + jsonEscape(timezoneSetting) + "\"";
     json += ",\"apActive\":";
     json += setupAPActive ? "true" : "false";
     json += ",\"apSsid\":\"" + jsonEscape(setupSSID) + "\"";
@@ -461,6 +536,27 @@ void handleWiFiConnect() {
     beginStationConnection(pendingSSID, pendingPassword);
 
     sendJson(202, "{\"accepted\":true}");
+}
+
+void handleTimezoneUpdate() {
+    if (!webServer.hasArg("timezone")) {
+        sendJsonError(400, "Не задан часовой пояс.");
+        return;
+    }
+    const String requested = webServer.arg("timezone");
+    if (!validTimezone(requested)) {
+        sendJsonError(400,
+                      "Неверный формат часового пояса. Используйте POSIX TZ, "
+                      "например EST5EDT,M3.2.0/2,M11.1.0/2.");
+        return;
+    }
+    timezoneSetting = requested;
+    preferences.putString("timezone", timezoneSetting);
+    applyTimezone(true);
+    logEvent("TIME", String("Timezone updated from web interface: ") +
+                         timezoneSetting);
+    sendJson(200, String("{\"timezone\":\"") +
+                      jsonEscape(timezoneSetting) + "\"}");
 }
 
 void handleVolume() {
@@ -726,6 +822,7 @@ void configureWebServer() {
     webServer.on("/api/v1/networks", HTTP_GET, handleNetworkScan);
     webServer.on("/api/v1/wifi", HTTP_POST, handleWiFiConnect);
     webServer.on("/api/v1/volume", HTTP_POST, handleVolume);
+    webServer.on("/api/v1/timezone", HTTP_POST, handleTimezoneUpdate);
     webServer.on("/api/v1/update", HTTP_POST, handleFirmwareUploadComplete,
                   handleFirmwareUploadStream);
     webServer.onNotFound([]() {
@@ -756,6 +853,7 @@ void serviceNetwork() {
             Serial.printf("[WiFi] Connected. IP: %s, RSSI: %d dBm\n",
                           WiFi.localIP().toString().c_str(), WiFi.RSSI());
             reportedWiFiConnection = true;
+            applyTimezone(true);
         }
         wasWiFiConnected = true;
         lastWiFiError = "";
@@ -906,11 +1004,8 @@ void serviceDisplay() {
                                ? WiFi.softAPIP().toString()
                                : (connected ? WiFi.localIP().toString()
                                             : String("NO NETWORK"));
-    const String networkState = setupAPActive ? "AP" :
-                                (connected ? "WiFi OK" : "WiFi OFF");
-    const String radioState = radioStreamReady ? "PLAY" :
-                              (streamRequested ? "WAIT" : "STOP");
-    const String status = address + "  " + networkState + "  " + radioState;
+    const int8_t rssi = connected ? static_cast<int8_t>(WiFi.RSSI()) : -100;
+    const uint8_t batteryPercent = readBatteryPercent();
 
     const char* catalogName = currentStation().name;
     const String stationName =
@@ -921,7 +1016,8 @@ void serviceDisplay() {
                                    ? String("> ") + previewStation().name
                                    : stationName;
 
-    InterRadioDisplay::render(status, stationLine, currentStreamTitle,
+    InterRadioDisplay::render(address, currentClockText(), batteryPercent,
+                              rssi, connected, stationLine, currentStreamTitle,
                               currentVolume);
 }
 
@@ -1019,6 +1115,12 @@ void setup() {
                   I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN,
                   AMPLIFIER_ENABLE_PIN);
     preferences.begin(SETTINGS_NAMESPACE, false);
+    timezoneSetting = preferences.getString("timezone", "UTC0");
+    if (!validTimezone(timezoneSetting)) timezoneSetting = "UTC0";
+    applyTimezone(false);
+    analogReadResolution(12);
+    analogSetPinAttenuation(BATTERY_ADC_PIN, ADC_11db);
+    pinMode(BATTERY_ADC_PIN, INPUT);
     logEvent("BOOT", "Firmware startup; web diagnostics enabled");
     filesystemReady = initializeFilesystem();
     if (filesystemReady) {
