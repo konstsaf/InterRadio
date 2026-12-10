@@ -81,7 +81,7 @@ The browser uses native UTF-8 rendering and does not load the OLED bitmap font.
 
 ## 4. Installation and activation
 
-Local installation from a computer is the first delivery path. It must work while connected to the device's setup AP and without internet access. Remote download from the project's release repository is a later path and must use HTTPS with certificate validation; the audio library's current insecure TLS configuration must not be reused.
+Local installation from a computer is the first delivery path. It must work while connected to the device's setup AP and without internet access. The current installer accepts archives up to 256 KiB with exactly three root files; expanded content is limited to 64 KiB, with per-file limits of 2 KiB for the manifest, 24 KiB for strings, and 16 KiB for the OLED font. Extraction runs in 512-byte steps from the main loop so audio servicing continues. A validated package is stored under `/languages/<locale>/<package_version>`; the active locale is not switched yet. Remote download from the project's release repository is a later path and must use HTTPS with certificate validation; the audio library's current insecure TLS configuration must not be reused.
 
 Installation is transactional:
 1. Receive the ZIP as a stream and enforce compressed-size limits.
@@ -119,13 +119,13 @@ The current embedded web page remains the offline recovery UI. It can stay in PR
 
 ## 7. Implementation sequence
 
-1. Mount and test LittleFS on the existing `spiffs` partition without changing the partition table. (Done on the target device.)
+1. Mount and test LittleFS on the existing `spiffs` partition without changing the partition table. (Verified on the target device.) (Done on the target device.)
 2. Add the built-in fallback dictionary and `Localization Manager` interface.
-3. Add bounded ZIP inspection/extraction and package validation. (Initial implementation added; target build and negative-case tests pending.)
+3. Add bounded ZIP inspection/extraction and package validation. (Initial implementation added; target build and negative-case tests pending.) (Initial implementation added; target build and negative-case tests pending.)
 4. Add the `ru-RU` and `en-US` package assets and validate them with host-side tests.
 5. Replace hard-coded OLED strings and add the runtime bitmap-font renderer.
 6. Move web UI text to shared translation keys and load the active dictionary.
-7. Add local ZIP upload, installed-language listing and language selection. (Local upload and package installation are implemented; persistent listing and selection remain pending.)
+7. Add local ZIP upload, installed-language listing and language selection. (Local upload and package installation are implemented; persistent package listing is available, locale selection remains pending.) (Local upload and package installation are implemented; persistent listing and selection remain pending.)
 8. Test offline installation, power interruption, invalid packages, reboot persistence and audio continuity.
 9. Add remote package downloads only after certificate validation is implemented.
 
