@@ -203,6 +203,8 @@ void handleStatus() {
     json += ",\"apIp\":\"" +
             (setupAPActive ? WiFi.softAPIP().toString() : String("")) + "\"";
     json += ",\"volume\":" + String(static_cast<unsigned int>(currentVolume));
+    json += ",\"radioRequested\":";
+    json += streamRequested ? "true" : "false";
     json += ",\"error\":\"" + jsonEscape(lastWiFiError) + "\"";
     json += "}";
     sendJson(200, json);
@@ -345,6 +347,7 @@ void serviceNetwork() {
             reportedWiFiConnection = true;
         }
         wasWiFiConnected = true;
+        lastWiFiError = "";
 
         if (pendingWiFiCredentials) {
             preferences.putString("ssid", pendingSSID);
