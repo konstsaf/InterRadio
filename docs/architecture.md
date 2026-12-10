@@ -25,7 +25,7 @@ Target build environment: PlatformIO with the official `espressif32` platform, A
 | Web Server / API | Serves responsive UI and exposes validated control/configuration endpoints |
 | Radio Manager | Station catalog, selected station, stream lifecycle and metadata |
 | Audio Engine | I2S output, volume and (if feasible) three-band DSP equalizer |
-| Display Manager | OLED rendering, scrolling station title, status and AP credentials |
+| Display Manager | Four-row OLED rendering: inverted network address/status, station, stream title, and volume percentage with inline level bar |
 | Input Manager | Encoder decoding, debounce and Normal/Station Selection modes |
 | Settings Store | Versioned persistent settings, station list and delayed writes |
 | Battery Monitor | ADC sampling, voltage conversion and calibrated state-of-charge estimate |
