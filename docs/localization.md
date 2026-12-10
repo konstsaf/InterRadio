@@ -101,7 +101,7 @@ The package's CRC/SHA-256 values detect accidental corruption but do not authent
 
 ## 5. Runtime behavior
 
-- `Localization Manager` owns locale selection, translation lookup, font loading, package validation and fallback. The OLED uses a proportional 10 px Nokia 3310-inspired U8g2 face for Latin and Cyrillic; glyphs from the selected locale package remain the fallback for scripts outside that face. The upstream font files are MIT-licensed and their attribution is kept under `third_party/nokia-3310-fonts-u8g2/`.
+- `Localization Manager` owns locale selection, translation lookup, font loading, package validation and fallback. The OLED uses proportional Nokia 3310-inspired U8g2 faces (10 px for status/volume and 15 px for station/track) for Latin and Cyrillic; glyphs from the selected locale package remain the fallback for scripts outside that face. The upstream font files are MIT-licensed and their attribution is kept under `third_party/nokia-3310-fonts-u8g2/`.
 - `Display Manager` renders a four-row 128×64 layout: inverted network address/status, station name, current `streamtitle`, and volume percentage plus a bar filling the remaining width. Station names prefer the station catalog and fall back to stream metadata `station_name`. UTF-8 rendering uses proportional glyph advances with locale-font fallback.
 - The web UI requests the active dictionary from `GET /api/v1/localization` and applies values to stable `data-i18n` DOM keys. HTML structure and styling remain separate from translations.
 - The same locale is used by OLED and web UI.
