@@ -267,7 +267,7 @@ const char* builtinText(const char* key) {
     if (strcmp(key, "oled.confirm.no") == 0) return "Нет";
     if (strcmp(key, "oled.confirm.yes") == 0) return "Да";
     if (strcmp(key, "oled.confirm.hint") == 0) return "Нажмите: выбор";
-    if (strcmp(key, "oled.message.rebooting") == 0) return "Перезагрузка…";
+    if (strcmp(key, "oled.message.rebooting") == 0) return "Перезагрузка...";
     if (strcmp(key, "oled.message.wifi.cleared") == 0) return "Wi-Fi очищен";
     if (strcmp(key, "oled.message.audio.reset") == 0) return "Настройки сброшены";
     if (strcmp(key, "oled.message.factory.reset") == 0) return "Сброс выполнен";
