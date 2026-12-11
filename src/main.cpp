@@ -741,6 +741,32 @@ void handleLanguageSelect() {
     sendJson(200, InterRadioLocalization::localizationJson());
 }
 
+void handleLanguageDelete() {
+    if (!webServer.hasArg("locale")) {
+        sendJsonError(400, "Не указана локаль языкового пакета.");
+        return;
+    }
+
+    const String locale = webServer.arg("locale");
+    String error;
+    if (locale == InterRadioLocalization::activeLocale()) {
+        if (!InterRadioLocalization::selectLocale("ru-RU", preferences, error)) {
+            sendJsonError(500, String("Не удалось переключиться на встроенный русский: ") + error);
+            return;
+        }
+    }
+
+    if (!InterRadioLanguagePacks::removeLocale(locale, error)) {
+        sendJsonError(400, error);
+        logEvent("LANG", String("Language pack removal failed for ") + locale + ": " + error);
+        return;
+    }
+
+    logEvent("LANG", String("Language pack removed: ") + locale);
+    sendJson(200, String("{\\"deleted\\":true,\\"localization\\":") +
+                      InterRadioLocalization::localizationJson() + "}");
+}
+
 void handleLanguageUploadStream() {
     HTTPUpload& upload = webServer.upload();
 
@@ -810,6 +836,7 @@ void configureWebServer() {
     webServer.on("/api/v1/languages", HTTP_GET, handleLanguagePacks);
     webServer.on("/api/v1/localization", HTTP_GET, handleLocalization);
     webServer.on("/api/v1/languages/select", HTTP_POST, handleLanguageSelect);
+    webServer.on("/api/v1/languages", HTTP_DELETE, handleLanguageDelete);
     webServer.on("/api/v1/languages/upload", HTTP_POST,
                   handleLanguageUploadComplete, handleLanguageUploadStream);
     webServer.on("/api/v1/networks", HTTP_GET, handleNetworkScan);
