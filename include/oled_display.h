@@ -128,6 +128,9 @@ struct ScrollState {
     uint32_t startedAt = 0;
 };
 
+static ScrollState stationScroll;
+static ScrollState trackScroll;
+
 inline int16_t scrollOffset(const String& text, uint16_t viewportWidth,
                             uint32_t now, ScrollState& state) {
     const uint16_t textWidth = measureLineWidth(text, true);
@@ -138,23 +141,23 @@ inline int16_t scrollOffset(const String& text, uint16_t viewportWidth,
     if (textWidth <= viewportWidth) return 0;
 
     constexpr uint32_t END_PAUSE_MS = 700;
-    constexpr uint16_t PIXELS_PER_SECOND = 18;
+    constexpr uint32_t TRAVEL_MS = 5000;
     const uint16_t travel = textWidth - viewportWidth;
-    const uint32_t travelMs =
-        (static_cast<uint32_t>(travel) * 1000U) / PIXELS_PER_SECOND;
-    const uint32_t cycleMs = 2U * (travelMs + END_PAUSE_MS);
+    const uint32_t cycleMs = 2U * (TRAVEL_MS + END_PAUSE_MS);
     const uint32_t phase = (now - state.startedAt) % cycleMs;
     if (phase < END_PAUSE_MS) return 0;
-    if (phase < END_PAUSE_MS + travelMs) {
+    if (phase < END_PAUSE_MS + TRAVEL_MS) {
         return static_cast<int16_t>(
-            (phase - END_PAUSE_MS) * PIXELS_PER_SECOND / 1000U);
+            static_cast<uint32_t>(phase - END_PAUSE_MS) * travel /
+            TRAVEL_MS);
     }
-    if (phase < 2U * END_PAUSE_MS + travelMs) {
+    if (phase < 2U * END_PAUSE_MS + TRAVEL_MS) {
         return static_cast<int16_t>(travel);
     }
     return static_cast<int16_t>(
-        travel - (phase - 2U * END_PAUSE_MS - travelMs) *
-                     PIXELS_PER_SECOND / 1000U);
+        travel - static_cast<uint32_t>(
+                     phase - 2U * END_PAUSE_MS - TRAVEL_MS) * travel /
+                     TRAVEL_MS);
 }
 
 inline void drawScrollingLine(const String& text, int16_t baseline,
@@ -247,8 +250,6 @@ inline void render(const String& address, const String& clockText,
     // Long station and track titles bounce horizontally inside their own
     // clipped viewports, with short pauses at both ends.
     display.setDrawColor(1);
-    static ScrollState stationScroll;
-    static ScrollState trackScroll;
     const uint32_t scrollNow = millis();
     drawScrollingLine(station, 29, scrollNow, stationScroll);
     drawScrollingLine(track, 46, scrollNow, trackScroll);
@@ -274,6 +275,24 @@ inline void render(const String& address, const String& clockText,
     display.sendBuffer();
 }
 
+
+
+inline void renderScrollingLines(const String& station, const String& track,
+                                 uint32_t now) {
+    if (!ready) return;
+
+    // Clear and redraw only the two 16-pixel-high text bands in the framebuffer.
+    display.setDrawColor(0);
+    display.drawBox(0, 16, WIDTH, 16);
+    display.drawBox(0, 32, WIDTH, 16);
+    display.setDrawColor(1);
+
+    drawScrollingLine(station, 29, now, stationScroll);
+    display.updateDisplayArea(0, 2, 16, 2);
+
+    drawScrollingLine(track, 46, now, trackScroll);
+    display.updateDisplayArea(0, 4, 16, 2);
+}
 
 inline void renderSystemMenu(const String& title, const String* items,
                              uint8_t itemCount, uint8_t selected,
