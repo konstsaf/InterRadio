@@ -430,7 +430,7 @@ async function deleteCatalogFolder(folder){
  let values={action:'deleteFolder',id:folder.id};
  if(choice==='1'){
   const choices=stationCatalogData.folders.filter(item=>item.id!==folder.id).map(item=>item.id+': '+item.name).join('\n');
-  const target=prompt('Введите ID папки назначения:\n'+choices);if(target===null)return;
+  const target=prompt(tr('web.catalog.folder.move.id','Введите ID папки назначения:\\n')+choices);if(target===null)return;
   values.disposition='move';values.targetFolderId=target;
  }else if(choice==='2'){
   const name=prompt(tr('web.catalog.folder.new.prompt','Название новой папки:'));if(name===null)return;
