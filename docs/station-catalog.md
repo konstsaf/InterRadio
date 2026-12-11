@@ -7,9 +7,9 @@
 
 The station catalog is a persistent, user-editable collection with exactly one
 folder level. A folder contains stations; nested folders are not supported.
-This first implementation stage establishes the schema, validation and
-LittleFS persistence. Web management and encoder navigation are subsequent
-stages.
+The first stage established the schema, validation and LittleFS persistence.
+The second stage adds browser-based catalog management; OLED/encoder playback
+integration remains a subsequent stage.
 
 ## Data model
 
@@ -51,6 +51,26 @@ user-visible quotas.
 - Removing a folder must be an explicit operation that first resolves what
   happens to its stations (move to another folder, move to a new folder, or
   delete them). No implicit station deletion.
+
+## Web management API
+
+- `GET /api/v1/catalog` returns ordered folders, stations and current IDs.
+- `POST /api/v1/catalog/action` accepts URL-encoded actions:
+  `addFolder`, `renameFolder`, `deleteFolder`, `addStation`,
+  `updateStation`, `deleteStation`, `moveStation`, `reorderStation`,
+  and `reorderFolder`.
+- Folder deletion requires an explicit disposition: move stations to an
+  existing folder, create a new folder and move them, or delete the stations.
+- Station and folder reorder actions move an item one position within its
+  own list. Station order is maintained independently for each folder even
+  when stations from different folders are interleaved in storage.
+- Folder names are limited to 48 characters; station names to 96; URLs to 512.
+  URLs must use HTTP or HTTPS. Empty station names are allowed.
+
+The web interface provides folder creation/rename/delete, station add/edit/
+delete/move, and up/down ordering. The management API changes only the
+catalog; playback selection and stream switching are connected in the
+subsequent OLED/encoder integration stage.
 
 ## Interaction contract
 
