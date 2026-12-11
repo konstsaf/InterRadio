@@ -454,6 +454,8 @@ bool greekGlyph(uint32_t codepoint, uint8_t rows[8]) {
         case 0x03CD: pattern=u; tonos=true; break;
         case 0x038F: pattern=W; tonos=true; break;
         case 0x03CE: pattern=w; tonos=true; break;
+        case 0x03AA: pattern=I; diaeresis=true; break;
+        case 0x03AB: pattern=U; diaeresis=true; break;
         case 0x03CA: pattern=i; diaeresis=true; break;
         case 0x03CB: pattern=u; diaeresis=true; break;
         case 0x0390: pattern=i; tonos=true; diaeresis=true; break;
@@ -464,10 +466,8 @@ bool greekGlyph(uint32_t codepoint, uint8_t rows[8]) {
     rows[0] = diaeresis ? 0x50 : (tonos ? 0x20 : 0x00);
     for (uint8_t row = 0; row < 7; ++row)
         rows[row + 1] = static_cast<uint8_t>(pattern[row] << 3);
-    // The OLED renderer uses the bold Russian face for station names and
-    // menu labels. Thicken Greek strokes by one pixel to match its weight.
-    for (uint8_t row = 1; row < 8; ++row)
-        rows[row] |= static_cast<uint8_t>(rows[row] >> 1);
+    // Weight is applied by the OLED renderer so the same source glyph
+    // remains crisp in small, large, and bold display variants.
     return true;
 }
 }  // namespace
