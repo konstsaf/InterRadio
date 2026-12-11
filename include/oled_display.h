@@ -71,7 +71,7 @@ inline uint16_t measureTextWidth(const String& text,
     const char* cursor = text.c_str();
     uint16_t width = 0;
     constexpr uint8_t LETTER_SPACING = 1;
-    while (*cursor != '\\0') {
+    while (*cursor != '\0') {
         const uint32_t cp = decodeUtf8(cursor);
         uint8_t glyphWidth = InterRadioNotoFont::glyphWidth(cp, face);
         if (glyphWidth == 0) glyphWidth = 6;
@@ -85,7 +85,7 @@ inline void drawTextAt(const String& text, int16_t startX, int16_t baseline,
     const char* cursor = text.c_str();
     int16_t x = startX;
     constexpr int16_t LETTER_SPACING = 1;
-    while (*cursor != '\\0' && x < WIDTH) {
+    while (*cursor != '\0' && x < WIDTH) {
         const char* start = cursor;
         const uint32_t cp = decodeUtf8(cursor);
         uint8_t glyphWidth = InterRadioNotoFont::glyphWidth(cp, face);
@@ -115,7 +115,7 @@ inline void drawLine(const String& text, int16_t baseline,
     const char* cursor = text.c_str();
     int16_t x = 2 - scrollOffset;
     constexpr int16_t LETTER_SPACING = 1;
-    while (*cursor != '\\0' && x < static_cast<int16_t>(maxWidth)) {
+    while (*cursor != '\0' && x < static_cast<int16_t>(maxWidth)) {
         const uint32_t cp = decodeUtf8(cursor);
         uint8_t glyphWidth = InterRadioNotoFont::glyphWidth(cp, face);
         if (glyphWidth > 0) {
