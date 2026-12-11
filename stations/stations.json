@@ -26,8 +26,8 @@
     { "id": 12, "folderId": 4, "name": "Радио России", "url": "https://icecast-vgtrk.cdnvideo.ru/rrzonam_mp3_192kbps" },
 
     { "id": 13, "folderId": 5, "name": "Ελληνικός FM 93.2", "url": "https://netradio.live24.gr/orange9320" },
-    { "id": 14, "folderId": 5, "name": "Love Radio 97.5", "url": "http://loveradio.live24.gr/loveradio-1000" },
-    { "id": 15, "folderId": 5, "name": "Real FM 97.8", "url": "http://realfm.live24.gr/real" },
-    { "id": 16, "folderId": 5, "name": "Skai Radio 100.3", "url": "http://iphone.live24.gr/skai1003" }
+    { "id": 14, "folderId": 5, "name": "Love Radio 97.5", "url": "https://netradio.live24.gr/loveradio-1000" },
+    { "id": 15, "folderId": 5, "name": "Real FM 97.8", "url": "https://realfm.live24.gr/realfm" },
+    { "id": 16, "folderId": 5, "name": "Skai Radio 100.3", "url": "https://netradio.live24.gr/skai1003" }
   ]
 }
