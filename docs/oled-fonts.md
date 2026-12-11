@@ -21,9 +21,9 @@ PlatformIO runs `tools/platformio_fontgen.py` before compilation. It invokes
 is recreated automatically when building the firmware.
 
 The generated faces are:
-- Small: Noto Sans Display Regular, 7 px.
-- Large: Noto Sans Display Regular, 11 px.
-- Bold: Noto Sans Display Bold, 7 px.
+- Small: Noto Sans Display Bold, 8 px.
+- Large: Noto Sans Display Bold, 13 px.
+- Bold: Noto Sans Display Bold, 8 px.
 
 The font generator uses the installed Noto Sans Display family via fontconfig.
 If fontconfig cannot find that exact family, generation stops rather than
@@ -34,3 +34,5 @@ Noto Sans Display is distributed under the SIL Open Font License 1.1. See the
 for the font metadata and license.
 
 The full license text is included in `licenses/Noto-Sans-Display-OFL.txt`.
+
+Greek StreamTitle values detected as ISO-8859-7 mojibake are normalized to UTF-8 before logging and OLED rendering; already-valid UTF-8 is left unchanged.
