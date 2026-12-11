@@ -133,6 +133,30 @@ void removeStagingFiles() {
     LittleFS.rmdir(STAGING_PATH);
 }
 
+bool removeDirectoryTree(const String& path) {
+    File directory = LittleFS.open(path, FILE_READ);
+    if (!directory || !directory.isDirectory()) return false;
+
+    File entry = directory.openNextFile();
+    while (entry) {
+        String entryPath = entry.name();
+        if (!entryPath.startsWith("/")) entryPath = path + "/" + entryPath;
+        const bool isDirectory = entry.isDirectory();
+        entry.close();
+
+        const bool removed = isDirectory
+            ? removeDirectoryTree(entryPath)
+            : LittleFS.remove(entryPath);
+        if (!removed) {
+            directory.close();
+            return false;
+        }
+        entry = directory.openNextFile();
+    }
+    directory.close();
+    return LittleFS.rmdir(path);
+}
+
 void closeArchive() {
     if (currentFileOpened) {
         zipReader.closeCurrentFile();
@@ -741,6 +765,34 @@ void uploadAbort() {
         state = InstallState::Failed;
         lastMessage = "Загрузка языкового пакета прервана.";
     }
+}
+
+bool removeLocale(const String& locale, String& error) {
+    if (!validLocale(locale) || locale == "ru-RU") {
+        error = "Нельзя удалить встроенный язык или некорректную локаль.";
+        return false;
+    }
+    if (state == InstallState::Receiving || state == InstallState::Processing) {
+        error = "Нельзя удалять языковой пакет во время установки.";
+        return false;
+    }
+
+    const String path = String("/languages/") + locale;
+    if (!LittleFS.exists(path)) {
+        error = "Установленный пакет для этой локали не найден.";
+        return false;
+    }
+    if (!removeDirectoryTree(path)) {
+        error = "Не удалось полностью удалить каталог языкового пакета.";
+        return false;
+    }
+
+    lastLocale = "";
+    lastVersion = "";
+    lastDisplayName = "";
+    lastMessage = String("Языковой пакет ") + locale + " удалён.";
+    state = InstallState::Idle;
+    return true;
 }
 
 void service() {
