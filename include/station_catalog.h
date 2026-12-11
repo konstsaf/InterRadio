@@ -173,10 +173,9 @@ class Catalog {
         for (size_t i = 0; i < stationCount_; ++i)
             if (stations_[i].id == id) { index = i; break; }
         if (index == stationCount_) return false;
-        Station previous[MAX_STATIONS];
         const size_t oldCount = stationCount_;
         const uint32_t oldCurrent = currentStationId_;
-        for (size_t i = 0; i < oldCount; ++i) previous[i] = stations_[i];
+        for (size_t i = 0; i < oldCount; ++i) stationBackup_[i] = stations_[i];
         for (size_t i = index + 1; i < stationCount_; ++i)
             stations_[i - 1] = stations_[i];
         --stationCount_;
@@ -184,7 +183,7 @@ class Catalog {
         if (!save()) {
             stationCount_ = oldCount;
             currentStationId_ = oldCurrent;
-            for (size_t i = 0; i < oldCount; ++i) stations_[i] = previous[i];
+            for (size_t i = 0; i < oldCount; ++i) stations_[i] = stationBackup_[i];
             return false;
         }
         return true;
@@ -209,9 +208,12 @@ class Catalog {
         for (size_t i = 0; i < stationCount_; ++i)
             if (stations_[i].id == stationId) { index = i; break; }
         if (index == stationCount_) return false;
-        const int target = static_cast<int>(index) + direction;
-        if (target < 0 || target >= static_cast<int>(stationCount_) ||
-            stations_[target].folderId != stations_[index].folderId) return false;
+        int target = static_cast<int>(index) + direction;
+        while (target >= 0 && target < static_cast<int>(stationCount_) &&
+               stations_[target].folderId != stations_[index].folderId) {
+            target += direction;
+        }
+        if (target < 0 || target >= static_cast<int>(stationCount_)) return false;
         Station temporary = stations_[index];
         stations_[index] = stations_[target];
         stations_[target] = temporary;
@@ -274,8 +276,8 @@ class Catalog {
             return false;
         }
 
-        Folder oldFolders[MAX_FOLDERS];
-        Station oldStations[MAX_STATIONS];
+        // Backups live in the catalog object rather than on the small loop-task stack.
+        
         const size_t oldFolderCount = folderCount_ -
             ((action == "new") ? 1U : 0U);
         const size_t oldStationCount = stationCount_;
@@ -283,8 +285,8 @@ class Catalog {
             ((action == "new") ? 1U : 0U);
         const uint32_t oldCurrentFolder = currentFolderId_;
         const uint32_t oldCurrentStation = currentStationId_;
-        for (size_t i = 0; i < oldFolderCount; ++i) oldFolders[i] = folders_[i];
-        for (size_t i = 0; i < oldStationCount; ++i) oldStations[i] = stations_[i];
+        for (size_t i = 0; i < oldFolderCount; ++i) folderBackup_[i] = folders_[i];
+        for (size_t i = 0; i < oldStationCount; ++i) stationBackup_[i] = stations_[i];
 
         if (removeStations) {
             size_t write = 0;
@@ -312,8 +314,8 @@ class Catalog {
             nextFolderId_ = oldNextFolderId;
             currentFolderId_ = oldCurrentFolder;
             currentStationId_ = oldCurrentStation;
-            for (size_t i = 0; i < oldFolderCount; ++i) folders_[i] = oldFolders[i];
-            for (size_t i = 0; i < oldStationCount; ++i) stations_[i] = oldStations[i];
+            for (size_t i = 0; i < oldFolderCount; ++i) folders_[i] = folderBackup_[i];
+            for (size_t i = 0; i < oldStationCount; ++i) stations_[i] = stationBackup_[i];
             return false;
         }
         return true;
@@ -383,6 +385,8 @@ class Catalog {
     fs::FS* filesystem_ = nullptr;
     Folder folders_[MAX_FOLDERS];
     Station stations_[MAX_STATIONS];
+    Folder folderBackup_[MAX_FOLDERS];
+    Station stationBackup_[MAX_STATIONS];
     size_t folderCount_ = 0;
     size_t stationCount_ = 0;
     uint32_t nextFolderId_ = 1;
