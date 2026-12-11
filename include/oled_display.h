@@ -163,7 +163,8 @@ inline void drawScrollingLine(const String& text, int16_t baseline,
     constexpr int16_t VIEW_RIGHT = WIDTH - 2;
     constexpr uint16_t VIEW_WIDTH = VIEW_RIGHT - VIEW_LEFT;
     const int16_t offset = scrollOffset(text, VIEW_WIDTH, now, state);
-    display.setClipWindow(VIEW_LEFT, baseline - 10, VIEW_RIGHT - 1, baseline);
+    // Clip horizontally only; font ascent can exceed 10 pixels.
+    display.setClipWindow(VIEW_LEFT, 0, VIEW_RIGHT - 1, HEIGHT - 1);
     drawLine(text, baseline, WIDTH - 2, true, false, offset);
     display.setMaxClipWindow();
 }
@@ -232,7 +233,8 @@ inline void render(const String& address, const String& clockText,
     const int16_t fontAscent = display.getAscent();
     const int16_t fontDescent = display.getDescent();
     const int16_t fontHeight = fontAscent - fontDescent;
-    const int16_t textBaseline = (13 - fontHeight) / 2 + fontAscent;
+    // The glyph ink sits slightly above the metric center; compensate by 1 px.
+    const int16_t textBaseline = (13 - fontHeight) / 2 + fontAscent + 1;
 
     const int16_t clockWidth = display.getUTF8Width(clockText.c_str());
     const int16_t clockX = BATTERY_X - CLOCK_BATTERY_GAP - clockWidth;
