@@ -408,6 +408,13 @@ class Catalog {
         }
 
         // Validate all fields and references before touching the live catalog.
+        const auto hasControlCharacters = [](const String& value) {
+            for (size_t i = 0; i < value.length(); ++i) {
+                const uint8_t ch = static_cast<uint8_t>(value[i]);
+                if (ch < 0x20 || ch == 0x7F) return true;
+            }
+            return false;
+        };
         uint32_t maxFolderId = 0;
         for (size_t i = 0; i < folderArray.size(); ++i) {
             JsonObjectConst item = folderArray[i];
@@ -415,7 +422,7 @@ class Catalog {
                 !item["name"].is<const char*>()) return false;
             const uint32_t id = item["id"].as<uint32_t>();
             const String name = item["name"].as<const char*>();
-            if (id == 0 || name.length() == 0 || name.length() > 48) return false;
+            if (id == 0 || name.length() == 0 || name.length() > 48 ||\n                hasControlCharacters(name)) return false;
             if (id > maxFolderId) maxFolderId = id;
             for (size_t j = 0; j < i; ++j) {
                 if (folderArray[j]["id"].as<uint32_t>() == id) return false;
