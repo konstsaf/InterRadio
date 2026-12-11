@@ -1,18 +1,24 @@
 # InterRadio language-pack sources
 
-Editable language-pack sources live in this directory. The firmware ZIP must contain exactly `manifest.json`, `strings.json` and `oled_font.bin` at its root.
+[Русская версия](README.ru.md) · [Specification](../docs/localization.md)
+
+Each locale source folder contains manifest.json, strings.json and oled_font.hex. The firmware ZIP contains exactly manifest.json, strings.json and generated oled_font.bin at its root.
+
+## Available packages
+
+- en-US — English, package 1.0.6.
+- el-GR — Ελληνικά, package 1.0.1.
+- ru-RU is built into firmware and must not be packaged.
 
 ## Build
 
-From the repository root (Python 3.10+; standard library only):
+Python 3.10+; standard library only. Run from the repository root:
 
-```bash
-python3 tools/build_language_packs.py --locale en-US
-python3 tools/build_language_packs.py --all
-```
+    python3 tools/build_language_packs.py --locale en-US
+    python3 tools/build_language_packs.py --all
 
-Archives are written to `dist/` by default. The builder validates manifest fields, JSON translations, IRF1 font records, device size limits and ZIP integrity.
+ZIP archives are written to dist/ by default. The builder validates manifest, UTF-8 JSON, required UI keys, IRF1 font records, size limits and ZIP integrity.
 
-## Add another language
+To add a language, copy _template to a locale-tagged folder, edit its manifest and translate strings.json without changing keys. Edit oled_font.hex as hexadecimal IRF1 6×8 glyph data. The builder creates oled_font.bin in the archive.
 
-Copy `_template` to a directory named with the locale tag (for example `de-DE`), edit its manifest and translate the keys in `strings.json`. Keep translation keys unchanged. `oled_font.hex` is a readable hexadecimal source file; the builder converts it to the binary `oled_font.bin` included in the archive. Each IRF1 glyph record is a 4-byte little-endian Unicode codepoint followed by eight bitmap rows. The built-in `ru-RU` locale is part of firmware and must not be packaged.
+Firmware accepts up to 256 translation keys and 512 glyphs.

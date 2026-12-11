@@ -1,12 +1,9 @@
-# Nokia 3310-inspired U8g2 fonts
+# Nokia 3310-derived U8g2 fonts
 
-The files `n3310_small.c`, `n3310_small_bold.c` and `n3310_big.c` are from:
+[Русская версия](README.ru.md)
 
-- Project: [GidroByte/nokia-3310-fonts-u8g2](https://github.com/GidroByte/nokia-3310-fonts-u8g2)
-- Author: GidroByte
-- License: MIT (see `LICENSE`)
+The repository files ../../src/n3310_small.c, ../../src/n3310_small_bold.c and ../../src/n3310_big.c provide the three proportional font sizes used by InterRadio.
 
-The original font arrays are retained. The Arduino header include was replaced
-with the standard C integer header so the arrays can be compiled as C sources
-by PlatformIO. The font provides proportional glyph widths and UTF-8 Cyrillic
-and Latin coverage when rendered by U8g2.
+The Latin/Cyrillic arrays are based on GidroByte/nokia-3310-fonts-u8g2 by GidroByte, distributed under MIT; see the adjacent LICENSE. The original arrays are retained, with the Arduino header include replaced by the standard C integer header for PlatformIO compilation.
+
+Greek bitmap glyphs are generated separately from the Nokia 3310 firmware resource 3310_607_ppm_c.fls and included from generated source files. Their provenance and unresolved redistribution status are documented in the repository-level THIRD_PARTY_NOTICES.md. The GidroByte MIT license does not apply automatically to Nokia firmware-derived material.

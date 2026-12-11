@@ -1,243 +1,109 @@
 # InterRadio — software architecture
 
-[Русская версия](ru/architecture.md)
+[Русская версия](ru/architecture.md) · [Requirements](requirements.md)
 
-## 1. Goals and constraints
+## 1. System overview
 
-InterRadio is an ESP32-S3 internet radio with local controls (SSD1306 OLED and rotary encoder), a responsive web UI, persistent configuration, and OTA firmware updates.
+InterRadio is an ESP32-S3-N16R8 internet radio. Firmware combines radio playback, OLED/encoder controls, Wi-Fi provisioning, an embedded web application, persistent settings, station catalog, localization and local OTA upload. The web UI is embedded in firmware flash (PROGMEM); no cloud service is required.
 
-The architecture must:
-- keep audio streaming responsive while UI, network management, and configuration work;
-- separate hardware access from application logic;
-- recover predictably from Wi-Fi and stream failures;
-- make settings and station-list updates persistent and power-loss tolerant;
-- support both normal Wi-Fi station mode and a setup access point;
-- allow OLED and web UI translations to be updated independently of firmware.
+## 2. Build and hardware baseline
 
-Target build environment: PlatformIO with the official `espressif32` platform, Arduino-ESP32 3.x / ESP-IDF 5.x, ESP32-S3-N16R8, 16 MB flash and 8 MB OPI PSRAM. The build and flash/PSRAM detection have been verified on the physical module; peripheral behavior remains to be tested.
+- PlatformIO environment esp32s3_devkitc1; board esp32-s3-devkitc-1.
+- Target module ESP32-S3-N16R8, 16 MiB Flash, 8 MiB OPI PSRAM.
+- Official PlatformIO espressif32 platform, Arduino framework.
+- Partition table: NVS, OTA data, two 7 MiB OTA app slots and 1.875 MiB data partition labelled spiffs and mounted as LittleFS.
+- Audio engine ESP32-audioI2S 4.0.0; I2S output to MAX98357A.
+- SSD1306 128×64 OLED and polled rotary encoder.
 
-## 2. Subsystem boundaries
+## 3. Runtime responsibilities
 
-| Subsystem | Responsibility |
+| Area | Responsibility |
 |---|---|
-| Application / State Controller | Owns application state and coordinates startup, playback, setup and recovery flows |
-| Network Manager | Wi-Fi STA connection, AP fallback, credentials, IP and RSSI status |
-| Web Server / API | Serves responsive UI and exposes validated control/configuration endpoints |
-| Radio Manager | Station catalog, selected station, stream lifecycle and metadata |
-| Audio Engine | I2S output, volume and (if feasible) three-band DSP equalizer |
-| Display Manager | Four-row OLED rendering: inverted network address/status, station, stream title, and volume percentage with inline level bar |
-| Input Manager | Encoder decoding, debounce and Normal/Station Selection modes |
-| Settings Store | Versioned persistent settings, station list and delayed writes |
-| Battery Monitor | ADC sampling, voltage conversion and calibrated state-of-charge estimate |
-| Update Manager | Release manifest, firmware download, integrity checks and OTA lifecycle |
-| Localization Manager | Language selection, language-pack download, validation and fallback |
+| Main application loop | HTTP service, encoder events, Wi-Fi state, stream retry and display refresh |
+| Wi-Fi | STA, setup AP, credential persistence |
+| Web server | Embedded HTML/CSS/JS, JSON API and multipart upload |
+| Radio/audio | Stream decoding, I2S output, metadata, volume and tone |
+| Station catalog | Folder/station validation and LittleFS persistence |
+| OLED | Status, scrolling station/title, volume bar, catalog/system menus |
+| Encoder | Quadrature polling, debounce, short/long press |
+| Localization | Built-in Russian and installed dictionaries/fonts |
+| OTA | Local upload of a prebuilt firmware image |
+| Diagnostics | 64-entry volatile RAM ring buffer |
 
-Hardware drivers are accessed through narrow interfaces. Application modules must not directly manipulate each other's internal state.
+The HTTP server is Arduino WebServer on port 80. The browser polls the JSON API. The audio library is serviced continuously from the application loop.
 
-The Localization Manager loads the selected locale from LittleFS, persists the selection in NVS and exposes the active dictionary to the browser UI. The built-in `ru-RU` fallback includes a UTF-8 6×8 OLED font with Cyrillic glyphs; installed language packs supply their own dictionary and OLED font. Locale changes are applied without restarting the audio engine.
+## 4. Boot and network lifecycle
 
-### GPIO ownership and low-power idle state
+1. Serial diagnostics start; the onboard RGB LED is turned off.
+2. OLED is initialized; a missing panel does not block startup.
+3. NVS opens. LittleFS is mounted without formatting.
+4. If mount fails, the partition is inspected and formatted only if fully erased. A non-empty unmountable partition is left untouched.
+5. Catalog, installed packages and active locale are loaded; Russian is the built-in fallback.
+6. Holding the encoder button during startup opens the system menu.
+7. Audio, I2S, volume, equalizer and time-zone settings are initialized.
+8. The device connects to saved Wi-Fi or starts the setup AP.
+9. The web server starts; the selected station plays when network connectivity is available.
 
-The onboard addressable RGB LED is explicitly sent an all-zero frame during startup. The current ESP32-S3-N16R8 / DevKitC-1 profile defaults to GPIO48; ESP32-S3-DevKitC-1 v1.1 boards use GPIO38 and can override this with `INTER_RADIO_RGB_LED_PIN`. Unused GPIOs are left in their default high-impedance input state; firmware must not blanket-drive unassigned pins LOW because board revisions may use them for Flash/PSRAM, USB, strapping or other circuitry. Any further pin parking requires a verified schematic and board revision.
+Setup AP SSID resembles InterRadio-XXXX. Its generated ten-digit password is printed to Serial; OLED displays the AP address. Wi-Fi credentials are stored only after successful connection.
 
-## 3. Runtime model and concurrency
+## 5. Web application and API
 
-Use a cooperative/event-driven application controller for state transitions. Long-running or timing-sensitive work must not block the main control path.
+Tabs: Radio (station, stream title, volume, EQ); Stations (catalog and JSON import/export); Settings (Wi-Fi, time zone, diagnostics at bottom); Updates (local firmware upload and language-pack management).
 
-Proposed execution domains:
-- Audio engine: isolated task or library-managed task; owns I2S and stream buffering.
-- Network and web: ESP32 networking stack and HTTP server; handlers validate requests and enqueue commands rather than performing long operations.
-- Application controller: consumes events and serializes state changes.
-- Display/input/battery: periodic non-blocking service routines with bounded execution time.
-- Storage/update: asynchronous or staged operations; never write flash on every encoder detent.
+Main API routes:
+- GET /api/v1/status
+- GET /api/v1/catalog
+- GET /api/v1/catalog/export
+- POST /api/v1/catalog/import
+- POST /api/v1/catalog/action
+- GET /api/v1/networks
+- POST /api/v1/wifi
+- POST /api/v1/volume
+- POST /api/v1/equalizer
+- POST /api/v1/timezone
+- GET /api/v1/log
+- GET /api/v1/languages
+- GET /api/v1/localization
+- POST /api/v1/languages/upload
+- POST /api/v1/languages/select
+- DELETE /api/v1/languages
+- POST /api/v1/update
 
-Exact task priorities, stack sizes and core affinity are implementation decisions to be measured on the target board. Avoid creating tasks for every small module.
+Catalog import is limited to 96 KiB. Language ZIP limits and validation are described in localization.md.
 
-## 4. Application state
+The web interface uses HTTP without application authentication. Keep it on a trusted LAN; do not expose it to the internet or forward port 80.
 
-The controller coordinates these high-level states:
-- Boot
-- Connecting to saved Wi-Fi
-- Access Point setup
-- Ready / Normal operation
-- Station selection
-- Connecting to radio stream
-- Playing
-- Recovering from network or stream failure
-- Firmware update
-- Reboot
+## 6. Persistent state
 
-The device boots into Normal operation. If the saved Wi-Fi network becomes available, the last committed station is started automatically. If the network cannot be joined within a bounded startup interval, the device starts its setup AP and exposes the web UI there.
+- NVS / Preferences: Wi-Fi credentials, volume, EQ, locale, time-zone rule and scalar settings.
+- LittleFS: /stations.json and installed packages under /languages/.
+- The data partition is labelled spiffs in the partition table but mounted as LittleFS.
+- Catalog updates use a temporary file and backup rename; invalid imports do not replace the active catalog.
+- Factory reset clears NVS but preserves LittleFS data.
+- Diagnostics are volatile and cleared on reboot.
 
-A stream failure must not make the web UI or local controls unresponsive. Reconnection policy and retry backoff will be specified with the Radio Manager implementation.
+## 7. Radio, display and controls
 
-## 5. Network and web interface
+Catalog limits are 32 folders and 128 stations, with one folder level. Blank station names are allowed; display name falls back from user name to stream station_name metadata and then URL.
 
-Network Manager supports:
-- STA mode using saved credentials;
-- AP setup mode when saved Wi-Fi is unavailable;
-- status reporting (IP, SSID, RSSI, connection state).
+Volume is 0–25 (4% per step) with a linear dB curve. Encoder volume is persisted after one second idle; web volume is persisted on slider release. Bass/Mid/Treble each range from −12 to +12 dB and are restored from NVS.
 
-The setup AP uses a generated 10-digit numeric password. Its SSID, password and setup URL are printed to Serial during provisioning; OLED presentation is still pending. The AP remains available while the user configures and tests a new STA connection. The web UI is reachable in both AP and STA modes. The first implementation uses the Arduino core HTTP server, wildcard DNS for captive-portal-style redirects, and a firmware-embedded responsive page (PROGMEM), so setup works without an internet connection or filesystem mount. A versioned JSON API reports status, scans nearby networks asynchronously, accepts Wi-Fi credentials and controls volume. The web slider exposes 25 steps (0–100%, 4% per step), mapped to the tested audio-library range 0–18; the firmware clamps the effective output to 18. Slider movement updates playback live with a short debounce, while only the final value on release is persisted to NVS. Credentials are stored in NVS only after a successful connection; failed attempts leave the setup AP available. Network scanning is disabled while connected to protect active radio playback.
+OLED shows Wi-Fi signal, IP/AP address, clock, battery estimate, station, stream title and volume. Long titles scroll by pixels. Three Nokia 3310-derived proportional font sizes are compiled; Greek glyph tables are integrated in all three. Built-in Russian and package IRF1 glyphs extend Unicode coverage.
 
-The web application is a responsive, minimal interface with Management and Settings sections. The browser communicates with a versioned JSON API. API handlers validate all inputs, enforce bounds, and send commands to the application controller. They must not call audio or storage internals directly.
+Encoder: short press in playback opens stations; long press in station list opens folders; short press in folder list confirms; long press cancels folder preview. Ten seconds idle returns to playback without changing the playing station. Playback long press is reserved for Bluetooth; Bluetooth audio is not implemented.
 
-The first web UI remains embedded in firmware flash (PROGMEM), so setup remains available without internet or filesystem initialization. Visible text is resolved through the shared Localization Manager dictionary; HTML structure and styling remain separate from translations. The OLED and browser use the same selected locale. Language packs are independent ZIP resources cached in LittleFS. See [Language-pack specification](localization.md).
+## 8. OTA boundary
 
-The local web UI also exposes a Diagnostics tab and `GET /api/v1/log`. A bounded RAM ring buffer records boot, filesystem, Wi-Fi and OTA events for headless field support. It is volatile and is not continuously written to flash.
+Implemented OTA is a local browser upload of a prebuilt .bin. Firmware validates the extension, streams data to the inactive OTA partition with Arduino Update, checks received byte count and finalizes the ESP image with Update.end(true), then restarts.
 
-## 6. Persistent data
+Not implemented: GitHub Releases discovery, remote firmware download, release manifest, SHA-256 verification, publisher authentication and verified bootloader rollback. Two OTA slots do not by themselves prove rollback support.
 
-Use NVS for small critical configuration (Wi-Fi credentials, selected station identifier, volume, language, UI timeout, schema version and other scalar settings). Store the station catalog and language resources in a filesystem partition when size or update behavior makes NVS unsuitable.
+## 9. Localization
 
-Settings format must be versioned and support safe defaults and migration. Write critical updates atomically where possible.
+Built-in locale ru-RU; installable packages en-US and el-GR. Active locale is stored in NVS, packages in LittleFS. Changes apply immediately without restarting audio. Web and OLED share translation keys. See localization.md.
 
-Volume persistence is deferred: do not write flash for every encoder detent or live web-slider update. The web UI persists the final value on slider release; local encoder changes are persisted after a quiet interval. The web scale is 0–25 (4% per step), mapped proportionally to the tested audio-library range 0–18; values above 18 are not used.
+## 10. Diagnostics and limits
 
-The selected station is committed when the user confirms selection or when a web command successfully changes it. At boot, restore it and attempt playback automatically.
+The web diagnostics view and GET /api/v1/log expose the latest 64 events in a RAM ring buffer. It is cleared on reboot and is not continuously written to flash.
 
-### Localization storage
-
-NVS stores the selected locale and small package-selection metadata. Language-pack files and the OLED bitmap font are stored in LittleFS on the existing `spiffs` data partition (1.875 MiB); no partition-table change is planned. The filesystem must not be reformatted on an ordinary mount failure. A built-in Russian dictionary remains available as an offline recovery fallback.
-
-## 7. OTA update design
-
-Two independent firmware sources are supported:
-
-- **GitHub Releases:** a release manifest identifies the firmware version, target board, binary asset, size and SHA-256 digest. The device fetches the manifest and image over HTTPS.
-- **Local computer:** the user uploads a firmware `.bin` file through the device web interface. This path must work without internet access, including while connected to the device's setup AP.
-
-Both sources use the same validation and installation pipeline:
-1. Receive the image and validate its format, target compatibility and size.
-2. Confirm available OTA partition capacity.
-3. Write the image to the inactive OTA partition.
-4. Verify image integrity (using the release manifest digest for GitHub downloads and an appropriate integrity check for local uploads).
-5. Mark the image for boot and restart.
-6. Confirm successful startup; otherwise use the configured rollback mechanism where supported.
-
-The partition table must reserve two OTA application slots and a filesystem area. Bootloader rollback support and secure boot / signed-manifest policy must be evaluated before calling OTA production-safe. A checksum detects corruption but does not by itself authenticate a publisher. Any signing policy must preserve the owner's ability to install self-built firmware, consistent with the project's GPL-3.0 licensing obligations.
-
-The web UI reports source, progress, result and recovery state. Do not interrupt power or erase the currently working image during download.
-
-## 8. Audio path and equalizer
-
-The initial audio engine is **ESP32-audioI2S 4.0.0**, pinned as a PlatformIO Git dependency. It targets ESP32-S3-class chips with PSRAM and an external I2S DAC; MAX98357A is listed by upstream as supported. It provides common internet-radio codecs and stream metadata callbacks.
-
-The audio path is isolated from UI work. The selected stream is decoded and sent to MAX98357 over I2S. Stream metadata is surfaced as events for the web UI.
-
-A three-band Low / Mid / High equalizer is still subject to a PCM/DSP integration spike and CPU-headroom measurements. The upstream library documents IIR low-shelf, peaking and high-shelf filters; verify the exact public API and audio quality before exposing controls. Do not simulate an equalizer with misleading controls.
-
-### First playback bring-up
-
-The first hardware playback test uses the existing ESP32-S3-N16R8 module and MAX98357A wiring:
-- BCLK GPIO4, LRC GPIO5, DOUT GPIO6;
-- amplifier enable GPIO14 (active high);
-- Wi-Fi credentials are entered through the local setup web interface and stored in NVS only after a successful connection;
-- the first station candidate is `https://nashe1.hostingradio.ru:80/nashe-128.mp3` (a third-party directory listing, not an endpoint confirmed by the broadcaster's own technical documentation);
-- serial output reports Wi-Fi state, stream/library messages and stream metadata;
-- the bring-up keeps the audio library's `loop()` serviced continuously and uses a modest initial volume of 12/21.
-
-**TLS caveat:** the pinned ESP32-audioI2S 4.0.0 constructor calls `NetworkClientSecure::setInsecure()`. HTTPS therefore encrypts the connection but does not authenticate the server certificate in this library version. This is acceptable only as a temporary limitation for the public, read-only radio-stream experiment; it is not the required security posture for firmware downloads, language packs or future authenticated services. Certificate validation must be addressed separately before those features are implemented.
-
-The initial AP/STA provisioning flow, NVS credential persistence, local HTTP interface, network scan and volume API are now implemented in the bring-up branch. OLED/encoder integration, persistent station catalog, playback metadata in the browser, localization, and OTA remain future work.
-
-## 9. Display and encoder
-
-OLED layout:
-- inverted top row: battery icon/estimate, IP address (or AP SSID), Wi-Fi indicator;
-- middle row: selected station name, scrolling when too long;
-- bottom row: linear volume indicator.
-
-In AP setup mode, the display must also show the generated numeric password. Since the display is compact, the exact presentation (alternate status page, timed rotation or compact layout) will be finalized during UI implementation without hiding credentials before the user can read them.
-
-Encoder modes:
-- Normal: rotation changes volume; short press enters Station Selection.
-- Station Selection: rotation browses stations in catalog order; short press commits the station, starts playback and returns to Normal.
-- Inactivity timeout returns to Normal. Default is five seconds and the value is configurable in web Settings.
-
-Encoder handling includes switch debounce and direction validation. At boot the device starts in Normal mode.
-
-The encoder input driver polls the quadrature state from the main loop; it does not install GPIO interrupts or create another task. Invalid two-bit transitions are ignored. A full detent produces a rotation event. Button debounce is 30 ms; a press shorter than 800 ms produces a short-press event, while a held press produces one long-press event.
-
-Integrated control behavior:
-- In Normal mode, each detent changes the 0–25 user-facing volume by one step. The audio library volume is mapped to its supported 0–18 range. Encoder changes are saved to NVS one second after the last adjustment, avoiding a flash write for every detent.
-- A short press enters Station Selection. Rotation previews entries in catalog order; a short press confirms the preview and returns to Normal.
-- Five seconds without interaction exits Station Selection without changing the current station.
-- A long press is currently informational only and has no assigned action.
-- The initial catalog contains only the existing Наше Радио stream. Browsing additional stations becomes useful when more verified station entries are added; no stream URLs are fabricated.
-
-### Encoder hardware smoke test
-
-The encoder was physically validated on the ESP32-S3 board: clockwise/counter-clockwise rotation and short/long button presses were correctly reported over Serial. The same tested input driver now emits typed events consumed by the control state machine.
-
-## 10. Battery measurement
-
-Read the divider output on GPIO7 using calibrated ADC conversion. Convert ADC reading to battery voltage using the actual divider ratio and measured reference behavior.
-
-Display voltage and an estimated charge percentage. The percentage is provisional until calibrated against the actual cell, divider, ADC and load conditions. Avoid implying laboratory accuracy from a voltage-only estimate.
-
-## 11. Reliability and security principles
-
-- Keep audio, UI and web control responsive under slow network conditions.
-- Validate station URLs, names, settings and API payloads.
-- Use HTTPS and certificate validation for release and language downloads.
-- Do not expose Wi-Fi credentials in ordinary status responses or logs.
-- The initial web API uses local HTTP without application authentication; do not expose it beyond a trusted local network or forward its port from the internet.
-- Generate AP credentials with a suitable random source; avoid predictable passwords.
-- Verify firmware integrity before switching boot partitions.
-- Use bounded retries, explicit error states and recoverable defaults.
-- Avoid frequent flash writes and preserve settings across interrupted updates.
-
-## 12. Implementation sequence
-
-1. Hardware/platform foundation: pin map, serial diagnostics, OLED, encoder and ADC smoke tests.
-2. Settings Store and boot state.
-3. Network Manager: STA, AP fallback, credentials display and web reachability.
-4. Radio/audio playback and metadata.
-5. Local controls and display state integration.
-6. Web API and responsive Management UI.
-7. Settings UI and station catalog editing.
-8. Localization Manager, LittleFS, language packs and shared OLED/web translations.
-9. OTA update path and rollback validation.
-10. Battery calibration, equalizer feasibility and end-to-end reliability tests.
-
-Each step is implemented on a feature branch and locally verified with PlatformIO build and relevant hardware tests. No merge to main without explicit approval.
-
-## 13. Open implementation decisions
-
-The architecture intentionally leaves these choices to short, evidence-based spikes:
-- HTTP server implementation and WebSocket versus polling for live status;
-- exact partition CSV and rollback configuration;
-- AP SSID format, credential lifetime and how credentials rotate;
-- exact OLED text layout, font metrics and translation-key coverage;
-- battery percentage calibration curve and ADC attenuation;
-- exact display treatment for AP password and long network identifiers.
-
-## 14. Verified hardware and build baseline
-
-The initial platform smoke test has been built and run on the physical ESP32-S3-N16R8 module.
-
-- PlatformIO environment: `esp32s3_devkitc1`; board definition: `esp32-s3-devkitc-1`.
-- Resolved platform: Espressif32 `55.3.311`; Arduino framework `3.3.11`; framework libraries `5.5.5+sha.b774170ff46`; Xtensa toolchain `14.2.0+20260121`.
-- Audio dependency: `ESP32-audioI2S 4.0.0` (resolved as `4.0.0+sha.490ff72`).
-- Build completed successfully, including firmware and factory image generation.
-- Runtime detection on the physical module: Flash `16,777,216` bytes (16 MiB); PSRAM detected; PSRAM `8,388,608` bytes (8 MiB).
-- Before constructing the audio object, the diagnostic reported `8,384,788` bytes of free PSRAM and `336,968` bytes of free heap.
-- The `Audio` object was created successfully. Internet-stream playback and MAX98357A output have not yet been tested.
-- The build report showed IRAM at 100% usage. Treat this as a tight constraint: inspect IRAM impact before adding code or dependencies.
-
-The generic PlatformIO board banner describes the N8 board definition; the physical module's 16 MiB Flash and 8 MiB PSRAM were independently confirmed at runtime. The boot log also reports that no core-dump partition is configured; this did not prevent startup and is not currently required by the smoke test.
-
-
-### OLED bring-up status
-
-The first SSD1306 integration step is implemented on `feature/oled-smoke-test` using the Adafruit SSD1306 driver, I2C address `0x3C`, SDA GPIO8 and SCL GPIO9. The display is initialized independently of the audio path; a missing or unresponsive panel is logged as a warning and does not prevent radio startup. A bounded 500 ms refresh shows the network/AP status, setup AP password, current station placeholder and volume bar. This is a firmware implementation only: compilation and physical panel operation still require local verification. The initial diagnostic text is ASCII; localized typography and the final screen layout remain subsequent work.
-
-### Local firmware upload through the web interface
-The web interface provides a local firmware update page. The browser sends a previously built `.bin` image as a multipart upload to `POST /api/v1/update`; the ESP32 streams chunks directly into the inactive OTA application partition using the Arduino `Update` API. The firmware is not compiled on the device and no second PlatformIO build is performed during upload.
-
-The upload accepts `.bin` files only. The update library enforces the inactive partition capacity and validates the ESP image before selecting it for the next boot. On successful finalization, the device responds to the browser and restarts. A failed or interrupted transfer does not select the incomplete image for boot. Playback is stopped for the duration of the update.
-
-Build the image once with `pio run -e esp32s3_devkitc1`; select `.pio/build/esp32s3_devkitc1/firmware.bin` in the web UI. The partition table provides two 7 MiB OTA application slots (`ota_0` and `ota_1`).
-
-**Security limitation:** the current web server uses plain HTTP without application authentication. Only upload firmware while connected to a trusted private network; never expose the device's HTTP port to the internet or forward it from a router. The ESP image validation checks image integrity/format, but does not authenticate who built or supplied the image.
+Battery percentage is estimated from a single 18650 cell voltage and an assumed 1:2 divider; calibration is pending. The local web interface has no authentication or HTTPS. Do not treat radio-stream TLS behavior as authentication of firmware/package downloads.
