@@ -11,6 +11,3 @@
 
 # Locally generated language-pack archives
 /dist/
-
-# Generated compact Noto Sans Display glyph source
-/src/generated/noto_oled_fonts.cpp
