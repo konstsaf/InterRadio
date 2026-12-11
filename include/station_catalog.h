@@ -42,11 +42,21 @@ class Catalog {
  public:
     bool begin(fs::FS& filesystem) {
         filesystem_ = &filesystem;
+        // Recover the last committed catalog if power was lost between the
+        // backup and replacement renames of a previous save.
+        if (!filesystem_->exists(CATALOG_PATH) &&
+            filesystem_->exists(CATALOG_BACKUP_PATH)) {
+            if (!filesystem_->rename(CATALOG_BACKUP_PATH, CATALOG_PATH)) {
+                return false;
+            }
+        }
         if (!filesystem_->exists(CATALOG_PATH)) {
             initializeDefaults();
             return save();
         }
-        return load();
+        const bool loaded = load();
+        if (loaded) filesystem_->remove(CATALOG_BACKUP_PATH);
+        return loaded;
     }
 
     bool ready() const { return ready_; }
