@@ -12,6 +12,9 @@ extern "C" {
 extern const uint8_t u8g2_font_n3310_small[];
 extern const uint8_t u8g2_font_n3310_big[];
 extern const uint8_t u8g2_font_n3310_small_bold[];
+extern int u8g2_font_n3310_small_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
+extern int u8g2_font_n3310_small_bold_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
+extern int u8g2_font_n3310_big_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
 }
 
 namespace InterRadioDisplay {
@@ -90,11 +93,29 @@ inline void drawLine(const String& text, int16_t baseline,
             }
         }
 
+        if (cp >= 0x0370 && cp <= 0x03FF) {
+            const uint8_t* bitmap = nullptr;
+            uint8_t glyphWidth = 0;
+            uint8_t glyphHeight = 0;
+            const int found = bold
+                ? u8g2_font_n3310_small_bold_greek_glyph(
+                      static_cast<uint16_t>(cp), &bitmap, &glyphWidth, &glyphHeight)
+                : (large
+                    ? u8g2_font_n3310_big_greek_glyph(
+                          static_cast<uint16_t>(cp), &bitmap, &glyphWidth, &glyphHeight)
+                    : u8g2_font_n3310_small_greek_glyph(
+                          static_cast<uint16_t>(cp), &bitmap, &glyphWidth, &glyphHeight));
+            if (found) {
+                display.drawXBMP(x, baseline - glyphHeight, glyphWidth,
+                                 glyphHeight, bitmap);
+                x += glyphWidth + LETTER_SPACING;
+                continue;
+            }
+        }
+
         uint8_t rows[8] = {};
         if (InterRadioLocalization::glyph(cp, rows)) {
-            // Greek glyphs use a hand-drawn 5x7 Nokia-style bitmap.
-            // Match the native small/big Nokia font heights without scaling
-            // the Latin or Cyrillic glyphs.
+            // Preserve the existing language-package glyph rendering path.
             const int16_t scale = large ? 2 : 1;
             const int16_t glyphWidth = 5 * scale;
             const int16_t glyphHeight = 7 * scale;
@@ -133,8 +154,17 @@ inline uint16_t measureLineWidth(const String& text, bool large = true,
         if (cp <= 0x7E || (cp >= 0x0400 && cp <= 0x045F)) {
             glyphWidth = display.getUTF8Width(symbol.c_str());
         } else if (cp >= 0x0370 && cp <= 0x03FF) {
-            glyphWidth = static_cast<int16_t>(5 * (large ? 2 : 1) +
-                                              (bold ? 1 : 0));
+            const uint8_t* bitmap = nullptr;
+            uint8_t width = 0, height = 0;
+            const int found = bold
+                ? u8g2_font_n3310_small_bold_greek_glyph(
+                      static_cast<uint16_t>(cp), &bitmap, &width, &height)
+                : (large
+                    ? u8g2_font_n3310_big_greek_glyph(
+                          static_cast<uint16_t>(cp), &bitmap, &width, &height)
+                    : u8g2_font_n3310_small_greek_glyph(
+                          static_cast<uint16_t>(cp), &bitmap, &width, &height));
+            if (found) glyphWidth = width;
         }
         if (glyphWidth <= 0) glyphWidth = 5 * (large ? 2 : 1);
         width += static_cast<uint16_t>(glyphWidth + LETTER_SPACING);
