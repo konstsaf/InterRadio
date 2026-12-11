@@ -1,7 +1,7 @@
 # OLED font generation
 
 InterRadio uses a compact, monochrome rasterization of **Noto Sans Display** for
-the 128x64 SSD1306 screen. The generated glyph set includes Basic Latin and Latin extensions, IPA and combining marks, Greek and Greek
+the 128x64 SSD1306 screen. The generated glyph set includes Basic Latin and Latin extensions, IPA and spacing modifiers, Greek and Greek
 Extended, Cyrillic extensions, punctuation, currency, and letterlike symbols.
 The firmware stores only the rasterized glyphs needed by the display; it does
 not embed the original desktop font files.
