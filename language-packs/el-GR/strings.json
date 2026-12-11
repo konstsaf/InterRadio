@@ -214,5 +214,7 @@
   "web.firmware.upload.error": "Αποτυχία μεταφόρτωσης firmware (HTTP ",
   "web.firmware.upload.error.suffix": ").",
   "web.catalog.folder.move.id": "Εισαγάγετε το ID του φακέλου προορισμού:\n",
-  "web.catalog.folder.delete.prompt": "Ενέργεια για τους σταθμούς:\n1 — μεταφορά σε υπάρχοντα φάκελο\n2 — δημιουργία φακέλου και μεταφορά\n3 — διαγραφή των σταθμών μαζί με τον φάκελο"
+  "web.catalog.folder.delete.prompt": "Ενέργεια για τους σταθμούς:\n1 — μεταφορά σε υπάρχοντα φάκελο\n2 — δημιουργία φακέλου και μεταφορά\n3 — διαγραφή των σταθμών μαζί με τον φάκελο",
+  "web.unit.db": "dB",
+  "web.track.wait.start": "Το Wi‑Fi συνδέθηκε. Εκκίνηση της ραδιοφωνικής ροής…"
 }
