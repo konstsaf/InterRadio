@@ -158,19 +158,27 @@ inline void render(const String& address, const String& clockText,
 
     String shownAddress = address;
     constexpr int16_t ADDRESS_X = 16;
-    constexpr int16_t RIGHT_CONTENT_EDGE = 111;
-    display.setFont(u8g2_font_n3310_small_bold);
+    constexpr int16_t BATTERY_X = 120;
+    constexpr int16_t CLOCK_BATTERY_GAP = 2;
+    display.setFont(u8g2_font_n3310_big);
+
+    // Center the larger text vertically inside the 13-pixel status row.
+    const int16_t fontAscent = display.getAscent();
+    const int16_t fontDescent = display.getDescent();
+    const int16_t fontHeight = fontAscent - fontDescent;
+    const int16_t textBaseline = (13 - fontHeight) / 2 + fontAscent;
+
     const int16_t clockWidth = display.getUTF8Width(clockText.c_str());
-    const int16_t clockX = RIGHT_CONTENT_EDGE - clockWidth;
-    const int16_t addressMaxWidth = clockX - ADDRESS_X - 4;
+    const int16_t clockX = BATTERY_X - CLOCK_BATTERY_GAP - clockWidth;
+    const int16_t addressMaxWidth = clockX - ADDRESS_X - 3;
     while (shownAddress.length() > 0 &&
            display.getUTF8Width(shownAddress.c_str()) > addressMaxWidth) {
         shownAddress.remove(shownAddress.length() - 1);
     }
-    display.drawUTF8(ADDRESS_X, 10, shownAddress.c_str());
+    display.drawUTF8(ADDRESS_X, textBaseline, shownAddress.c_str());
 
-    display.drawUTF8(clockX, 10, clockText.c_str());
-    drawBattery(120, 1, batteryPercent);
+    display.drawUTF8(clockX, textBaseline, clockText.c_str());
+    drawBattery(BATTERY_X, 1, batteryPercent);
 
     // Station and stream title use the proportional Cyrillic font with
     // additional tracking to prevent adjacent glyphs from visually merging.
