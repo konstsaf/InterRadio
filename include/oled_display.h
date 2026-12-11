@@ -191,11 +191,12 @@ inline void renderSystemMenu(const String& title, const String* items,
     display.setDrawColor(1);
     drawLine(title, 9, WIDTH - 2, false, true);
     display.drawHLine(0, 12, WIDTH);
+    // Five compact rows leave a dedicated, high-contrast footer.
     for (uint8_t i = 0; i < itemCount; ++i) {
-        const int16_t top = 14 + static_cast<int16_t>(i) * 9;
+        const int16_t top = 13 + static_cast<int16_t>(i) * 8;
         const int16_t baseline = top + 7;
         if (i == selected) {
-            display.drawBox(0, top, WIDTH, 9);
+            display.drawBox(0, top, WIDTH, 8);
             display.setDrawColor(0);
         } else {
             display.setDrawColor(1);
@@ -204,8 +205,10 @@ inline void renderSystemMenu(const String& title, const String* items,
         display.setDrawColor(1);
     }
     if (footer.length() > 0) {
-        display.drawHLine(0, 60, WIDTH);
-        drawLine(footer, 63, WIDTH - 2, false, false);
+        display.drawBox(0, 55, WIDTH, 9);
+        display.setDrawColor(0);
+        drawLine(footer, 63, WIDTH - 2, false, true);
+        display.setDrawColor(1);
     }
     display.sendBuffer();
 }
