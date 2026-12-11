@@ -382,7 +382,7 @@ bool greekGlyph(uint32_t codepoint, uint8_t rows[8]) {
     static const uint8_t U[] = {17, 17, 17, 17, 17, 10, 4};
     static const uint8_t F[] = {4, 14, 21, 21, 14, 4, 4};
     static const uint8_t X[] = {17, 17, 10, 4, 10, 17, 17};
-    static const uint8_t PS[] = {17, 17, 17, 21, 21, 14, 4};
+    static const uint8_t glyphPsi[] = {17, 17, 17, 21, 21, 14, 4};
     static const uint8_t W[] = {17, 17, 17, 21, 21, 10, 21};
     static const uint8_t a[] = {0, 14, 17, 17, 31, 17, 17};
     static const uint8_t b[] = {16, 16, 30, 17, 17, 30, 16};
@@ -438,7 +438,7 @@ bool greekGlyph(uint32_t codepoint, uint8_t rows[8]) {
         case 0x03A5: pattern=U; break; case 0x03C5: pattern=u; break;
         case 0x03A6: pattern=F; break; case 0x03C6: pattern=f; break;
         case 0x03A7: pattern=X; break; case 0x03C7: pattern=x; break;
-        case 0x03A8: pattern=PS; break; case 0x03C8: pattern=ps; break;
+        case 0x03A8: pattern=glyphPsi; break; case 0x03C8: pattern=ps; break;
         case 0x03A9: pattern=W; break; case 0x03C9: pattern=w; break;
         case 0x0386: pattern=A; tonos=true; break;
         case 0x03AC: pattern=a; tonos=true; break;
