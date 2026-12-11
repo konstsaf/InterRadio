@@ -185,9 +185,6 @@ void initializeCatalogPlayback() {
     const auto* saved = currentStation();
     if (saved != nullptr) return;
     const auto* first = stationInFolderAt(stationCatalog.currentFolderId(), 0);
-    if (first == nullptr && stationCatalog.stationCount() > 0) {
-        first = stationCatalog.stationAt(0);
-    }
     if (first != nullptr && !stationCatalog.setCurrentStation(first->id)) {
         logEvent("ERROR", "Could not persist initial playback station");
     }
@@ -1325,10 +1322,6 @@ void serviceEncoderControls() {
             // The current firmware has no Bluetooth audio implementation yet.
             Serial.println("[CONTROL] Playback long-press reserved for Bluetooth mode");
         }
-    }
-
-    if (selecting && event != InterRadioEncoder::Event::None) {
-        stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
     }
 
     if (encoderMode != EncoderMode::Playback &&
