@@ -89,7 +89,7 @@ def validate_pack(pack_dir: Path) -> tuple[str, str, bytes]:
     if web_ui.is_file():
         source = web_ui.read_text(encoding="utf-8")
         required = set(re.findall(r'data-i18n(?:-placeholder)?="([^"]+)"', source))
-        required.update(re.findall(r"tr\\('([^']+)'", source))
+        required.update(re.findall(r"tr\('([^']+)'", source))
         required.discard("web.language.state.")
         required.update({
             "web.language.state.idle",
