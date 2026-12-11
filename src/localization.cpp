@@ -242,14 +242,8 @@ bool loadPackage(const String& locale, Glyph* output, size_t& glyphCount,
         error = "Не удалось загрузить OLED-шрифт языкового пакета.";
         return false;
     }
-    if (locale.startsWith("en")) {
-        for (uint32_t cp = 0x20; cp <= 0x7E; ++cp) {
-            if (!hasGlyph(output, glyphCount, cp)) {
-                error = "Шрифт пакета не содержит полный набор Basic Latin.";
-                return false;
-            }
-        }
-    }
+    // Basic Latin is rendered by the built-in U8g2 font in oled_display.h.
+    // Language packages only need to provide glyphs absent from that font.
     return true;
 }
 
