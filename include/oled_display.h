@@ -68,12 +68,13 @@ inline uint32_t decodeUtf8(const char*& cursor) {
 }
 
 inline void drawLine(const String& text, int16_t baseline,
-                     uint16_t maxWidth, bool large = false, bool bold = false) {
+                     uint16_t maxWidth, bool large = false, bool bold = false,
+                     int16_t scrollOffset = 0) {
     display.setFont(bold ? u8g2_font_n3310_small_bold
                          : (large ? u8g2_font_n3310_big
                                   : u8g2_font_n3310_small));
     const char* cursor = text.c_str();
-    int16_t x = 2;
+    int16_t x = 2 - scrollOffset;
     constexpr int16_t LETTER_SPACING = 1;
     while (*cursor != '\0' && x < static_cast<int16_t>(maxWidth)) {
         const char* start = cursor;
@@ -101,6 +102,70 @@ inline void drawLine(const String& text, int16_t baseline,
         }
         x += 6 + LETTER_SPACING;
     }
+}
+
+inline uint16_t measureLineWidth(const String& text, bool large = true) {
+    display.setFont(large ? u8g2_font_n3310_big : u8g2_font_n3310_small);
+    const char* cursor = text.c_str();
+    uint16_t width = 0;
+    constexpr uint8_t LETTER_SPACING = 1;
+    while (*cursor != '\\0') {
+        const char* start = cursor;
+        const uint32_t cp = decodeUtf8(cursor);
+        const String symbol(start, static_cast<unsigned int>(cursor - start));
+        int16_t glyphWidth = 0;
+        if (cp <= 0x7E || (cp >= 0x0400 && cp <= 0x045F)) {
+            glyphWidth = display.getUTF8Width(symbol.c_str());
+        }
+        if (glyphWidth <= 0) glyphWidth = 6;
+        width += static_cast<uint16_t>(glyphWidth + LETTER_SPACING);
+    }
+    return width > 0 ? width - LETTER_SPACING : 0;
+}
+
+struct ScrollState {
+    String previousText;
+    uint32_t startedAt = 0;
+};
+
+inline int16_t scrollOffset(const String& text, uint16_t viewportWidth,
+                            uint32_t now, ScrollState& state) {
+    const uint16_t textWidth = measureLineWidth(text, true);
+    if (text != state.previousText) {
+        state.previousText = text;
+        state.startedAt = now;
+    }
+    if (textWidth <= viewportWidth) return 0;
+
+    constexpr uint32_t END_PAUSE_MS = 700;
+    constexpr uint16_t PIXELS_PER_SECOND = 18;
+    const uint16_t travel = textWidth - viewportWidth;
+    const uint32_t travelMs =
+        (static_cast<uint32_t>(travel) * 1000U) / PIXELS_PER_SECOND;
+    const uint32_t cycleMs = 2U * (travelMs + END_PAUSE_MS);
+    const uint32_t phase = (now - state.startedAt) % cycleMs;
+    if (phase < END_PAUSE_MS) return 0;
+    if (phase < END_PAUSE_MS + travelMs) {
+        return static_cast<int16_t>(
+            (phase - END_PAUSE_MS) * PIXELS_PER_SECOND / 1000U);
+    }
+    if (phase < 2U * END_PAUSE_MS + travelMs) {
+        return static_cast<int16_t>(travel);
+    }
+    return static_cast<int16_t>(
+        travel - (phase - 2U * END_PAUSE_MS - travelMs) *
+                     PIXELS_PER_SECOND / 1000U);
+}
+
+inline void drawScrollingLine(const String& text, int16_t baseline,
+                              uint32_t now, ScrollState& state) {
+    constexpr int16_t VIEW_LEFT = 2;
+    constexpr int16_t VIEW_RIGHT = WIDTH - 2;
+    constexpr uint16_t VIEW_WIDTH = VIEW_RIGHT - VIEW_LEFT;
+    const int16_t offset = scrollOffset(text, VIEW_WIDTH, now, state);
+    display.setClipWindow(VIEW_LEFT, baseline - 10, VIEW_RIGHT - 1, baseline);
+    drawLine(text, baseline, WIDTH - 2, true, false, offset);
+    display.setMaxClipWindow();
 }
 
 // Meshtastic vertical 7x11 battery bitmap and the 8x3 side-gap mask
@@ -161,9 +226,9 @@ inline void render(const String& address, const String& clockText,
     constexpr int16_t ADDRESS_X = 14;
     constexpr int16_t BATTERY_X = 120;
     constexpr int16_t CLOCK_BATTERY_GAP = 2;
-    display.setFont(u8g2_font_n3310_big);
+    display.setFont(u8g2_font_n3310_small_bold);
 
-    // Center the larger text vertically inside the 13-pixel status row.
+    // Keep the status text vertically centered, using the volume percentage font.
     const int16_t fontAscent = display.getAscent();
     const int16_t fontDescent = display.getDescent();
     const int16_t fontHeight = fontAscent - fontDescent;
@@ -177,11 +242,14 @@ inline void render(const String& address, const String& clockText,
     display.drawUTF8(clockX, textBaseline, clockText.c_str());
     drawBattery(BATTERY_X, 1, batteryPercent);
 
-    // Station and stream title use the proportional Cyrillic font with
-    // additional tracking to prevent adjacent glyphs from visually merging.
+    // Long station and track titles bounce horizontally inside their own
+    // clipped viewports, with short pauses at both ends.
     display.setDrawColor(1);
-    drawLine(station, 29, WIDTH - 2, true);
-    drawLine(track, 46, WIDTH - 2, true);
+    static ScrollState stationScroll;
+    static ScrollState trackScroll;
+    const uint32_t scrollNow = millis();
+    drawScrollingLine(station, 29, scrollNow, stationScroll);
+    drawScrollingLine(track, 46, scrollNow, trackScroll);
 
     const uint8_t boundedVolume = volume > 25 ? 25 : volume;
     const uint8_t percent = static_cast<uint8_t>(boundedVolume * 4);
