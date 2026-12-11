@@ -215,6 +215,7 @@ function setLocalizedContent(el,value){
 }
 const localizationDefaults=new WeakMap();
 const placeholderDefaults=new WeakMap();
+const ariaLabelDefaults=new WeakMap();
 function applyLocalization(data){
  activeTranslations=data.translations||{};
  document.documentElement.lang=data.locale||'ru-RU';
