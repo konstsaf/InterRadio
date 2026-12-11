@@ -12,6 +12,9 @@ extern "C" {
 extern const uint8_t u8g2_font_n3310_small[];
 extern const uint8_t u8g2_font_n3310_big[];
 extern const uint8_t u8g2_font_n3310_small_bold[];
+extern int u8g2_font_n3310_small_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
+extern int u8g2_font_n3310_small_bold_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
+extern int u8g2_font_n3310_big_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
 }
 
 namespace InterRadioDisplay {
@@ -90,22 +93,56 @@ inline void drawLine(const String& text, int16_t baseline,
             }
         }
 
-        uint8_t rows[8] = {};
-        if (InterRadioLocalization::glyph(cp, rows)) {
-            for (uint8_t row = 0; row < 8; ++row) {
-                for (uint8_t column = 0; column < 6; ++column) {
-                    if ((rows[row] & (0x80 >> column)) != 0) {
-                        display.drawPixel(x + column, baseline - 7 + row);
-                    }
-                }
+        if (cp >= 0x0370 && cp <= 0x03FF) {
+            const uint8_t* bitmap = nullptr;
+            uint8_t glyphWidth = 0;
+            uint8_t glyphHeight = 0;
+            const int found = bold
+                ? u8g2_font_n3310_small_bold_greek_glyph(
+                      static_cast<uint16_t>(cp), &bitmap, &glyphWidth, &glyphHeight)
+                : (large
+                    ? u8g2_font_n3310_big_greek_glyph(
+                          static_cast<uint16_t>(cp), &bitmap, &glyphWidth, &glyphHeight)
+                    : u8g2_font_n3310_small_greek_glyph(
+                          static_cast<uint16_t>(cp), &bitmap, &glyphWidth, &glyphHeight));
+            if (found) {
+                display.drawXBMP(x, baseline - glyphHeight, glyphWidth,
+                                 glyphHeight, bitmap);
+                x += glyphWidth + LETTER_SPACING;
+                continue;
             }
         }
-        x += 6 + LETTER_SPACING;
+
+        uint8_t rows[8] = {};
+        if (InterRadioLocalization::glyph(cp, rows)) {
+            // Preserve the existing language-package glyph rendering path.
+            const int16_t scale = large ? 2 : 1;
+            const int16_t glyphWidth = 5 * scale;
+            const int16_t glyphHeight = 7 * scale;
+            const int16_t top = baseline - glyphHeight;
+            for (uint8_t row = 0; row < 8; ++row) {
+                for (uint8_t column = 0; column < 5; ++column) {
+                    if ((rows[row] & (0x80 >> column)) == 0) continue;
+                    const int16_t px = x + column * scale;
+                    const int16_t py = row == 0
+                        ? top - (large ? 2 : 1)
+                        : top + (row - 1) * scale;
+                    display.drawBox(px, py, scale, scale);
+                    if (bold) display.drawBox(px + scale, py, 1, scale);
+                }
+            }
+            x += glyphWidth + LETTER_SPACING;
+        } else {
+            x += 5 + LETTER_SPACING;
+        }
     }
 }
 
-inline uint16_t measureLineWidth(const String& text, bool large = true) {
-    display.setFont(large ? u8g2_font_n3310_big : u8g2_font_n3310_small);
+inline uint16_t measureLineWidth(const String& text, bool large = true,
+                                    bool bold = false) {
+    display.setFont(bold ? u8g2_font_n3310_small_bold
+                         : (large ? u8g2_font_n3310_big
+                                  : u8g2_font_n3310_small));
     const char* cursor = text.c_str();
     uint16_t width = 0;
     constexpr uint8_t LETTER_SPACING = 1;
@@ -116,8 +153,20 @@ inline uint16_t measureLineWidth(const String& text, bool large = true) {
         int16_t glyphWidth = 0;
         if (cp <= 0x7E || (cp >= 0x0400 && cp <= 0x045F)) {
             glyphWidth = display.getUTF8Width(symbol.c_str());
+        } else if (cp >= 0x0370 && cp <= 0x03FF) {
+            const uint8_t* bitmap = nullptr;
+            uint8_t width = 0, height = 0;
+            const int found = bold
+                ? u8g2_font_n3310_small_bold_greek_glyph(
+                      static_cast<uint16_t>(cp), &bitmap, &width, &height)
+                : (large
+                    ? u8g2_font_n3310_big_greek_glyph(
+                          static_cast<uint16_t>(cp), &bitmap, &width, &height)
+                    : u8g2_font_n3310_small_greek_glyph(
+                          static_cast<uint16_t>(cp), &bitmap, &width, &height));
+            if (found) glyphWidth = width;
         }
-        if (glyphWidth <= 0) glyphWidth = 6;
+        if (glyphWidth <= 0) glyphWidth = 5 * (large ? 2 : 1);
         width += static_cast<uint16_t>(glyphWidth + LETTER_SPACING);
     }
     return width > 0 ? width - LETTER_SPACING : 0;
@@ -130,10 +179,12 @@ struct ScrollState {
 
 static ScrollState stationScroll;
 static ScrollState trackScroll;
+static ScrollState menuFooterScroll;
 
 inline int16_t scrollOffset(const String& text, uint16_t viewportWidth,
-                            uint32_t now, ScrollState& state) {
-    const uint16_t textWidth = measureLineWidth(text, true);
+                            uint32_t now, ScrollState& state,
+                            bool large = true, bool bold = false) {
+    const uint16_t textWidth = measureLineWidth(text, large, bold);
     if (text != state.previousText) {
         state.previousText = text;
         state.startedAt = now;
@@ -161,14 +212,16 @@ inline int16_t scrollOffset(const String& text, uint16_t viewportWidth,
 }
 
 inline void drawScrollingLine(const String& text, int16_t baseline,
-                              uint32_t now, ScrollState& state) {
+                              uint32_t now, ScrollState& state,
+                              bool large = true, bool bold = false) {
     constexpr int16_t VIEW_LEFT = 2;
     constexpr int16_t VIEW_RIGHT = WIDTH - 2;
     constexpr uint16_t VIEW_WIDTH = VIEW_RIGHT - VIEW_LEFT;
-    const int16_t offset = scrollOffset(text, VIEW_WIDTH, now, state);
+    const int16_t offset =
+        scrollOffset(text, VIEW_WIDTH, now, state, large, bold);
     // Clip horizontally only; font ascent can exceed 10 pixels.
     display.setClipWindow(VIEW_LEFT, 0, VIEW_RIGHT - 1, HEIGHT - 1);
-    drawLine(text, baseline, WIDTH - 2, true, false, offset);
+    drawLine(text, baseline, WIDTH - 2, large, bold, offset);
     display.setMaxClipWindow();
 }
 
@@ -294,6 +347,27 @@ inline void renderScrollingLines(const String& station, const String& track,
     display.updateDisplayArea(0, 4, 16, 2);
 }
 
+inline void renderScrollingMenuFooter(const String& footer,
+                                      uint32_t now) {
+    constexpr int16_t VIEW_LEFT = 2;
+    constexpr int16_t VIEW_RIGHT = WIDTH - 2;
+    constexpr uint16_t VIEW_WIDTH = VIEW_RIGHT - VIEW_LEFT;
+    display.setDrawColor(0);
+    display.drawBox(0, 55, WIDTH, 9);
+    display.setDrawColor(1);
+
+    // Keep the clipping window on the footer itself. drawScrollingLine()
+    // uses the full-height window for playback titles, so do not call it here.
+    const int16_t offset =
+        scrollOffset(footer, VIEW_WIDTH, now, menuFooterScroll, false, true);
+    display.setClipWindow(VIEW_LEFT, 55, VIEW_RIGHT - 1, 63);
+    drawLine(footer, 63, WIDTH - 2, false, true, offset);
+    display.setMaxClipWindow();
+
+    // updateDisplayArea() uses 8-pixel tile coordinates: row 7 is y=56..63.
+    display.updateDisplayArea(0, 6, 16, 2);
+}
+
 inline void renderSystemMenu(const String& title, const String* items,
                              uint8_t itemCount, uint8_t selected,
                              const String& footer = "") {
@@ -302,23 +376,25 @@ inline void renderSystemMenu(const String& title, const String* items,
     display.setDrawColor(1);
     drawLine(title, 9, WIDTH - 2, false, true);
     display.drawHLine(0, 12, WIDTH);
-    // Five compact rows leave a dedicated, high-contrast footer.
-    for (uint8_t i = 0; i < itemCount; ++i) {
-        const int16_t top = 13 + static_cast<int16_t>(i) * 8;
-        const int16_t baseline = top + 7;
+    // Station and folder rows use the compact small-bold Nokia font,
+    // matching the hint/footer text instead of the taller playback font.
+    constexpr uint8_t ROW_HEIGHT = 10;
+    for (uint8_t i = 0; i < itemCount && i < 4; ++i) {
+        const int16_t top = 13 + static_cast<int16_t>(i) * ROW_HEIGHT;
+        const int16_t baseline = top + ROW_HEIGHT - 1;
         if (i == selected) {
-            display.drawBox(0, top, WIDTH, 8);
+            display.drawBox(0, top, WIDTH, ROW_HEIGHT);
             display.setDrawColor(0);
         } else {
             display.setDrawColor(1);
         }
-        drawLine(items[i], baseline, WIDTH - 2, false, false);
+        drawLine(items[i], baseline, WIDTH - 2, false, true);
         display.setDrawColor(1);
     }
     if (footer.length() > 0) {
         display.drawBox(0, 55, WIDTH, 9);
         display.setDrawColor(0);
-        drawLine(footer, 63, WIDTH - 2, false, true);
+        renderScrollingMenuFooter(footer, millis());
         display.setDrawColor(1);
     }
     display.sendBuffer();

@@ -359,23 +359,27 @@ const char* text(const char* key) {
     return builtinText(key);
 }
 
+
 bool glyph(uint32_t codepoint, uint8_t rows[8]) {
-    if (rows == nullptr || activeGlyphCount == 0) return false;
+    if (rows == nullptr) return false;
     size_t low = 0, high = activeGlyphCount;
     while (low < high) {
         const size_t middle = low + (high - low) / 2;
         if (activeGlyphs[middle].codepoint < codepoint) low = middle + 1;
         else high = middle;
     }
-    if (low >= activeGlyphCount || activeGlyphs[low].codepoint != codepoint) {
-        codepoint = '?';
-        low = 0;
-        high = activeGlyphCount;
-        while (low < high) {
-            const size_t middle = low + (high - low) / 2;
-            if (activeGlyphs[middle].codepoint < codepoint) low = middle + 1;
-            else high = middle;
-        }
+    if (low < activeGlyphCount && activeGlyphs[low].codepoint == codepoint) {
+        memcpy(rows, activeGlyphs[low].rows, 8);
+        return true;
+    }
+
+    codepoint = '?';
+    low = 0;
+    high = activeGlyphCount;
+    while (low < high) {
+        const size_t middle = low + (high - low) / 2;
+        if (activeGlyphs[middle].codepoint < codepoint) low = middle + 1;
+        else high = middle;
     }
     if (low >= activeGlyphCount || activeGlyphs[low].codepoint != codepoint)
         return false;

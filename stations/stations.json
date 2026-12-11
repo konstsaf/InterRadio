@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "nextFolderId": 6,
+  "nextStationId": 17,
+  "currentFolderId": 2,
+  "currentStationId": 2,
+  "folders": [
+    { "id": 2, "name": "Музыка" },
+    { "id": 3, "name": "Джаз" },
+    { "id": 4, "name": "Новости" },
+    { "id": 5, "name": "Греция" }
+  ],
+  "stations": [
+    { "id": 2, "folderId": 2, "name": "Eldoradio", "url": "http://emgspb.hostingradio.ru/eldoradio128.mp3" },
+    { "id": 6, "folderId": 2, "name": "Наше Радио", "url": "https://nashe1.hostingradio.ru:80/nashe-128.mp3" },
+    { "id": 7, "folderId": 2, "name": "Европа Плюс", "url": "https://emgregion.hostingradio.ru:8064/moscow.europaplus.mp3" },
+    { "id": 8, "folderId": 2, "name": "Русское Радио", "url": "https://rusradio.hostingradio.ru/rusradio96.aacp" },
+    { "id": 9, "folderId": 2, "name": "Ретро FM", "url": "http://retroserver.streamr.ru:8043/retro256.mp3" },
+
+    { "id": 3, "folderId": 3, "name": "Jazz FM 89.1", "url": "http://nashe1.hostingradio.ru/jazz-128.mp3" },
+    { "id": 10, "folderId": 3, "name": "Радио Эрмитаж", "url": "https://hermitage.hostingradio.ru/hermitage128.mp3" },
+
+    { "id": 4, "folderId": 4, "name": "Вести ФМ", "url": "http://icecast.vgtrk.cdnvideo.ru/vestifm_mp3_64kbps" },
+    { "id": 5, "folderId": 4, "name": "Маяк", "url": "http://icecast.vgtrk.cdnvideo.ru/mayakfm_mp3_64kbps" },
+    { "id": 11, "folderId": 4, "name": "Радио Спутник", "url": "https://icecast-rian.cdnvideo.ru/voicerus" },
+    { "id": 12, "folderId": 4, "name": "Радио России", "url": "https://icecast-vgtrk.cdnvideo.ru/rrzonam_mp3_192kbps" },
+
+    { "id": 13, "folderId": 5, "name": "Ελληνικός FM 93.2", "url": "http://orange.live24.gr:80/orange9320" },
+    { "id": 14, "folderId": 5, "name": "Love Radio 97.5", "url": "https://netradio.live24.gr/loveradio-1000" },
+    { "id": 15, "folderId": 5, "name": "Real FM 97.8", "url": "https://realfm.live24.gr/realfm" },
+    { "id": 16, "folderId": 5, "name": "Skai Radio 100.3", "url": "https://netradio.live24.gr/skai1003" }
+  ]
+}

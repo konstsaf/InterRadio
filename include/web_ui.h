@@ -34,12 +34,12 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <body>
 <header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><select id="header-locale" class="header-language" aria-label="Язык интерфейса"><option value="ru-RU">РУС</option></select></header>
 <main>
-<div class="tabs"><button class="tab active" data-tab="radio" data-i18n="web.tab.radio">Радио</button><button class="tab" data-tab="network" data-i18n="web.tab.network">Wi-Fi и сеть</button><button class="tab" data-tab="firmware" data-i18n="web.tab.firmware">Обновление</button><button class="tab" data-tab="diagnostics" data-i18n="web.tab.diagnostics">Диагностика</button><button class="tab" data-tab="languages" data-i18n="web.tab.languages">Языки</button></div>
+<div class="tabs"><button class="tab active" data-tab="radio" data-i18n="web.tab.radio">Радио</button><button class="tab" data-tab="stations">Станции</button><button class="tab" data-tab="network" data-i18n="web.tab.network">Wi-Fi и сеть</button><button class="tab" data-tab="firmware" data-i18n="web.tab.firmware">Обновление</button><button class="tab" data-tab="diagnostics" data-i18n="web.tab.diagnostics">Диагностика</button><button class="tab" data-tab="languages" data-i18n="web.tab.languages">Языки</button></div>
 <section id="radio" class="grid">
 <div class="card">
 <div class="eyebrow" data-i18n="web.now">Сейчас</div><h1 id="station">InterRadio</h1><p id="track">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
 <div class="volume"><label for="volume" style="margin:0" data-i18n="web.volume">Громкость</label><input id="volume" type="range" min="0" max="25" step="1" value="12"><strong id="volume-value">48%</strong></div>
-<div class="hint" data-i18n="web.radio.hint">Управление воспроизведением и каталог станций появятся здесь по мере подключения соответствующих функций.</div>
+<div class="hint" data-i18n="web.radio.hint">Управление каталогом радиостанций доступно на вкладке «Станции». Выбор станции на устройстве будет подключён следующим этапом.</div>
 </div>
 <div class="card"><h2 data-i18n="web.device.state">Состояние устройства</h2>
 <div class="statrow"><span data-i18n="web.wifi">Wi-Fi</span><span class="value" id="wifi-state">Проверка…</span></div>
@@ -48,6 +48,49 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div class="statrow"><span data-i18n="web.signal">Уровень сигнала</span><span class="value" id="wifi-rssi">—</span></div>
 <div class="statrow"><span data-i18n="web.access.point">Точка настройки</span><span class="value" id="ap-state">—</span></div>
 <button class="secondary" style="margin-top:15px" onclick="showTab('network')" data-i18n="web.configure.wifi">Настроить Wi-Fi</button>
+</div>
+</section>
+<section id="stations" class="grid hidden">
+<div class="card full">
+<div class="eyebrow">Библиотека</div><h1>Каталог радиостанций</h1>
+<p>Создавайте папки, добавляйте станции и задавайте порядок воспроизведения. Пустое название станции автоматически заменяется названием из потока, а при его отсутствии — URL.</p>
+<div class="card" style="margin:16px 0;background:var(--panel2)">
+<h2>Файл каталога</h2>
+<p class="hint">Сохраните весь список в JSON, отредактируйте его на компьютере и загрузите обратно. Импорт полностью заменяет каталог только после проверки файла.</p>
+<div class="actions">
+<a class="button secondary" href="/api/v1/catalog/export" style="display:inline-flex;align-items:center;text-decoration:none">Скачать stations.json</a>
+<form id="catalog-import-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+<input id="catalog-import-file" type="file" accept=".json,application/json" required style="max-width:260px">
+<button class="primary" type="submit" id="catalog-import-button">Загрузить каталог</button>
+</form>
+</div>
+<div id="catalog-import-message" class="message" role="status"></div>
+</div>
+<div class="grid" style="margin-top:18px">
+<div>
+<h2>Папки</h2>
+<form id="catalog-folder-form">
+<label for="catalog-folder-name">Новая папка</label>
+<input id="catalog-folder-name" maxlength="48" required placeholder="Например, Джаз">
+<div class="actions"><button class="primary" type="submit" id="catalog-folder-add">Создать папку</button></div>
+</form>
+<div id="catalog-folders" class="network-list"></div>
+</div>
+<div>
+<h2>Добавить станцию</h2>
+<form id="catalog-station-form">
+<label for="catalog-station-folder">Папка</label><select id="catalog-station-folder" required></select>
+<label for="catalog-station-name">Название (необязательно)</label><input id="catalog-station-name" maxlength="96" placeholder="Из метаданных потока">
+<label for="catalog-station-url">URL потока</label><input id="catalog-station-url" type="url" maxlength="512" required placeholder="https://example.com/radio.mp3">
+<div class="actions"><button class="primary" type="submit" id="catalog-station-add">Добавить станцию</button></div>
+</form>
+</div>
+</div>
+<div id="catalog-message" class="message" role="status"></div>
+</div>
+<div class="card full">
+<h2>Станции по папкам</h2>
+<div id="catalog-stations" class="network-list"><p>Загрузка каталога…</p></div>
 </div>
 </section>
 <section id="network" class="grid hidden">
@@ -146,7 +189,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 </main>
 <script>
 const $=id=>document.getElementById(id);
-function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['radio','network','firmware','diagnostics','languages'].forEach(id=>$(id).classList.toggle('hidden',name!==id));if(name==='network')refreshStatus();if(name==='diagnostics')refreshLog();if(name==='languages')refreshLanguageStatus()}
+function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['radio','stations','network','firmware','diagnostics','languages'].forEach(id=>$(id).classList.toggle('hidden',name!==id));if(name==='stations')refreshCatalog();if(name==='network')refreshStatus();if(name==='diagnostics')refreshLog();if(name==='languages')refreshLanguageStatus()}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
 function message(text,error=false){const el=$('wifi-message');el.textContent=text;el.className='message'+(error?' error':'');el.style.display='block'}
 let activeTranslations={};
@@ -297,12 +340,133 @@ $('language-form').addEventListener('submit',e=>{
  xhr.ontimeout=()=>{output.textContent=tr('web.language.timeout','Истекло время ожидания. Проверьте состояние устройства перед повторной загрузкой.');output.className='message error';button.disabled=false};
  xhr.send(form);
 });
+let stationCatalogData=null;
+function catalogMessage(text,error=false){
+ const el=$('catalog-message');el.textContent=text;el.className='message'+(error?' error':'');el.style.display='block';
+}
+async function catalogAction(values){
+ const body=new URLSearchParams(values);
+ const result=await api('/api/v1/catalog/action',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+ stationCatalogData=result;renderCatalog(result);return result;
+}
+function catalogButton(label,handler,kind='secondary'){
+ const button=document.createElement('button');button.type='button';button.className=kind;button.textContent=label;
+ button.addEventListener('click',handler);return button;
+}
+function renderCatalog(data){
+ stationCatalogData=data;
+ const folderList=$('catalog-folders'), stationList=$('catalog-stations'), select=$('catalog-station-folder');
+ folderList.replaceChildren();stationList.replaceChildren();select.replaceChildren();
+ data.folders.forEach((folder,index)=>{
+  const option=document.createElement('option');option.value=folder.id;option.textContent=folder.name;select.append(option);
+  const row=document.createElement('div');row.className='network';row.style.flexWrap='wrap';
+  const title=document.createElement('strong');title.textContent=folder.name+' · '+folder.stationCount;
+  const actions=document.createElement('span');actions.className='actions';actions.style.margin='0';
+  actions.append(catalogButton('↑',async()=>runCatalogAction({action:'reorderFolder',id:folder.id,direction:'up'})),
+                 catalogButton('↓',async()=>runCatalogAction({action:'reorderFolder',id:folder.id,direction:'down'})),
+                 catalogButton('Переименовать',async()=>{
+                   const name=prompt('Новое название папки:',folder.name);if(name===null)return;
+                   await runCatalogAction({action:'renameFolder',id:folder.id,name});
+                 }));
+  actions.append(catalogButton('Удалить',async()=>deleteCatalogFolder(folder), 'secondary'));
+  row.append(title,actions);folderList.append(row);
+  const heading=document.createElement('h3');heading.textContent=folder.name+' ('+folder.stationCount+')';heading.style.margin='18px 0 4px';
+  stationList.append(heading);
+  const stations=data.stations.filter(item=>item.folderId===folder.id);
+  if(!stations.length){const empty=document.createElement('p');empty.textContent='В этой папке пока нет станций.';stationList.append(empty)}
+  stations.forEach((station)=>{
+   const stationRow=document.createElement('div');stationRow.className='network';stationRow.style.flexWrap='wrap';
+   const info=document.createElement('span');info.style.minWidth='180px';info.style.flex='1';
+   const name=document.createElement('strong');name.textContent=station.name||'Название из потока / URL';
+   const url=document.createElement('small');url.textContent=station.url;url.style.display='block';url.style.overflowWrap='anywhere';
+   info.append(name,url);
+   const actions=document.createElement('span');actions.className='actions';actions.style.margin='0';
+   actions.append(catalogButton('↑',()=>runCatalogAction({action:'reorderStation',id:station.id,direction:'up'})),
+                  catalogButton('↓',()=>runCatalogAction({action:'reorderStation',id:station.id,direction:'down'})),
+                  catalogButton('Изменить',async()=>{
+                    const nameValue=prompt('Название станции (пустое — брать из потока):',station.name);if(nameValue===null)return;
+                    const urlValue=prompt('URL потока:',station.url);if(urlValue===null)return;
+                    await runCatalogAction({action:'updateStation',id:station.id,name:nameValue,url:urlValue});
+                  }));
+   actions.append(catalogButton('Переместить',async()=>{
+    const choices=data.folders.filter(item=>item.id!==station.folderId).map(item=>item.id+': '+item.name).join('\n');
+    if(!choices){alert('Нет другой папки для перемещения.');return}
+    const target=prompt('Введите ID папки назначения:\n'+choices);if(target===null)return;
+    await runCatalogAction({action:'moveStation',id:station.id,folderId:target});
+   }));
+   actions.append(catalogButton('Удалить',async()=>{
+    if(confirm('Удалить станцию «'+(station.name||station.url)+'»?'))await runCatalogAction({action:'deleteStation',id:station.id});
+   }));
+   stationRow.append(info,actions);stationList.append(stationRow);
+  });
+ });
+ if(data.folders.length===0){folderList.textContent='Папок нет';select.disabled=true}
+ else{select.disabled=false}
+}
+async function runCatalogAction(values){
+ try{await catalogAction(values);catalogMessage('Каталог сохранён.');return true}
+ catch(e){catalogMessage(e.message,true);return false}
+}
+async function deleteCatalogFolder(folder){
+ if(!confirm('Удалить папку «'+folder.name+'»? Сначала выберите, что сделать с её станциями.'))return;
+ const choice=prompt('Действие со станциями:\n1 — перенести в существующую папку\n2 — создать новую папку и перенести\n3 — удалить станции вместе с папкой');
+ if(choice===null)return;
+ let values={action:'deleteFolder',id:folder.id};
+ if(choice==='1'){
+  const choices=stationCatalogData.folders.filter(item=>item.id!==folder.id).map(item=>item.id+': '+item.name).join('\n');
+  const target=prompt('Введите ID папки назначения:\n'+choices);if(target===null)return;
+  values.disposition='move';values.targetFolderId=target;
+ }else if(choice==='2'){
+  const name=prompt('Название новой папки:');if(name===null)return;
+  values.disposition='new';values.newFolderName=name;
+ }else if(choice==='3'){
+  if(!confirm('Подтвердите удаление всех станций из папки «'+folder.name+'».'))return;
+  values.disposition='delete';
+ }else return;
+ await runCatalogAction(values);
+}
+async function refreshCatalog(){
+ try{renderCatalog(await api('/api/v1/catalog'))}
+ catch(e){catalogMessage(e.message,true);$('catalog-stations').textContent='Не удалось загрузить каталог.'}
+}
+$('catalog-import-form').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const file=$('catalog-import-file').files[0];
+ if(!file)return;
+ if(file.size>96*1024){catalogMessage('Файл слишком большой (максимум 96 КБ).',true);return}
+ if(!confirm('Импорт полностью заменит текущий каталог. Продолжить?'))return;
+ const button=$('catalog-import-button'),status=$('catalog-import-message');
+ button.disabled=true;status.textContent='Загрузка и проверка файла…';status.className='message';status.style.display='block';
+ try{
+  const form=new FormData();form.append('file',file,file.name);
+  const response=await fetch('/api/v1/catalog/import',{method:'POST',body:form,cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Не удалось импортировать каталог.');
+  renderCatalog(data);
+  status.textContent='Каталог загружен: '+data.folders.length+' папок, '+data.stations.length+' станций.';
+  $('catalog-import-file').value='';
+ }catch(error){
+  status.textContent=error.message;status.className='message error';
+ }finally{button.disabled=false}
+});
+$('catalog-folder-form').addEventListener('submit',async e=>{
+ e.preventDefault();const name=$('catalog-folder-name').value.trim();if(!name)return;
+ if(await runCatalogAction({action:'addFolder',name}))$('catalog-folder-name').value='';
+});
+$('catalog-station-form').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const folderId=$('catalog-station-folder').value;
+ if(!folderId){catalogMessage('Сначала создайте папку.',true);return}
+ if(await runCatalogAction({action:'addStation',folderId,name:$('catalog-station-name').value,url:$('catalog-station-url').value.trim()})){
+  $('catalog-station-name').value='';$('catalog-station-url').value='';
+ }
+});
 async function refreshStatus(){
  try{
   const s=await api('/api/v1/status'),connected=s.connected;
   if(document.activeElement!==$('volume')){$('volume').value=s.volume;$('volume-value').textContent=(s.volume*4)+'%'}
   $('station').textContent=s.station||'InterRadio';
-  $('track').textContent=s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?tr('web.track.playing','Запрос радиопотока отправлен. Ожидаем аудиоданные.'):tr('web.track.starting','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.'));
+  $('track').textContent=s.folderSelection?'Выбор папки: вращайте энкодер, короткое нажатие откроет её станции.':(s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?tr('web.track.playing','Запрос радиопотока отправлен. Ожидаем аудиоданные.'):tr('web.track.starting','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.')));
   const state=connected?tr('web.connected','Подключено'):tr('web.not.connected','Нет подключения');
   $('wifi-state').innerHTML='<span class="statusdot '+(connected?'ok':'warn')+'"></span>'+state;
   $('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';

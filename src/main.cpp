@@ -18,6 +18,7 @@
 #include "language_pack.h"
 #include "localization.h"
 #include "system_menu.h"
+#include "station_catalog.h"
 
 namespace {
 constexpr uint8_t I2S_BCLK_PIN = 4;
@@ -43,31 +44,16 @@ constexpr uint8_t WEB_VOLUME_MAX = 25;
 constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 25000;
 constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 30000;
 constexpr uint32_t STREAM_RETRY_INTERVAL_MS = 15000;
-constexpr uint32_t STATION_SELECTION_TIMEOUT_MS = 5000;
+constexpr uint32_t STATION_SELECTION_TIMEOUT_MS = 10000;
 constexpr uint32_t VOLUME_SAVE_DELAY_MS = 1000;
 constexpr uint16_t HTTP_PORT = 80;
 constexpr char SETTINGS_NAMESPACE[] = "interradio";
-constexpr char NASHE_RADIO_URL[] =
-    "https://nashe1.hostingradio.ru:80/nashe-128.mp3";
-
-struct RadioStation {
-    const char* name;
-    const char* url;
-};
-
-// Initial catalog entry. Additional stations will be added through the
-// station-catalog feature; do not infer or invent stream URLs.
-constexpr RadioStation RADIO_STATIONS[] = {
-    {"Наше Радио", NASHE_RADIO_URL},
-};
-constexpr size_t RADIO_STATION_COUNT =
-    sizeof(RADIO_STATIONS) / sizeof(RADIO_STATIONS[0]);
-
 Audio* audioEngine = nullptr;
 InterRadioEncoder::Input encoderInput;
 WebServer webServer(HTTP_PORT);
 DNSServer dnsServer;
 Preferences preferences;
+InterRadioStations::Catalog stationCatalog;
 
 constexpr size_t DIAGNOSTIC_LOG_CAPACITY = 64;
 String diagnosticLog[DIAGNOSTIC_LOG_CAPACITY];
@@ -117,21 +103,96 @@ size_t firmwareUploadBytesReceived = 0;
 String firmwareUploadError;
 bool languageUploadAccepted = false;
 String languageUploadError;
+bool catalogUploadAccepted = false;
+String catalogUploadError;
+size_t catalogUploadBytes = 0;
+File catalogUploadFile;
+constexpr size_t MAX_CATALOG_UPLOAD_BYTES = 96 * 1024;
+constexpr char CATALOG_IMPORT_PATH[] = "/stations.import.tmp";
 
 uint8_t currentVolume = DEFAULT_VOLUME;  // User-facing 0..25 scale
-size_t currentStationIndex = 0;
-size_t previewStationIndex = 0;
-bool stationSelectionMode = false;
+enum class EncoderMode : uint8_t { Playback, Stations, Folders };
+EncoderMode encoderMode = EncoderMode::Playback;
+bool catalogMenuDirty = true;
+uint32_t previewStationId = 0;
+uint32_t previewFolderId = 0;
 uint32_t stationSelectionDeadline = 0;
 uint32_t volumeSaveDeadline = 0;
 bool volumeNeedsSave = false;
 
-const RadioStation& currentStation() {
-    return RADIO_STATIONS[currentStationIndex];
+const InterRadioStations::Station* currentStation() {
+    return stationCatalog.findStation(stationCatalog.currentStationId());
 }
 
-const RadioStation& previewStation() {
-    return RADIO_STATIONS[previewStationIndex];
+const InterRadioStations::Station* previewStation() {
+    return stationCatalog.findStation(previewStationId);
+}
+
+const InterRadioStations::Folder* currentFolder() {
+    return stationCatalog.findFolder(stationCatalog.currentFolderId());
+}
+
+const InterRadioStations::Folder* previewFolder() {
+    return stationCatalog.findFolder(previewFolderId);
+}
+
+const InterRadioStations::Station* stationInFolderAt(uint32_t folderId,
+                                                      size_t position) {
+    size_t found = 0;
+    for (size_t i = 0; i < stationCatalog.stationCount(); ++i) {
+        const auto* station = stationCatalog.stationAt(i);
+        if (station != nullptr && station->folderId == folderId) {
+            if (found++ == position) return station;
+        }
+    }
+    return nullptr;
+}
+
+size_t stationCountInFolder(uint32_t folderId) {
+    size_t count = 0;
+    for (size_t i = 0; i < stationCatalog.stationCount(); ++i) {
+        const auto* station = stationCatalog.stationAt(i);
+        if (station != nullptr && station->folderId == folderId) ++count;
+    }
+    return count;
+}
+
+size_t folderPosition(uint32_t folderId) {
+    for (size_t i = 0; i < stationCatalog.folderCount(); ++i) {
+        const auto* folder = stationCatalog.folderAt(i);
+        if (folder != nullptr && folder->id == folderId) return i;
+    }
+    return 0;
+}
+
+size_t stationPosition(uint32_t stationId, uint32_t folderId) {
+    size_t position = 0;
+    for (size_t i = 0; i < stationCatalog.stationCount(); ++i) {
+        const auto* station = stationCatalog.stationAt(i);
+        if (station == nullptr || station->folderId != folderId) continue;
+        if (station->id == stationId) return position;
+        ++position;
+    }
+    return 0;
+}
+
+String stationDisplayName(const InterRadioStations::Station* station) {
+    if (station == nullptr) return "Нет станций";
+    const String metadata =
+        station->id == stationCatalog.currentStationId()
+            ? currentStreamStationName
+            : String();
+    return InterRadioStations::displayName(*station, metadata);
+}
+
+void initializeCatalogPlayback() {
+    if (!stationCatalog.ready()) return;
+    const auto* saved = currentStation();
+    if (saved != nullptr) return;
+    const auto* first = stationInFolderAt(stationCatalog.currentFolderId(), 0);
+    if (first != nullptr && !stationCatalog.setCurrentStation(first->id)) {
+        logEvent("ERROR", "Could not persist initial playback station");
+    }
 }
 
 uint32_t nextWiFiAttemptAt = 0;
@@ -213,11 +274,111 @@ bool initializeFilesystem() {
     return true;
 }
 
+// ESP32-audioI2S currently normalizes legacy metadata bytes as ISO-8859-1.
+// Some Greek broadcasters send ISO-8859-7; their bytes then appear as
+// Latin-1 characters (for example ÓÔÁ instead of ΣΤΑ). Detect that specific
+// mojibake pattern and convert only when the result is convincingly Greek.
+uint32_t readUtf8Codepoint(const char*& cursor, bool& valid) {
+    const uint8_t first = static_cast<uint8_t>(*cursor++);
+    if (first < 0x80) return first;
+    uint8_t continuationCount = 0;
+    uint32_t codepoint = 0;
+    if ((first & 0xE0) == 0xC0) {
+        continuationCount = 1;
+        codepoint = first & 0x1F;
+    } else if ((first & 0xF0) == 0xE0) {
+        continuationCount = 2;
+        codepoint = first & 0x0F;
+    } else if ((first & 0xF8) == 0xF0) {
+        continuationCount = 3;
+        codepoint = first & 0x07;
+    } else {
+        valid = false;
+        return 0;
+    }
+    for (uint8_t i = 0; i < continuationCount; ++i) {
+        const uint8_t next = static_cast<uint8_t>(*cursor);
+        if (next == 0 || (next & 0xC0) != 0x80) {
+            valid = false;
+            return 0;
+        }
+        ++cursor;
+        codepoint = (codepoint << 6) | (next & 0x3F);
+    }
+    if ((continuationCount == 1 && codepoint < 0x80) ||
+        (continuationCount == 2 && codepoint < 0x800) ||
+        (continuationCount == 3 && codepoint < 0x10000) ||
+        codepoint > 0x10FFFF ||
+        (codepoint >= 0xD800 && codepoint <= 0xDFFF)) {
+        valid = false;
+    }
+    return codepoint;
+}
+
+void appendUtf8(String& output, uint32_t codepoint) {
+    if (codepoint < 0x80) {
+        output += static_cast<char>(codepoint);
+    } else if (codepoint < 0x800) {
+        output += static_cast<char>(0xC0 | (codepoint >> 6));
+        output += static_cast<char>(0x80 | (codepoint & 0x3F));
+    } else {
+        output += static_cast<char>(0xE0 | (codepoint >> 12));
+        output += static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
+        output += static_cast<char>(0x80 | (codepoint & 0x3F));
+    }
+}
+
+String normalizeGreekStreamTitle(const char* input) {
+    if (input == nullptr || *input == '\0') return String();
+
+    static constexpr uint16_t ISO_8859_7[96] = {
+        0x00A0, 0x2018, 0x2019, 0x00A3, 0x20AC, 0x20AF, 0x00A6, 0x00A7,
+        0x00A8, 0x00A9, 0x037A, 0x00AB, 0x00AC, 0x00AD, 0xFFFD, 0x2015,
+        0x00B0, 0x00B1, 0x00B2, 0x00B3, 0x0384, 0x0385, 0x0386, 0x00B7,
+        0x0388, 0x0389, 0x038A, 0x00BB, 0x038C, 0x00BD, 0x038E, 0x038F,
+        0x0390, 0x0391, 0x0392, 0x0393, 0x0394, 0x0395, 0x0396, 0x0397,
+        0x0398, 0x0399, 0x039A, 0x039B, 0x039C, 0x039D, 0x039E, 0x039F,
+        0x03A0, 0x03A1, 0xFFFD, 0x03A3, 0x03A4, 0x03A5, 0x03A6, 0x03A7,
+        0x03A8, 0x03A9, 0x03AA, 0x03AB, 0x03AC, 0x03AD, 0x03AE, 0x03AF,
+        0x03B0, 0x03B1, 0x03B2, 0x03B3, 0x03B4, 0x03B5, 0x03B6, 0x03B7,
+        0x03B8, 0x03B9, 0x03BA, 0x03BB, 0x03BC, 0x03BD, 0x03BE, 0x03BF,
+        0x03C0, 0x03C1, 0x03C2, 0x03C3, 0x03C4, 0x03C5, 0x03C6, 0x03C7,
+        0x03C8, 0x03C9, 0x03CA, 0x03CB, 0x03CC, 0x03CD, 0x03CE, 0xFFFD
+    };
+
+    String converted;
+    uint16_t legacyByteCount = 0;
+    uint16_t greekLetterCount = 0;
+    const char* cursor = input;
+    bool validUtf8 = true;
+    while (*cursor != '\0') {
+        const uint32_t cp = readUtf8Codepoint(cursor, validUtf8);
+        if (!validUtf8 || cp > 0xFF) return String(input);
+        uint32_t mapped = cp;
+        if (cp >= 0xA0) {
+            ++legacyByteCount;
+            mapped = ISO_8859_7[cp - 0xA0];
+            if (mapped >= 0x0391 && mapped <= 0x03C9) ++greekLetterCount;
+            else if (mapped >= 0x0386 && mapped <= 0x038F) ++greekLetterCount;
+        }
+        if (mapped == 0xFFFD) return String(input);
+        appendUtf8(converted, mapped);
+    }
+
+    // Avoid changing ordinary Western European metadata by mistake.
+    if (greekLetterCount < 3 ||
+        greekLetterCount * 100U < legacyByteCount * 55U) {
+        return String(input);
+    }
+    return converted;
+}
+
 void onAudioInfo(Audio::msg_t message) {
     const char* category = message.s != nullptr ? message.s : "audio";
     const char* detail = message.msg != nullptr ? message.msg : "";
     if (strcmp(category, "streamtitle") == 0) {
-        currentStreamTitle = detail;
+        currentStreamTitle = normalizeGreekStreamTitle(detail);
+        detail = currentStreamTitle.c_str();
     } else if (strcmp(category, "station_name") == 0) {
         currentStreamStationName = detail;
     } else if (strcmp(category, "info") == 0 &&
@@ -457,9 +618,11 @@ void handleStatus() {
     json += ",\"apIp\":\"" +
             (setupAPActive ? WiFi.softAPIP().toString() : String("")) + "\"";
     json += ",\"volume\":" + String(static_cast<unsigned int>(currentVolume));
-    json += ",\"station\":\"" + jsonEscape(currentStation().name) + "\"";
+    json += ",\"station\":\"" + jsonEscape(stationDisplayName(currentStation())) + "\"";
     json += ",\"stationSelection\":";
-    json += stationSelectionMode ? "true" : "false";
+    json += encoderMode != EncoderMode::Playback ? "true" : "false";
+    json += ",\"folderSelection\":";
+    json += encoderMode == EncoderMode::Folders ? "true" : "false";
     json += ",\"radioRequested\":";
     json += streamRequested ? "true" : "false";
     json += ",\"error\":\"" + jsonEscape(lastWiFiError) + "\"";
@@ -467,6 +630,359 @@ void handleStatus() {
     sendJson(200, json);
 }
 
+
+bool parseCatalogId(const String& value, uint32_t& result) {
+    if (value.length() == 0) return false;
+    uint64_t parsed = 0;
+    for (size_t i = 0; i < value.length(); ++i) {
+        if (value[i] < '0' || value[i] > '9') return false;
+        parsed = parsed * 10 + static_cast<unsigned int>(value[i] - '0');
+        if (parsed > 0xFFFFFFFFULL) return false;
+    }
+    if (parsed == 0) return false;
+    result = static_cast<uint32_t>(parsed);
+    return true;
+}
+
+bool validCatalogText(const String& value, size_t maxLength,
+                      bool allowEmpty = false) {
+    return (allowEmpty || value.length() > 0) &&
+           value.length() <= maxLength &&
+           !containsControlCharacters(value);
+}
+
+void sendStationCatalog() {
+    JsonDocument document;
+    document["currentFolderId"] = stationCatalog.currentFolderId();
+    document["currentStationId"] = stationCatalog.currentStationId();
+    JsonArray folders = document["folders"].to<JsonArray>();
+    for (size_t i = 0; i < stationCatalog.folderCount(); ++i) {
+        const InterRadioStations::Folder* folder = stationCatalog.folderAt(i);
+        JsonObject item = folders.add<JsonObject>();
+        item["id"] = folder->id;
+        item["name"] = folder->name;
+        size_t count = 0;
+        for (size_t j = 0; j < stationCatalog.stationCount(); ++j) {
+            const InterRadioStations::Station* station = stationCatalog.stationAt(j);
+            if (station->folderId == folder->id) ++count;
+        }
+        item["stationCount"] = count;
+    }
+    JsonArray stations = document["stations"].to<JsonArray>();
+    for (size_t i = 0; i < stationCatalog.stationCount(); ++i) {
+        const InterRadioStations::Station* station = stationCatalog.stationAt(i);
+        JsonObject item = stations.add<JsonObject>();
+        item["id"] = station->id;
+        item["folderId"] = station->folderId;
+        item["name"] = station->name;
+        item["url"] = station->url;
+    }
+    String response;
+    response.reserve(4096);
+    serializeJson(document, response);
+    sendJson(200, response);
+}
+
+
+void handleStationCatalogExport() {
+    if (!filesystemReady || !stationCatalog.ready() ||
+        !LittleFS.exists(InterRadioStations::CATALOG_PATH)) {
+        sendJsonError(503, "Каталог радиостанций недоступен.");
+        return;
+    }
+    File file = LittleFS.open(InterRadioStations::CATALOG_PATH, "r");
+    if (!file) {
+        sendJsonError(500, "Не удалось открыть файл каталога.");
+        return;
+    }
+    webServer.sendHeader("Content-Disposition",
+                         "attachment; filename=stations.json");
+    webServer.sendHeader("Cache-Control", "no-store");
+    webServer.streamFile(file, "application/json; charset=utf-8");
+    file.close();
+}
+
+void handleStationCatalogImportStream() {
+    HTTPUpload& upload = webServer.upload();
+    if (upload.status == UPLOAD_FILE_START) {
+        catalogUploadAccepted = false;
+        catalogUploadError = "";
+        catalogUploadBytes = 0;
+        if (!filesystemReady || !stationCatalog.ready()) {
+            catalogUploadError = "Каталог радиостанций недоступен.";
+            return;
+        }
+        LittleFS.remove(CATALOG_IMPORT_PATH);
+        catalogUploadFile = LittleFS.open(CATALOG_IMPORT_PATH, "w");
+        if (!catalogUploadFile) {
+            catalogUploadError = "Не удалось создать временный файл импорта.";
+            return;
+        }
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_WRITE) {
+        if (catalogUploadError.length() > 0) return;
+        if (catalogUploadBytes + upload.currentSize > MAX_CATALOG_UPLOAD_BYTES) {
+            catalogUploadError = "Файл каталога слишком большой (максимум 96 КБ).";
+            catalogUploadFile.close();
+            LittleFS.remove(CATALOG_IMPORT_PATH);
+            return;
+        }
+        const size_t written =
+            catalogUploadFile.write(upload.buf, upload.currentSize);
+        if (written != upload.currentSize) {
+            catalogUploadError = "Ошибка записи временного файла каталога.";
+            catalogUploadFile.close();
+            LittleFS.remove(CATALOG_IMPORT_PATH);
+            return;
+        }
+        catalogUploadBytes += written;
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_END) {
+        if (catalogUploadError.length() > 0) return;
+        catalogUploadFile.flush();
+        catalogUploadFile.close();
+
+        const uint32_t previousStationId = stationCatalog.currentStationId();
+        String previousStationUrl;
+        const auto* previousStation = stationCatalog.findStation(previousStationId);
+        if (previousStation != nullptr) previousStationUrl = previousStation->url;
+
+        if (!stationCatalog.importFromFile(LittleFS, CATALOG_IMPORT_PATH)) {
+            catalogUploadError =
+                "Файл отклонён: JSON повреждён, версия схемы или данные каталога недопустимы. Текущий каталог не изменён.";
+            LittleFS.remove(CATALOG_IMPORT_PATH);
+            logEvent("WARN", "Station catalog import rejected");
+            return;
+        }
+        LittleFS.remove(CATALOG_IMPORT_PATH);
+
+        // Keep the currently playing station if its stable ID still exists.
+        const auto* retainedStation = stationCatalog.findStation(previousStationId);
+        if (previousStationId != 0 && retainedStation != nullptr) {
+            stationCatalog.setCurrentStation(previousStationId);
+        } else {
+            initializeCatalogPlayback();
+        }
+
+        const auto* selectedStation = stationCatalog.findStation(
+            stationCatalog.currentStationId());
+        const bool playbackChanged =
+            selectedStation == nullptr ||
+            selectedStation->id != previousStationId ||
+            selectedStation->url != previousStationUrl;
+        if (playbackChanged) {
+            if (audioEngine != nullptr && streamRequested) audioEngine->stopSong();
+            streamRequested = false;
+            radioStreamReady = false;
+            currentStreamTitle = "";
+            currentStreamStationName = "";
+            digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
+            nextStreamAttemptAt = millis();
+        }
+
+        if (encoderMode == EncoderMode::Stations) {
+            const auto* first = stationInFolderAt(
+                stationCatalog.currentFolderId(), 0);
+            previewStationId = first != nullptr ? first->id : 0;
+            catalogMenuDirty = true;
+        } else if (encoderMode == EncoderMode::Folders) {
+            previewFolderId = stationCatalog.currentFolderId();
+            catalogMenuDirty = true;
+        }
+
+        catalogUploadAccepted = true;
+        logEvent("CATALOG", String("Imported ") +
+                 String(stationCatalog.folderCount()) + " folders and " +
+                 String(stationCatalog.stationCount()) + " stations");
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_ABORTED) {
+        catalogUploadFile.close();
+        LittleFS.remove(CATALOG_IMPORT_PATH);
+        catalogUploadAccepted = false;
+        catalogUploadError = "Загрузка файла каталога прервана.";
+        logEvent("WARN", "Station catalog upload aborted");
+    }
+}
+
+void handleStationCatalogImportComplete() {
+    if (!catalogUploadAccepted) {
+        const String reason = catalogUploadError.length() > 0
+                                  ? catalogUploadError
+                                  : String("Не удалось импортировать каталог.");
+        sendJsonError(400, reason);
+        return;
+    }
+    catalogUploadAccepted = false;
+    sendStationCatalog();
+}
+
+void handleStationCatalog() {
+    if (!filesystemReady || !stationCatalog.ready()) {
+        sendJsonError(503, "Каталог радиостанций недоступен: LittleFS не готов.");
+        return;
+    }
+    sendStationCatalog();
+}
+
+void handleStationCatalogAction() {
+    if (!filesystemReady || !stationCatalog.ready()) {
+        sendJsonError(503, "Каталог радиостанций недоступен: LittleFS не готов.");
+        return;
+    }
+    if (!webServer.hasArg("action")) {
+        sendJsonError(400, "Не указано действие с каталогом.");
+        return;
+    }
+
+    const String action = webServer.arg("action");
+    const uint32_t playbackStationId = stationCatalog.currentStationId();
+    uint32_t id = 0, folderId = 0, targetFolderId = 0, createdId = 0;
+    bool ok = false;
+
+    if (action == "addFolder") {
+        const String name = webServer.arg("name");
+        if (!validCatalogText(name, 48) || name.length() == 0) {
+            sendJsonError(400, "Название папки обязательно (до 48 символов).");
+            return;
+        }
+        ok = stationCatalog.addFolder(name, createdId);
+    } else if (action == "renameFolder") {
+        if (!parseCatalogId(webServer.arg("id"), id) ||
+            !validCatalogText(webServer.arg("name"), 48)) {
+            sendJsonError(400, "Проверьте идентификатор и название папки.");
+            return;
+        }
+        ok = stationCatalog.renameFolder(id, webServer.arg("name"));
+    } else if (action == "deleteFolder") {
+        if (!parseCatalogId(webServer.arg("id"), id)) {
+            sendJsonError(400, "Неверный идентификатор папки.");
+            return;
+        }
+        const String disposition = webServer.arg("disposition");
+        if (disposition == "move" &&
+            !parseCatalogId(webServer.arg("targetFolderId"), targetFolderId)) {
+            sendJsonError(400, "Выберите папку для переноса станций.");
+            return;
+        }
+        const String newName = webServer.arg("newFolderName");
+        if (disposition == "new" && !validCatalogText(newName, 48)) {
+            sendJsonError(400, "Укажите название новой папки.");
+            return;
+        }
+        ok = stationCatalog.deleteFolder(id, disposition,
+                                         targetFolderId, newName);
+    } else if (action == "addStation") {
+        if (!parseCatalogId(webServer.arg("folderId"), folderId)) {
+            sendJsonError(400, "Выберите папку для станции.");
+            return;
+        }
+        const String name = webServer.arg("name");
+        const String url = webServer.arg("url");
+        if (!validCatalogText(name, 96, true) ||
+            !validCatalogText(url, 512) || url.length() == 0 ||
+            !(url.startsWith("http://") || url.startsWith("https://"))) {
+            sendJsonError(400, "Укажите корректный HTTP/HTTPS URL; название можно оставить пустым.");
+            return;
+        }
+        ok = stationCatalog.addStation(folderId, name, url, createdId);
+    } else if (action == "updateStation") {
+        if (!parseCatalogId(webServer.arg("id"), id)) {
+            sendJsonError(400, "Неверный идентификатор станции.");
+            return;
+        }
+        const String name = webServer.arg("name");
+        const String url = webServer.arg("url");
+        if (!validCatalogText(name, 96, true) ||
+            !validCatalogText(url, 512) || url.length() == 0 ||
+            !(url.startsWith("http://") || url.startsWith("https://"))) {
+            sendJsonError(400, "Укажите корректный HTTP/HTTPS URL; название можно оставить пустым.");
+            return;
+        }
+        ok = stationCatalog.updateStation(id, name, url);
+    } else if (action == "deleteStation") {
+        if (!parseCatalogId(webServer.arg("id"), id)) {
+            sendJsonError(400, "Неверный идентификатор станции.");
+            return;
+        }
+        ok = stationCatalog.deleteStation(id);
+    } else if (action == "moveStation") {
+        if (!parseCatalogId(webServer.arg("id"), id) ||
+            !parseCatalogId(webServer.arg("folderId"), folderId)) {
+            sendJsonError(400, "Выберите станцию и папку назначения.");
+            return;
+        }
+        ok = stationCatalog.moveStation(id, folderId);
+    } else if (action == "reorderStation" || action == "reorderFolder") {
+        if (!parseCatalogId(webServer.arg("id"), id) ||
+            (webServer.arg("direction") != "up" &&
+             webServer.arg("direction") != "down")) {
+            sendJsonError(400, "Неверные параметры сортировки.");
+            return;
+        }
+        const int direction = webServer.arg("direction") == "up" ? -1 : 1;
+        ok = action == "reorderStation"
+                 ? stationCatalog.reorderStation(id, direction)
+                 : stationCatalog.reorderFolder(id, direction);
+    } else {
+        sendJsonError(400, "Неизвестное действие с каталогом.");
+        return;
+    }
+
+    if (!ok) {
+        sendJsonError(409, "Операция не выполнена. Проверьте ограничения каталога и повторите попытку.");
+        return;
+    }
+    if (createdId != 0) {
+        logEvent("CATALOG", String("Created catalog item, id=") + createdId);
+    } else {
+        logEvent("CATALOG", String("Catalog action: ") + action);
+    }
+
+    // Keep the live stream consistent with edits made through the web UI.
+    const bool playingStationRemoved =
+        playbackStationId != 0 &&
+        stationCatalog.findStation(playbackStationId) == nullptr;
+    const bool playingStationEdited =
+        action == "updateStation" && id == playbackStationId;
+    if (playingStationRemoved || playingStationEdited) {
+        if (audioEngine != nullptr && streamRequested) audioEngine->stopSong();
+        streamRequested = false;
+        radioStreamReady = false;
+        currentStreamTitle = "";
+        currentStreamStationName = "";
+        digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
+        if (playingStationRemoved) {
+            const auto* replacement =
+                stationInFolderAt(stationCatalog.currentFolderId(), 0);
+            if (replacement != nullptr) {
+                stationCatalog.setCurrentStation(replacement->id);
+            }
+        }
+        nextStreamAttemptAt = millis();
+    }
+    if (encoderMode == EncoderMode::Stations) {
+        const auto* preview = previewStation();
+        if (preview == nullptr ||
+            preview->folderId != stationCatalog.currentFolderId()) {
+            const auto* first =
+                stationInFolderAt(stationCatalog.currentFolderId(), 0);
+            previewStationId = first != nullptr ? first->id : 0;
+        }
+        catalogMenuDirty = true;
+    } else if (encoderMode == EncoderMode::Folders) {
+        if (previewFolder() == nullptr) {
+            previewFolderId = stationCatalog.currentFolderId();
+        }
+        catalogMenuDirty = true;
+    }
+    sendStationCatalog();
+}
 
 void handleDiagnosticLog() {
     String json;
@@ -857,6 +1373,11 @@ void handleLanguageUploadComplete() {
 void configureWebServer() {
     webServer.on("/", HTTP_GET, handleRoot);
     webServer.on("/api/v1/status", HTTP_GET, handleStatus);
+    webServer.on("/api/v1/catalog", HTTP_GET, handleStationCatalog);
+    webServer.on("/api/v1/catalog/export", HTTP_GET, handleStationCatalogExport);
+    webServer.on("/api/v1/catalog/import", HTTP_POST,
+                  handleStationCatalogImportComplete, handleStationCatalogImportStream);
+    webServer.on("/api/v1/catalog/action", HTTP_POST, handleStationCatalogAction);
     webServer.on("/api/v1/log", HTTP_GET, handleDiagnosticLog);
     webServer.on("/api/v1/languages", HTTP_GET, handleLanguagePacks);
     webServer.on("/api/v1/localization", HTTP_GET, handleLocalization);
@@ -962,31 +1483,48 @@ void serviceEncoderControls() {
         const int direction =
             event == InterRadioEncoder::Event::RotateCW ? 1 : -1;
 
-        if (stationSelectionMode) {
-            if (RADIO_STATION_COUNT > 1) {
-                const int count = static_cast<int>(RADIO_STATION_COUNT);
-                int next = static_cast<int>(previewStationIndex) + direction;
-                if (next < 0) {
-                    next = count - 1;
-                } else if (next >= count) {
-                    next = 0;
+        if (encoderMode == EncoderMode::Stations) {
+            const uint32_t folderId = stationCatalog.currentFolderId();
+            const size_t count = stationCountInFolder(folderId);
+            if (count > 0) {
+                size_t position = stationPosition(previewStationId, folderId);
+                if (stationCatalog.findStation(previewStationId) == nullptr ||
+                    stationCatalog.findStation(previewStationId)->folderId != folderId) {
+                    position = 0;
                 }
-                previewStationIndex = static_cast<size_t>(next);
+                const int next = (static_cast<int>(position) + direction +
+                                  static_cast<int>(count)) %
+                                 static_cast<int>(count);
+                const auto* item = stationInFolderAt(
+                    folderId, static_cast<size_t>(next));
+                previewStationId = item != nullptr ? item->id : 0;
+                Serial.printf("[CONTROL] Station preview: %s (%u/%u)\n",
+                              stationDisplayName(previewStation()).c_str(),
+                              static_cast<unsigned int>(next + 1),
+                              static_cast<unsigned int>(count));
             }
             stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
-            Serial.printf("[CONTROL] Station preview: %s (%u/%u)\n",
-                          previewStation().name,
-                          static_cast<unsigned int>(previewStationIndex + 1),
-                          static_cast<unsigned int>(RADIO_STATION_COUNT));
+            catalogMenuDirty = true;
+        } else if (encoderMode == EncoderMode::Folders) {
+            const size_t count = stationCatalog.folderCount();
+            if (count > 0) {
+                size_t position = folderPosition(previewFolderId);
+                const int next = (static_cast<int>(position) + direction +
+                                  static_cast<int>(count)) %
+                                 static_cast<int>(count);
+                const auto* item = stationCatalog.folderAt(
+                    static_cast<size_t>(next));
+                previewFolderId = item != nullptr ? item->id : 0;
+            }
+            stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+            catalogMenuDirty = true;
         } else {
             const int next = static_cast<int>(currentVolume) + direction;
             const int bounded = next < 0 ? 0 :
                                 next > WEB_VOLUME_MAX ? WEB_VOLUME_MAX : next;
             if (bounded != currentVolume) {
                 currentVolume = static_cast<uint8_t>(bounded);
-                if (audioEngine != nullptr) {
-                    audioEngine->setVolume(currentVolume);
-                }
+                if (audioEngine != nullptr) audioEngine->setVolume(currentVolume);
                 volumeNeedsSave = true;
                 volumeSaveDeadline = now + VOLUME_SAVE_DELAY_MS;
                 Serial.printf("[CONTROL] Volume: %u/25 (%u%%)\n",
@@ -995,37 +1533,92 @@ void serviceEncoderControls() {
             }
         }
     } else if (event == InterRadioEncoder::Event::ButtonShort) {
-        if (!stationSelectionMode) {
-            stationSelectionMode = true;
-            previewStationIndex = currentStationIndex;
+        if (encoderMode == EncoderMode::Playback) {
+            encoderMode = EncoderMode::Stations;
+            const auto* playing = currentStation();
+            const uint32_t folderId = stationCatalog.currentFolderId();
+            if (playing != nullptr && playing->folderId == folderId) {
+                previewStationId = playing->id;
+            } else {
+                const auto* first = stationInFolderAt(folderId, 0);
+                previewStationId = first != nullptr ? first->id : 0;
+            }
             stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
-            Serial.printf("[CONTROL] Station selection: %s\n",
-                          previewStation().name);
+            catalogMenuDirty = true;
+            Serial.println("[CONTROL] Station selection opened");
+        } else if (encoderMode == EncoderMode::Stations) {
+            const auto* selected = previewStation();
+            const uint32_t previousStationId = stationCatalog.currentStationId();
+            if (selected != nullptr && stationCatalog.setCurrentStation(selected->id)) {
+                encoderMode = EncoderMode::Playback;
+                stationSelectionDeadline = 0;
+                nextDisplayUpdateAt = 0;
+                Serial.printf("[CONTROL] Station selected: %s\n",
+                              stationDisplayName(selected).c_str());
+                if (selected->id != previousStationId && audioEngine != nullptr) {
+                    audioEngine->stopSong();
+                    streamRequested = false;
+                    radioStreamReady = false;
+                    currentStreamTitle = "";
+                    currentStreamStationName = "";
+                    digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
+                    nextStreamAttemptAt = now;
+                }
+            } else {
+                stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+            }
         } else {
-            const bool stationChanged =
-                previewStationIndex != currentStationIndex;
-            currentStationIndex = previewStationIndex;
-            stationSelectionMode = false;
-            stationSelectionDeadline = 0;
-            Serial.printf("[CONTROL] Station selected: %s\n",
-                          currentStation().name);
-            if (stationChanged && audioEngine != nullptr) {
-                audioEngine->stopSong();
-                streamRequested = false;
-                digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
-                nextStreamAttemptAt = now;
+            const auto* selectedFolder = previewFolder();
+            if (selectedFolder != nullptr &&
+                stationCatalog.setCurrentFolder(selectedFolder->id)) {
+                const auto* playing = currentStation();
+                if (playing != nullptr && playing->folderId == selectedFolder->id) {
+                    previewStationId = playing->id;
+                } else {
+                    const auto* first = stationInFolderAt(selectedFolder->id, 0);
+                    previewStationId = first != nullptr ? first->id : 0;
+                }
+                encoderMode = EncoderMode::Stations;
+                stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+                catalogMenuDirty = true;
+                Serial.printf("[CONTROL] Folder selected: %s\n",
+                              selectedFolder->name.c_str());
             }
         }
     } else if (event == InterRadioEncoder::Event::ButtonLong) {
-        Serial.println("[CONTROL] Long press: no action assigned");
+        if (encoderMode == EncoderMode::Stations) {
+            encoderMode = EncoderMode::Folders;
+            previewFolderId = stationCatalog.currentFolderId();
+            stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+            catalogMenuDirty = true;
+            Serial.println("[CONTROL] Folder selection opened");
+        } else if (encoderMode == EncoderMode::Folders) {
+            // Cancel folder preview; the persisted current folder is unchanged.
+            encoderMode = EncoderMode::Stations;
+            previewStationId = currentStation() != nullptr &&
+                               currentStation()->folderId == stationCatalog.currentFolderId()
+                                   ? currentStation()->id
+                                   : (stationInFolderAt(stationCatalog.currentFolderId(), 0) != nullptr
+                                          ? stationInFolderAt(stationCatalog.currentFolderId(), 0)->id
+                                          : 0);
+            stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+            catalogMenuDirty = true;
+            Serial.println("[CONTROL] Folder selection cancelled");
+        } else {
+            // The current firmware has no Bluetooth audio implementation yet.
+            Serial.println("[CONTROL] Playback long-press reserved for Bluetooth mode");
+        }
     }
 
-    if (stationSelectionMode &&
+    if (encoderMode != EncoderMode::Playback &&
         static_cast<int32_t>(now - stationSelectionDeadline) >= 0) {
-        stationSelectionMode = false;
-        previewStationIndex = currentStationIndex;
-        Serial.printf("[CONTROL] Station selection timeout; keeping %s\n",
-                      currentStation().name);
+        encoderMode = EncoderMode::Playback;
+        catalogMenuDirty = false;
+        nextDisplayUpdateAt = 0;
+        previewStationId = stationCatalog.currentStationId();
+        previewFolderId = stationCatalog.currentFolderId();
+        stationSelectionDeadline = 0;
+        Serial.println("[CONTROL] Catalog selection timeout; playback unchanged");
     }
 
     if (volumeNeedsSave &&
@@ -1037,18 +1630,81 @@ void serviceEncoderControls() {
     }
 }
 
+void renderCatalogMenu() {
+    String rows[4];
+    uint8_t selectedRow = 0;
+    size_t count = 0;
+    size_t selected = 0;
+    String title;
+    String footer;
+
+    constexpr size_t VISIBLE_ROWS = 4;
+    if (encoderMode == EncoderMode::Folders) {
+        count = stationCatalog.folderCount();
+        selected = folderPosition(previewFolderId);
+        title = "Папки";
+        footer = "Кор.: выбор / Длит.: назад";
+        size_t start = selected >= VISIBLE_ROWS
+                           ? selected - (VISIBLE_ROWS - 1)
+                           : 0;
+        if (start + VISIBLE_ROWS > count && count > VISIBLE_ROWS) {
+            start = count - VISIBLE_ROWS;
+        }
+        for (uint8_t row = 0;
+             row < VISIBLE_ROWS && start + row < count; ++row) {
+            const auto* folder = stationCatalog.folderAt(start + row);
+            rows[row] = folder != nullptr ? folder->name : "";
+        }
+        selectedRow = static_cast<uint8_t>(selected - start);
+    } else {
+        const uint32_t folderId = stationCatalog.currentFolderId();
+        const auto* folder = currentFolder();
+        count = stationCountInFolder(folderId);
+        selected = stationPosition(previewStationId, folderId);
+        title = String("Станции: ") + (folder != nullptr ? folder->name : "");
+        footer = count == 0 ? "Папка пуста / Длит.: папки"
+                            : "Кор.: выбор / Длит.: папки";
+        size_t start = selected >= VISIBLE_ROWS
+                           ? selected - (VISIBLE_ROWS - 1)
+                           : 0;
+        if (start + VISIBLE_ROWS > count && count > VISIBLE_ROWS) {
+            start = count - VISIBLE_ROWS;
+        }
+        for (uint8_t row = 0;
+             row < VISIBLE_ROWS && start + row < count; ++row) {
+            const auto* station = stationInFolderAt(folderId, start + row);
+            rows[row] = stationDisplayName(station);
+        }
+        selectedRow = count > 0 ? static_cast<uint8_t>(selected - start) : 0;
+    }
+    InterRadioDisplay::renderSystemMenu(
+        title, rows, VISIBLE_ROWS, selectedRow, footer);
+}
+
 void serviceDisplay() {
     if (!InterRadioDisplay::ready) return;
 
     const uint32_t now = millis();
-    const char* catalogName = currentStation().name;
-    const String stationName =
-        (catalogName != nullptr && catalogName[0] != '\0')
-            ? String(catalogName)
-            : currentStreamStationName;
-    const String stationLine = stationSelectionMode
-                                   ? String("> ") + previewStation().name
-                                   : stationName;
+    if (encoderMode != EncoderMode::Playback) {
+        if (catalogMenuDirty) {
+            renderCatalogMenu();
+            catalogMenuDirty = false;
+        }
+        static uint32_t nextMenuFooterUpdateAt = 0;
+        if (static_cast<int32_t>(now - nextMenuFooterUpdateAt) >= 0) {
+            nextMenuFooterUpdateAt = now + 200;
+            const size_t count =
+                stationCountInFolder(stationCatalog.currentFolderId());
+            const String footer = encoderMode == EncoderMode::Folders
+                ? "Кор.: выбор / Длит.: назад"
+                : (count == 0 ? "Папка пуста / Длит.: папки"
+                              : "Кор.: выбор / Длит.: папки");
+            InterRadioDisplay::renderScrollingMenuFooter(footer, now);
+        }
+        return;
+    }
+
+    const String stationLine = stationDisplayName(currentStation());
     const String trackLine = currentStreamTitle;
 
     // Partial text-band refresh: 200 ms cadence, without retransmitting the
@@ -1076,7 +1732,9 @@ void serviceDisplay() {
 }
 
 void startRadioStream() {
-    if (audioEngine == nullptr || WiFi.status() != WL_CONNECTED) {
+    const auto* station = currentStation();
+    if (audioEngine == nullptr || WiFi.status() != WL_CONNECTED ||
+        station == nullptr) {
         return;
     }
 
@@ -1084,10 +1742,10 @@ void startRadioStream() {
     currentStreamTitle = "";
     currentStreamStationName = "";
     Serial.printf("[RADIO] Connecting to %s (%s)\n",
-                  currentStation().name, currentStation().url);
+                  stationDisplayName(station).c_str(), station->url.c_str());
     digitalWrite(AMPLIFIER_ENABLE_PIN, HIGH);
 
-    if (audioEngine->connecttohost(currentStation().url)) {
+    if (audioEngine->connecttohost(station->url.c_str())) {
         streamRequested = true;
         Serial.println("[RADIO] Stream request accepted by audio library");
     } else {
@@ -1114,7 +1772,7 @@ void serviceRadio() {
         return;
     }
 
-    if (!streamRequested &&
+    if (!streamRequested && currentStation() != nullptr &&
         static_cast<int32_t>(now - nextStreamAttemptAt) >= 0) {
         startRadioStream();
         if (!streamRequested) {
@@ -1149,6 +1807,17 @@ void setup() {
     preferences.begin(SETTINGS_NAMESPACE, false);
     filesystemReady = initializeFilesystem();
     if (filesystemReady) {
+        if (!stationCatalog.begin(LittleFS)) {
+            logEvent("ERROR", "Station catalog could not be loaded; existing catalog left untouched");
+        } else {
+            initializeCatalogPlayback();
+            logEvent("CATALOG", String("Loaded ") +
+                                 String(stationCatalog.folderCount()) +
+                                 " folders and " +
+                                 String(stationCatalog.stationCount()) +
+                                 " stations; playback station ID=" +
+                                 String(stationCatalog.currentStationId()));
+        }
         InterRadioLanguagePacks::begin();
     } else {
         logEvent("WARN", "LittleFS unavailable; installed language packs cannot be loaded");
