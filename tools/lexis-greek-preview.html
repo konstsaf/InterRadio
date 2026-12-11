@@ -20,7 +20,7 @@ body { max-width: 900px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
 .p12 { font-size: 12px; line-height: 12px; }
 .p16 { font-size: 16px; line-height: 16px; }
 .baseline { position: relative; display: inline-block; padding: 0 0 1px; }
-.baseline::after { content:""; position:absolute; left:0; right:0; bottom:0; border-bottom:1px dashed #d66; pointer-events:none; }
+.baseline::after { content:""; position:absolute; left:0; right:0; bottom:1px; border-bottom:1px dashed #d66; pointer-events:none; }
 .meta { opacity:.75; font-size:.9rem; }
 .fallback { font-family: monospace; }
 </style>
@@ -57,6 +57,6 @@ body { max-width: 900px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
 <div class="specimen p16">ΝΕΑ ΜΟΥΣΙΚΗ · ΕΙΔΗΣΕΙΣ</div>
 <div class="specimen p16">ΡΑΔΙΟ ΘΕΣΣΑΛΟΝΙΚΗ</div>
 </section>
-<p class="meta">The dashed guide is the CSS line-box baseline reference, not part of the font. Browser rasterization may differ slightly from the ESP32/U8g2 bitmap renderer.</p>
+<p class="meta">The dashed guide marks the expected baseline from Lexis's 7 px ascent / 1 px descent metrics; it is not part of the font. Browser rasterization may differ slightly from the ESP32/U8g2 bitmap renderer.</p>
 </body>
 </html>
