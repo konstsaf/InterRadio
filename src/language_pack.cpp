@@ -568,6 +568,32 @@ bool validateAndInstall() {
         return false;
     }
 
+    // Keep only the newly installed version for this locale.
+    File localeDirectory = LittleFS.open(localePath, FILE_READ);
+    if (localeDirectory && localeDirectory.isDirectory()) {
+        String obsoletePaths[32];
+        size_t obsoleteCount = 0;
+        File packageDirectory = localeDirectory.openNextFile();
+        while (packageDirectory) {
+            if (packageDirectory.isDirectory()) {
+                String packagePath = packageDirectory.name();
+                if (!packagePath.startsWith("/")) packagePath = localePath + "/" + packagePath;
+                if (packagePath != destination && obsoleteCount < 32) {
+                    obsoletePaths[obsoleteCount++] = packagePath;
+                }
+            }
+            packageDirectory.close();
+            packageDirectory = localeDirectory.openNextFile();
+        }
+        localeDirectory.close();
+        for (size_t i = 0; i < obsoleteCount; ++i) {
+            if (!removeDirectoryTree(obsoletePaths[i])) {
+                lastMessage = String("Новая версия установлена, но старую версию ") +
+                              obsoletePaths[i] + " не удалось удалить.";
+            }
+        }
+    }
+
     LittleFS.remove(ARCHIVE_PATH);
     lastLocale = locale;
     lastVersion = version;
