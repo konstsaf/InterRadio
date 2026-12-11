@@ -464,12 +464,16 @@ bool greekGlyph(uint32_t codepoint, uint8_t rows[8]) {
     rows[0] = diaeresis ? 0x50 : (tonos ? 0x20 : 0x00);
     for (uint8_t row = 0; row < 7; ++row)
         rows[row + 1] = static_cast<uint8_t>(pattern[row] << 3);
+    // The OLED renderer uses the bold Russian face for station names and
+    // menu labels. Thicken Greek strokes by one pixel to match its weight.
+    for (uint8_t row = 1; row < 8; ++row)
+        rows[row] |= static_cast<uint8_t>(rows[row] >> 1);
     return true;
 }
 }  // namespace
 
 bool glyph(uint32_t codepoint, uint8_t rows[8]) {
-    if (rows == nullptr || activeGlyphCount == 0) return false;
+    if (rows == nullptr) return false;
     size_t low = 0, high = activeGlyphCount;
     while (low < high) {
         const size_t middle = low + (high - low) / 2;
