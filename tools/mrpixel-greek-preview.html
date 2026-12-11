@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MrPixel Greek preview</title>
+<style>
+@font-face{font-family:MrPixel;src:url("../third_party/MrPixel/MrPixel.ttf") format("truetype");font-style:normal;font-weight:400}
+*{box-sizing:border-box}
+body{margin:24px;background:#f4f4f4;color:#171717;font:14px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:auto}
+section{background:white;border:1px solid #ccc;border-radius:8px;padding:16px;margin:14px 0}
+h1{font-size:22px;margin:0 0 8px}
+h2{font-size:16px;margin:0 0 12px}
+.note{color:#555}
+.specimen{font-family:MrPixel,monospace;font-weight:400;font-synthesis:none;white-space:normal;overflow-wrap:anywhere;line-height:1.8}
+.s8{font-size:8px}.s10{font-size:10px}.s12{font-size:12px}.s16{font-size:16px}
+.label{font:12px system-ui,sans-serif;color:#555;margin:12px 0 4px}
+.sample{font-family:MrPixel,monospace;font-size:16px;line-height:2.1;letter-spacing:0;font-synthesis:none}
+</style>
+</head>
+<body><main>
+<h1>MrPixel — Greek OLED evaluation</h1>
+<p class="note">Original TTF, rendered by the browser without redrawing, bold synthesis, or glyph modification. Compare the same glyphs at several integer CSS pixel sizes.</p>
+<section><h2>Uppercase Greek</h2><div class="label">8 px</div><div class="specimen s8">Α Β Γ Δ Ε Ζ Η Θ Ι Κ Λ Μ Ν Ξ Ο Π Ρ Σ Τ Υ Φ Χ Ψ Ω</div><div class="label">10 px</div><div class="specimen s10">Α Β Γ Δ Ε Ζ Η Θ Ι Κ Λ Μ Ν Ξ Ο Π Ρ Σ Τ Υ Φ Χ Ψ Ω</div><div class="label">12 px</div><div class="specimen s12">Α Β Γ Δ Ε Ζ Η Θ Ι Κ Λ Μ Ν Ξ Ο Π Ρ Σ Τ Υ Φ Χ Ψ Ω</div></section>
+<section><h2>Lowercase Greek</h2><div class="label">8 px</div><div class="specimen s8">α β γ δ ε ζ η θ ι κ λ μ ν ξ ο π ρ σ ς τ υ φ χ ψ ω</div><div class="label">10 px</div><div class="specimen s10">α β γ δ ε ζ η θ ι κ λ μ ν ξ ο π ρ σ ς τ υ φ χ ψ ω</div><div class="label">12 px</div><div class="specimen s12">α β γ δ ε ζ η θ ι κ λ μ ν ξ ο π ρ σ ς τ υ φ χ ψ ω</div></section>
+<section><h2>Accents and diaeresis</h2><div class="label">8 px</div><div class="specimen s8">Ά Έ Ή Ί Ό Ύ Ώ ά έ ή ί ό ύ ώ Ϊ Ϋ ϊ ϋ ΐ ΰ</div><div class="label">10 px</div><div class="specimen s10">Ά Έ Ή Ί Ό Ύ Ώ ά έ ή ί ό ύ ώ Ϊ Ϋ ϊ ϋ ΐ ΰ</div><div class="label">12 px</div><div class="specimen s12">Ά Έ Ή Ί Ό Ύ Ώ ά έ ή ί ό ύ ώ Ϊ Ϋ ϊ ϋ ΐ ΰ</div></section>
+<section><h2>Station-name samples</h2><div class="sample">ΕΛΛΗΝΙΚΟ ΡΑΔΙΟΦΩΝΟ</div><div class="sample">ΔΕΥΤΕΡΟ ΠΡΟΓΡΑΜΜΑ</div><div class="sample">ΚΟΣΜΟΣ 93.6 FM</div><div class="sample">Αθήνα — Θεσσαλονίκη</div></section>
+<section><h2>Notes</h2><p class="note">This is a visual screening page, not a final OLED rasterization test. Browser font rasterization may differ from the firmware's glyph conversion. The upstream page describes MrPixel as a 5×7 pixel font and lists modern Greek support.</p></section>
+</main></body></html>
