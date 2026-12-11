@@ -305,13 +305,21 @@ inline void renderScrollingMenuFooter(const String& footer,
                                       uint32_t now) {
     constexpr int16_t VIEW_LEFT = 2;
     constexpr int16_t VIEW_RIGHT = WIDTH - 2;
+    constexpr uint16_t VIEW_WIDTH = VIEW_RIGHT - VIEW_LEFT;
     display.setDrawColor(0);
     display.drawBox(0, 55, WIDTH, 9);
     display.setDrawColor(1);
+
+    // Keep the clipping window on the footer itself. drawScrollingLine()
+    // uses the full-height window for playback titles, so do not call it here.
+    const int16_t offset =
+        scrollOffset(footer, VIEW_WIDTH, now, menuFooterScroll, false, true);
     display.setClipWindow(VIEW_LEFT, 55, VIEW_RIGHT - 1, 63);
-    drawScrollingLine(footer, 63, now, menuFooterScroll, false, true);
+    drawLine(footer, 63, WIDTH - 2, false, true, offset);
     display.setMaxClipWindow();
-    display.updateDisplayArea(0, 6, 16, 1);
+
+    // updateDisplayArea() uses 8-pixel tile coordinates: row 7 is y=56..63.
+    display.updateDisplayArea(0, 7, 16, 1);
 }
 
 inline void renderSystemMenu(const String& title, const String* items,
