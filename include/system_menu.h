@@ -80,11 +80,11 @@ inline void run(InterRadioEncoder::Input& encoder,
                 case Action::Continue:
                     return;
                 case Action::WiFiReset:
-                    if (confirm(encoder, "WiFi reset",
+                    if (confirm(encoder, InterRadioLocalization::text("oled.menu.wifi"),
                                 InterRadioLocalization::text("oled.confirm.wifi"))) {
                         preferences.remove("ssid");
                         preferences.remove("password");
-                        showMessage("WiFi reset", InterRadioLocalization::text("oled.message.wifi.cleared"));
+                        showMessage(InterRadioLocalization::text("oled.menu.wifi"), InterRadioLocalization::text("oled.message.wifi.cleared"));
                         ESP.restart();
                     }
                     drawMenu(selected);
@@ -92,22 +92,22 @@ inline void run(InterRadioEncoder::Input& encoder,
                 case Action::AudioSettings:
                     preferences.remove("volume25");
                     preferences.remove("volume");
-                    showMessage("Audio settings", InterRadioLocalization::text("oled.message.audio.reset"));
+                    showMessage(InterRadioLocalization::text("oled.menu.audio"), InterRadioLocalization::text("oled.message.audio.reset"));
                     ESP.restart();
                     break;
                 case Action::FactoryReset:
-                    if (confirm(encoder, "Factory reset",
+                    if (confirm(encoder, InterRadioLocalization::text("oled.menu.factory"),
                                 InterRadioLocalization::text("oled.confirm.factory"))) {
                         // Keep LittleFS language packages; clear user settings,
                         // including the selected locale and network credentials.
                         preferences.clear();
-                        showMessage("Factory reset", InterRadioLocalization::text("oled.message.factory.reset"));
+                        showMessage(InterRadioLocalization::text("oled.menu.factory"), InterRadioLocalization::text("oled.message.factory.reset"));
                         ESP.restart();
                     }
                     drawMenu(selected);
                     break;
                 case Action::Restart:
-                    showMessage("Restart", InterRadioLocalization::text("oled.menu.restart"));
+                    showMessage(InterRadioLocalization::text("oled.menu.restart"), InterRadioLocalization::text("oled.menu.restart"));
                     ESP.restart();
                     break;
             }
