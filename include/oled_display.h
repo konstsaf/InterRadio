@@ -376,8 +376,8 @@ inline void renderSystemMenu(const String& title, const String* items,
     display.setDrawColor(1);
     drawLine(title, 9, WIDTH - 2, false, true);
     display.drawHLine(0, 12, WIDTH);
-    // Four rows use the same large Nokia font as the playback station title.
-    // The reduced row count preserves clear spacing and the dedicated footer.
+    // Station and folder rows use the compact small-bold Nokia font,
+    // matching the hint/footer text instead of the taller playback font.
     constexpr uint8_t ROW_HEIGHT = 10;
     for (uint8_t i = 0; i < itemCount && i < 4; ++i) {
         const int16_t top = 13 + static_cast<int16_t>(i) * ROW_HEIGHT;
@@ -388,7 +388,7 @@ inline void renderSystemMenu(const String& title, const String* items,
         } else {
             display.setDrawColor(1);
         }
-        drawLine(items[i], baseline, WIDTH - 2, true, false);
+        drawLine(items[i], baseline, WIDTH - 2, false, true);
         display.setDrawColor(1);
     }
     if (footer.length() > 0) {
