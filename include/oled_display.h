@@ -104,8 +104,11 @@ inline void drawLine(const String& text, int16_t baseline,
     }
 }
 
-inline uint16_t measureLineWidth(const String& text, bool large = true) {
-    display.setFont(large ? u8g2_font_n3310_big : u8g2_font_n3310_small);
+inline uint16_t measureLineWidth(const String& text, bool large = true,
+                                    bool bold = false) {
+    display.setFont(bold ? u8g2_font_n3310_small_bold
+                         : (large ? u8g2_font_n3310_big
+                                  : u8g2_font_n3310_small));
     const char* cursor = text.c_str();
     uint16_t width = 0;
     constexpr uint8_t LETTER_SPACING = 1;
