@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import argparse
 import subprocess
-import sys
 from pathlib import Path
 
 try:
@@ -98,6 +97,8 @@ def build_face(path: Path, size: int):
         glyphs.append((
             cp, width, height, offset[0], offset[1], advance, start
         ))
+    if len(bitmap) > 0xFFFF:
+        raise SystemExit(f"Generated {len(bitmap)} bitmap bytes; uint16_t offsets would overflow.")
     return glyphs, bitmap
 
 
