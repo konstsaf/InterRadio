@@ -381,6 +381,147 @@ class Catalog {
         return true;
     }
 
+
+    // Replace the complete catalog from a JSON file only after validating the
+    // entire document. Existing in-memory data is restored if persistence fails.
+    bool importFromFile(fs::FS& filesystem, const char* path) {
+        File file = filesystem.open(path, "r");
+        if (!file) return false;
+
+        JsonDocument document;
+        const DeserializationError error = deserializeJson(document, file);
+        file.close();
+        if (error || document["schemaVersion"] != CATALOG_SCHEMA_VERSION) {
+            return false;
+        }
+
+        JsonArrayConst folderArray = document["folders"].as<JsonArrayConst>();
+        JsonArrayConst stationArray = document["stations"].as<JsonArrayConst>();
+        if (folderArray.isNull() || stationArray.isNull() ||
+            folderArray.size() == 0 || folderArray.size() > MAX_FOLDERS ||
+            stationArray.size() > MAX_STATIONS ||
+            !document["nextFolderId"].is<uint32_t>() ||
+            !document["nextStationId"].is<uint32_t>() ||
+            !document["currentFolderId"].is<uint32_t>() ||
+            !document["currentStationId"].is<uint32_t>()) {
+            return false;
+        }
+
+        // Validate all fields and references before touching the live catalog.
+        uint32_t maxFolderId = 0;
+        for (JsonObjectConst item : folderArray) {
+            if (!item["id"].is<uint32_t>() ||
+                !item["name"].is<const char*>()) return false;
+            const uint32_t id = item["id"].as<uint32_t>();
+            const String name = item["name"].as<const char*>();
+            if (id == 0 || name.length() == 0 || name.length() > 48) return false;
+            if (id > maxFolderId) maxFolderId = id;
+            for (JsonObjectConst other : folderArray) {
+                if (&item == &other) break;
+                if (other["id"].as<uint32_t>() == id) return false;
+            }
+        }
+
+        uint32_t maxStationId = 0;
+        for (JsonObjectConst item : stationArray) {
+            if (!item["id"].is<uint32_t>() ||
+                !item["folderId"].is<uint32_t>() ||
+                !item["name"].is<const char*>() ||
+                !item["url"].is<const char*>()) return false;
+            const uint32_t id = item["id"].as<uint32_t>();
+            const uint32_t folderId = item["folderId"].as<uint32_t>();
+            const String name = item["name"].as<const char*>();
+            const String url = item["url"].as<const char*>();
+            if (id == 0 || name.length() > 96 || url.length() == 0 ||
+                url.length() > 512 ||
+                !(url.startsWith("http://") || url.startsWith("https://"))) {
+                return false;
+            }
+            bool folderFound = false;
+            for (JsonObjectConst folder : folderArray) {
+                if (folder["id"].as<uint32_t>() == folderId) {
+                    folderFound = true;
+                    break;
+                }
+            }
+            if (!folderFound) return false;
+            if (id > maxStationId) maxStationId = id;
+            for (JsonObjectConst other : stationArray) {
+                if (&item == &other) break;
+                if (other["id"].as<uint32_t>() == id) return false;
+            }
+        }
+
+        const uint32_t newNextFolderId = document["nextFolderId"].as<uint32_t>();
+        const uint32_t newNextStationId = document["nextStationId"].as<uint32_t>();
+        const uint32_t newCurrentFolderId = document["currentFolderId"].as<uint32_t>();
+        const uint32_t newCurrentStationId = document["currentStationId"].as<uint32_t>();
+        if (newNextFolderId == 0 || newNextStationId == 0 ||
+            newNextFolderId <= maxFolderId || newNextStationId <= maxStationId) {
+            return false;
+        }
+
+        bool currentFolderFound = false;
+        for (JsonObjectConst folder : folderArray) {
+            if (folder["id"].as<uint32_t>() == newCurrentFolderId) {
+                currentFolderFound = true;
+                break;
+            }
+        }
+        if (!currentFolderFound) return false;
+        if (newCurrentStationId != 0) {
+            bool currentStationFound = false;
+            for (JsonObjectConst station : stationArray) {
+                if (station["id"].as<uint32_t>() == newCurrentStationId) {
+                    currentStationFound = true;
+                    break;
+                }
+            }
+            if (!currentStationFound) return false;
+        }
+
+        const size_t oldFolderCount = folderCount_;
+        const size_t oldStationCount = stationCount_;
+        const uint32_t oldNextFolderId = nextFolderId_;
+        const uint32_t oldNextStationId = nextStationId_;
+        const uint32_t oldCurrentFolderId = currentFolderId_;
+        const uint32_t oldCurrentStationId = currentStationId_;
+        for (size_t i = 0; i < oldFolderCount; ++i) folderBackup_[i] = folders_[i];
+        for (size_t i = 0; i < oldStationCount; ++i) stationBackup_[i] = stations_[i];
+
+        folderCount_ = 0;
+        stationCount_ = 0;
+        for (JsonObjectConst item : folderArray) {
+            Folder& folder = folders_[folderCount_++];
+            folder.id = item["id"].as<uint32_t>();
+            folder.name = item["name"].as<const char*>();
+        }
+        for (JsonObjectConst item : stationArray) {
+            Station& station = stations_[stationCount_++];
+            station.id = item["id"].as<uint32_t>();
+            station.folderId = item["folderId"].as<uint32_t>();
+            station.name = item["name"].as<const char*>();
+            station.url = item["url"].as<const char*>();
+        }
+        nextFolderId_ = newNextFolderId;
+        nextStationId_ = newNextStationId;
+        currentFolderId_ = newCurrentFolderId;
+        currentStationId_ = newCurrentStationId;
+
+        if (!validateInMemory() || !save()) {
+            folderCount_ = oldFolderCount;
+            stationCount_ = oldStationCount;
+            nextFolderId_ = oldNextFolderId;
+            nextStationId_ = oldNextStationId;
+            currentFolderId_ = oldCurrentFolderId;
+            currentStationId_ = oldCurrentStationId;
+            for (size_t i = 0; i < oldFolderCount; ++i) folders_[i] = folderBackup_[i];
+            for (size_t i = 0; i < oldStationCount; ++i) stations_[i] = stationBackup_[i];
+            return false;
+        }
+        return true;
+    }
+
  private:
     fs::FS* filesystem_ = nullptr;
     Folder folders_[MAX_FOLDERS];
