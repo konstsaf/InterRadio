@@ -32,9 +32,9 @@ RANGES = (
 )
 
 FACES = (
-    ("Small", "Regular", 9),
-    ("Large", "Regular", 12),
-    ("Bold", "Bold", 9),
+    ("Small", "Regular", 7),
+    ("Large", "Regular", 11),
+    ("Bold", "Bold", 7),
 )
 
 
