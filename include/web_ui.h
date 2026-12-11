@@ -39,7 +39,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div class="card">
 <div class="eyebrow" data-i18n="web.now">Сейчас</div><h1 id="station">InterRadio</h1><p id="track">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
 <div class="volume"><label for="volume" style="margin:0" data-i18n="web.volume">Громкость</label><input id="volume" type="range" min="0" max="25" step="1" value="12"><strong id="volume-value">48%</strong></div>
-<div class="hint" data-i18n="web.radio.hint">Управление воспроизведением и каталог станций появятся здесь по мере подключения соответствующих функций.</div>
+<div class="hint" data-i18n="web.radio.hint">Управление каталогом радиостанций доступно на вкладке «Станции». Выбор станции на устройстве будет подключён следующим этапом.</div>
 </div>
 <div class="card"><h2 data-i18n="web.device.state">Состояние устройства</h2>
 <div class="statrow"><span data-i18n="web.wifi">Wi-Fi</span><span class="value" id="wifi-state">Проверка…</span></div>
@@ -392,8 +392,8 @@ function renderCatalog(data){
  else{select.disabled=false}
 }
 async function runCatalogAction(values){
- try{await catalogAction(values);catalogMessage('Каталог сохранён.')}
- catch(e){catalogMessage(e.message,true)}
+ try{await catalogAction(values);catalogMessage('Каталог сохранён.');return true}
+ catch(e){catalogMessage(e.message,true);return false}
 }
 async function deleteCatalogFolder(folder){
  if(!confirm('Удалить папку «'+folder.name+'»? Сначала выберите, что сделать с её станциями.'))return;
@@ -419,14 +419,15 @@ async function refreshCatalog(){
 }
 $('catalog-folder-form').addEventListener('submit',async e=>{
  e.preventDefault();const name=$('catalog-folder-name').value.trim();if(!name)return;
- await runCatalogAction({action:'addFolder',name});$('catalog-folder-name').value='';
+ if(await runCatalogAction({action:'addFolder',name}))$('catalog-folder-name').value='';
 });
 $('catalog-station-form').addEventListener('submit',async e=>{
  e.preventDefault();
  const folderId=$('catalog-station-folder').value;
  if(!folderId){catalogMessage('Сначала создайте папку.',true);return}
- await runCatalogAction({action:'addStation',folderId,name:$('catalog-station-name').value,url:$('catalog-station-url').value.trim()});
- $('catalog-station-name').value='';$('catalog-station-url').value='';
+ if(await runCatalogAction({action:'addStation',folderId,name:$('catalog-station-name').value,url:$('catalog-station-url').value.trim()})){
+  $('catalog-station-name').value='';$('catalog-station-url').value='';
+ }
 });
 async function refreshStatus(){
  try{
