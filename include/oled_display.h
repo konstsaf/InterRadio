@@ -5,7 +5,14 @@
 #include <Wire.h>
 #include <WiFi.h>
 #include "localization.h"
-#include "noto_oled_fonts.h"
+
+// Font data is compiled from C translation units. Declare the symbols with
+// C linkage so the C++ renderer resolves the unmangled linker names.
+extern "C" {
+extern const uint8_t u8g2_font_n3310_small[];
+extern const uint8_t u8g2_font_n3310_big[];
+extern const uint8_t u8g2_font_n3310_small_bold[];
+}
 
 namespace InterRadioDisplay {
 
@@ -60,86 +67,63 @@ inline uint32_t decodeUtf8(const char*& cursor) {
     return '?';
 }
 
-inline InterRadioNotoFont::Face fontFace(bool large, bool bold) {
-    if (bold) return InterRadioNotoFont::Face::Bold;
-    return large ? InterRadioNotoFont::Face::Large
-                 : InterRadioNotoFont::Face::Small;
-}
-
-inline uint16_t measureTextWidth(const String& text,
-                                 InterRadioNotoFont::Face face) {
-    const char* cursor = text.c_str();
-    uint16_t width = 0;
-    constexpr uint8_t LETTER_SPACING = 1;
-    while (*cursor != '\0') {
-        const uint32_t cp = decodeUtf8(cursor);
-        uint8_t glyphWidth = InterRadioNotoFont::glyphWidth(cp, face);
-        if (glyphWidth == 0) glyphWidth = 6;
-        width += static_cast<uint16_t>(glyphWidth + LETTER_SPACING);
-    }
-    return width > 0 ? width - LETTER_SPACING : 0;
-}
-
-inline void drawTextAt(const String& text, int16_t startX, int16_t baseline,
-                       InterRadioNotoFont::Face face) {
-    const char* cursor = text.c_str();
-    int16_t x = startX;
-    constexpr int16_t LETTER_SPACING = 1;
-    while (*cursor != '\0' && x < WIDTH) {
-        const char* start = cursor;
-        const uint32_t cp = decodeUtf8(cursor);
-        uint8_t glyphWidth = InterRadioNotoFont::glyphWidth(cp, face);
-        if (glyphWidth > 0) {
-            InterRadioNotoFont::drawGlyph(display, cp, x, baseline, face);
-        } else {
-            uint8_t rows[8] = {};
-            if (InterRadioLocalization::glyph(cp, rows)) {
-                for (uint8_t row = 0; row < 8; ++row) {
-                    for (uint8_t column = 0; column < 6; ++column) {
-                        if ((rows[row] & (0x80 >> column)) != 0)
-                            display.drawPixel(x + column, baseline - 7 + row);
-                    }
-                }
-            }
-            glyphWidth = 6;
-        }
-        (void)start;
-        x += glyphWidth + LETTER_SPACING;
-    }
-}
-
 inline void drawLine(const String& text, int16_t baseline,
                      uint16_t maxWidth, bool large = false, bool bold = false,
                      int16_t scrollOffset = 0) {
-    const auto face = fontFace(large, bold);
+    display.setFont(bold ? u8g2_font_n3310_small_bold
+                         : (large ? u8g2_font_n3310_big
+                                  : u8g2_font_n3310_small));
     const char* cursor = text.c_str();
     int16_t x = 2 - scrollOffset;
     constexpr int16_t LETTER_SPACING = 1;
     while (*cursor != '\0' && x < static_cast<int16_t>(maxWidth)) {
+        const char* start = cursor;
         const uint32_t cp = decodeUtf8(cursor);
-        uint8_t glyphWidth = InterRadioNotoFont::glyphWidth(cp, face);
-        if (glyphWidth > 0) {
-            if (x + glyphWidth > static_cast<int16_t>(maxWidth)) break;
-            InterRadioNotoFont::drawGlyph(display, cp, x, baseline, face);
-        } else {
-            uint8_t rows[8] = {};
-            if (InterRadioLocalization::glyph(cp, rows)) {
-                for (uint8_t row = 0; row < 8; ++row) {
-                    for (uint8_t column = 0; column < 6; ++column) {
-                        if ((rows[row] & (0x80 >> column)) != 0)
-                            display.drawPixel(x + column, baseline - 7 + row);
+        const String symbol(start, static_cast<unsigned int>(cursor - start));
+        if (cp <= 0x7E || (cp >= 0x0400 && cp <= 0x045F)) {
+            const int16_t width = display.getUTF8Width(symbol.c_str());
+            if (width > 0) {
+                if (x + width > static_cast<int16_t>(maxWidth)) break;
+                display.drawUTF8(x, baseline, symbol.c_str());
+                x += width + LETTER_SPACING;
+                continue;
+            }
+        }
+
+        uint8_t rows[8] = {};
+        if (InterRadioLocalization::glyph(cp, rows)) {
+            for (uint8_t row = 0; row < 8; ++row) {
+                for (uint8_t column = 0; column < 6; ++column) {
+                    if ((rows[row] & (0x80 >> column)) != 0) {
+                        display.drawPixel(x + column, baseline - 7 + row);
                     }
                 }
             }
-            glyphWidth = 6;
         }
-        x += glyphWidth + LETTER_SPACING;
+        x += 6 + LETTER_SPACING;
     }
 }
 
 inline uint16_t measureLineWidth(const String& text, bool large = true,
-                                 bool bold = false) {
-    return measureTextWidth(text, fontFace(large, bold));
+                                    bool bold = false) {
+    display.setFont(bold ? u8g2_font_n3310_small_bold
+                         : (large ? u8g2_font_n3310_big
+                                  : u8g2_font_n3310_small));
+    const char* cursor = text.c_str();
+    uint16_t width = 0;
+    constexpr uint8_t LETTER_SPACING = 1;
+    while (*cursor != '\0') {
+        const char* start = cursor;
+        const uint32_t cp = decodeUtf8(cursor);
+        const String symbol(start, static_cast<unsigned int>(cursor - start));
+        int16_t glyphWidth = 0;
+        if (cp <= 0x7E || (cp >= 0x0400 && cp <= 0x045F)) {
+            glyphWidth = display.getUTF8Width(symbol.c_str());
+        }
+        if (glyphWidth <= 0) glyphWidth = 6;
+        width += static_cast<uint16_t>(glyphWidth + LETTER_SPACING);
+    }
+    return width > 0 ? width - LETTER_SPACING : 0;
 }
 
 struct ScrollState {
@@ -253,28 +237,36 @@ inline void render(const String& address, const String& clockText,
     constexpr int16_t ADDRESS_X = 14;
     constexpr int16_t BATTERY_X = 120;
     constexpr int16_t CLOCK_BATTERY_GAP = 2;
-    // Noto Sans Display small bold face, vertically centered in the 13 px bar.
-    constexpr int16_t textBaseline = 10;
-    const auto statusFace = InterRadioNotoFont::Face::Bold;
-    const int16_t clockWidth = measureTextWidth(clockText, statusFace);
+    display.setFont(u8g2_font_n3310_small_bold);
+
+    // Keep the status text vertically centered, using the volume percentage font.
+    const int16_t fontAscent = display.getAscent();
+    const int16_t fontDescent = display.getDescent();
+    const int16_t fontHeight = fontAscent - fontDescent;
+    // The glyph ink sits slightly above the metric center; compensate by 1 px.
+    const int16_t textBaseline = (13 - fontHeight) / 2 + fontAscent + 1;
+
+    const int16_t clockWidth = display.getUTF8Width(clockText.c_str());
     const int16_t clockX = BATTERY_X - CLOCK_BATTERY_GAP - clockWidth;
     // Keep the complete IP address; do not truncate it to make room.
-    drawTextAt(shownAddress, ADDRESS_X, textBaseline, statusFace);
-    drawTextAt(clockText, clockX, textBaseline, statusFace);
+    display.drawUTF8(ADDRESS_X, textBaseline, shownAddress.c_str());
+
+    display.drawUTF8(clockX, textBaseline, clockText.c_str());
     drawBattery(BATTERY_X, 1, batteryPercent);
 
     // Long station and track titles bounce horizontally inside their own
     // clipped viewports, with short pauses at both ends.
     display.setDrawColor(1);
     const uint32_t scrollNow = millis();
-    drawScrollingLine(station, 28, scrollNow, stationScroll);
-    drawScrollingLine(track, 44, scrollNow, trackScroll);
+    drawScrollingLine(station, 29, scrollNow, stationScroll);
+    drawScrollingLine(track, 46, scrollNow, trackScroll);
 
     const uint8_t boundedVolume = volume > 25 ? 25 : volume;
     const uint8_t percent = static_cast<uint8_t>(boundedVolume * 4);
     const String percentText = (percent < 10 ? String(" ") : String("")) +
                                String(percent) + "%";
-    drawTextAt(percentText, 2, 62, InterRadioNotoFont::Face::Bold);
+    display.setFont(u8g2_font_n3310_small_bold);
+    display.drawUTF8(2, 62, percentText.c_str());
 
     constexpr int16_t BAR_X = 29;
     constexpr int16_t BAR_Y = 55;
@@ -302,10 +294,10 @@ inline void renderScrollingLines(const String& station, const String& track,
     display.drawBox(0, 32, WIDTH, 16);
     display.setDrawColor(1);
 
-    drawScrollingLine(station, 28, now, stationScroll);
+    drawScrollingLine(station, 29, now, stationScroll);
     display.updateDisplayArea(0, 2, 16, 2);
 
-    drawScrollingLine(track, 44, now, trackScroll);
+    drawScrollingLine(track, 46, now, trackScroll);
     display.updateDisplayArea(0, 4, 16, 2);
 }
 
@@ -323,7 +315,7 @@ inline void renderScrollingMenuFooter(const String& footer,
     const int16_t offset =
         scrollOffset(footer, VIEW_WIDTH, now, menuFooterScroll, false, true);
     display.setClipWindow(VIEW_LEFT, 55, VIEW_RIGHT - 1, 63);
-    drawLine(footer, 61, WIDTH - 2, false, true, offset);
+    drawLine(footer, 63, WIDTH - 2, false, true, offset);
     display.setMaxClipWindow();
 
     // updateDisplayArea() uses 8-pixel tile coordinates: row 7 is y=56..63.
@@ -341,7 +333,7 @@ inline void renderSystemMenu(const String& title, const String* items,
     // Five compact rows leave a dedicated, high-contrast footer.
     for (uint8_t i = 0; i < itemCount; ++i) {
         const int16_t top = 13 + static_cast<int16_t>(i) * 8;
-        const int16_t baseline = top + 5;
+        const int16_t baseline = top + 7;
         if (i == selected) {
             display.drawBox(0, top, WIDTH, 8);
             display.setDrawColor(0);
@@ -372,7 +364,7 @@ inline void renderSystemConfirmation(const String& title,
     const String noText = yesSelected ? "  Нет  " : "> Нет <";
     const String yesText = yesSelected ? "> Да <" : "  Да  ";
     drawLine(noText + "       " + yesText, 48, WIDTH - 2, false, true);
-    drawLine("Нажмите: выбор", 61, WIDTH - 2, false, false);
+    drawLine("Нажмите: выбор", 62, WIDTH - 2, false, false);
     display.sendBuffer();
 }
 
