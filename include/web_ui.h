@@ -52,45 +52,45 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 </section>
 <section id="stations" class="grid hidden">
 <div class="card full">
-<div class="eyebrow">Библиотека</div><h1>Каталог радиостанций</h1>
-<p>Создавайте папки, добавляйте станции и задавайте порядок воспроизведения. Пустое название станции автоматически заменяется названием из потока, а при его отсутствии — URL.</p>
+<div class="eyebrow" data-i18n="web.catalog.library">Библиотека</div><h1 data-i18n="web.catalog.title">Каталог радиостанций</h1>
+<p data-i18n="web.catalog.intro">Создавайте папки, добавляйте станции и задавайте порядок воспроизведения. Пустое название станции автоматически заменяется названием из потока, а при его отсутствии — URL.</p>
 <div class="card" style="margin:16px 0;background:var(--panel2)">
-<h2>Файл каталога</h2>
-<p class="hint">Сохраните весь список в JSON, отредактируйте его на компьютере и загрузите обратно. Импорт полностью заменяет каталог только после проверки файла.</p>
+<h2 data-i18n="web.catalog.file">Файл каталога</h2>
+<p class="hint" data-i18n="web.catalog.file.hint">Сохраните весь список в JSON, отредактируйте его на компьютере и загрузите обратно. Импорт полностью заменяет каталог только после проверки файла.</p>
 <div class="actions">
-<a class="button secondary" href="/api/v1/catalog/export" style="display:inline-flex;align-items:center;text-decoration:none">Скачать stations.json</a>
+<a class="button secondary" href="/api/v1/catalog/export" style="display:inline-flex;align-items:center;text-decoration:none" data-i18n="web.catalog.export">Скачать stations.json</a>
 <form id="catalog-import-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <input id="catalog-import-file" type="file" accept=".json,application/json" required style="max-width:260px">
-<button class="primary" type="submit" id="catalog-import-button">Загрузить каталог</button>
+<button class="primary" type="submit" id="catalog-import-button" data-i18n="web.catalog.import">Загрузить каталог</button>
 </form>
 </div>
 <div id="catalog-import-message" class="message" role="status"></div>
 </div>
 <div class="grid" style="margin-top:18px">
 <div>
-<h2>Папки</h2>
+<h2 data-i18n="web.catalog.folders">Папки</h2>
 <form id="catalog-folder-form">
-<label for="catalog-folder-name">Новая папка</label>
-<input id="catalog-folder-name" maxlength="48" required placeholder="Например, Джаз">
-<div class="actions"><button class="primary" type="submit" id="catalog-folder-add">Создать папку</button></div>
+<label for="catalog-folder-name" data-i18n="web.catalog.folder.new">Новая папка</label>
+<input id="catalog-folder-name" maxlength="48" required placeholder="Например, Джаз" data-i18n-placeholder="web.catalog.folder.placeholder">
+<div class="actions"><button class="primary" type="submit" id="catalog-folder-add" data-i18n="web.catalog.folder.create">Создать папку</button></div>
 </form>
 <div id="catalog-folders" class="network-list"></div>
 </div>
 <div>
-<h2>Добавить станцию</h2>
+<h2 data-i18n="web.catalog.station.add.title">Добавить станцию</h2>
 <form id="catalog-station-form">
-<label for="catalog-station-folder">Папка</label><select id="catalog-station-folder" required></select>
-<label for="catalog-station-name">Название (необязательно)</label><input id="catalog-station-name" maxlength="96" placeholder="Из метаданных потока">
-<label for="catalog-station-url">URL потока</label><input id="catalog-station-url" type="url" maxlength="512" required placeholder="https://example.com/radio.mp3">
-<div class="actions"><button class="primary" type="submit" id="catalog-station-add">Добавить станцию</button></div>
+<label for="catalog-station-folder" data-i18n="web.catalog.folder">Папка</label><select id="catalog-station-folder" required></select>
+<label for="catalog-station-name" data-i18n="web.catalog.station.name">Название (необязательно)</label><input id="catalog-station-name" maxlength="96" placeholder="Из метаданных потока" data-i18n-placeholder="web.catalog.station.name.placeholder">
+<label for="catalog-station-url" data-i18n="web.catalog.station.url">URL потока</label><input id="catalog-station-url" type="url" maxlength="512" required placeholder="https://example.com/radio.mp3">
+<div class="actions"><button class="primary" type="submit" id="catalog-station-add" data-i18n="web.catalog.station.add">Добавить станцию</button></div>
 </form>
 </div>
 </div>
 <div id="catalog-message" class="message" role="status"></div>
 </div>
 <div class="card full">
-<h2>Станции по папкам</h2>
-<div id="catalog-stations" class="network-list"><p>Загрузка каталога…</p></div>
+<h2 data-i18n="web.catalog.station.list">Станции по папкам</h2>
+<div id="catalog-stations" class="network-list"><p data-i18n="web.catalog.loading">Загрузка каталога…</p></div>
 </div>
 </section>
 <section id="settings" class="grid hidden">
@@ -113,26 +113,26 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <p class="hint" data-i18n="web.ap.hint">Если домашняя сеть недоступна, InterRadio поднимает собственную точку доступа. Подключитесь к ней и откройте адрес <b>192.168.4.1</b>. Интерфейс предназначен для локальной сети: не публикуйте его в интернете и не настраивайте перенаправление порта 80.</p>
 </div>
 <div class="card full">
-<h2>Часы и часовой пояс</h2>
-<p>Время синхронизируется через NTP при подключении к Wi-Fi. Укажите часовой пояс в формате POSIX TZ; настройка сохраняется в памяти устройства.</p>
+<h2 data-i18n="web.time.title">Часы и часовой пояс</h2>
+<p data-i18n="web.time.intro">Время синхронизируется через NTP при подключении к Wi-Fi. Укажите часовой пояс в формате POSIX TZ; настройка сохраняется в памяти устройства.</p>
 <form id="timezone-form">
-<label for="timezone-preset">Выберите часовой пояс</label>
-<select id="timezone-preset" aria-label="Предустановленный часовой пояс">
-<option value="UTC0">UTC</option>
-<option value="EST5EDT,M3.2.0/2,M11.1.0/2">Торонто / Нью-Йорк</option>
-<option value="CST6CDT,M3.2.0/2,M11.1.0/2">Чикаго</option>
-<option value="MST7MDT,M3.2.0/2,M11.1.0/2">Денвер</option>
-<option value="PST8PDT,M3.2.0/2,M11.1.0/2">Ванкувер / Лос-Анджелес</option>
-<option value="GMT0BST,M3.5.0/1,M10.5.0/2">Лондон</option>
-<option value="CET-1CEST,M3.5.0,M10.5.0/3">Берлин / Центральная Европа</option>
-<option value="MSK-3">Москва</option>
-<option value="JST-9">Токио</option>
-<option value="custom">Другой (POSIX TZ)</option>
+<label for="timezone-preset" data-i18n="web.time.preset">Выберите часовой пояс</label>
+<select id="timezone-preset" aria-label="Предустановленный часовой пояс" data-i18n-aria-label="web.time.preset">
+<option value="UTC0" data-i18n="web.time.utc">UTC</option>
+<option value="EST5EDT,M3.2.0/2,M11.1.0/2" data-i18n="web.time.toronto">Торонто / Нью-Йорк</option>
+<option value="CST6CDT,M3.2.0/2,M11.1.0/2" data-i18n="web.time.chicago">Чикаго</option>
+<option value="MST7MDT,M3.2.0/2,M11.1.0/2" data-i18n="web.time.denver">Денвер</option>
+<option value="PST8PDT,M3.2.0/2,M11.1.0/2" data-i18n="web.time.vancouver">Ванкувер / Лос-Анджелес</option>
+<option value="GMT0BST,M3.5.0/1,M10.5.0/2" data-i18n="web.time.london">Лондон</option>
+<option value="CET-1CEST,M3.5.0,M10.5.0/3" data-i18n="web.time.berlin">Берлин / Центральная Европа</option>
+<option value="MSK-3" data-i18n="web.time.moscow">Москва</option>
+<option value="JST-9" data-i18n="web.time.tokyo">Токио</option>
+<option value="custom" data-i18n="web.time.custom">Другой (POSIX TZ)</option>
 </select>
-<label for="timezone">Правило часового пояса (для режима «Другой»)</label>
+<label for="timezone" data-i18n="web.time.rule">Правило часового пояса (для режима «Другой»)</label>
 <input id="timezone" name="timezone" maxlength="48" required value="UTC0" autocomplete="off" spellcheck="false" placeholder="EST5EDT,M3.2.0/2,M11.1.0/2">
-<p class="hint">Примеры: UTC — <code>UTC0</code>; Торонто — <code>EST5EDT,M3.2.0/2,M11.1.0/2</code>; Москва — <code>MSK-3</code>; Лондон — <code>GMT0BST,M3.5.0/1,M10.5.0/2</code>.</p>
-<div class="actions"><button class="primary" id="timezone-save" type="submit">Сохранить часовой пояс</button><span class="hint" id="timezone-state">Текущее значение загружается…</span></div>
+<p class="hint" data-i18n="web.time.examples">Примеры: UTC — <code>UTC0</code>; Торонто — <code>EST5EDT,M3.2.0/2,M11.1.0/2</code>; Москва — <code>MSK-3</code>; Лондон — <code>GMT0BST,M3.5.0/1,M10.5.0/2</code>.</p>
+<div class="actions"><button class="primary" id="timezone-save" type="submit" data-i18n="web.time.save">Сохранить часовой пояс</button><span class="hint" id="timezone-state" data-i18n="web.time.loading">Текущее значение загружается…</span></div>
 <div id="timezone-message" class="message" role="status"></div>
 </form>
 </div>
