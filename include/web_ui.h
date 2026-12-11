@@ -159,7 +159,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 </div>
 <div class="card full">
 <h2 data-i18n="web.firmware.where">Где найти файл</h2>
-<p data-i18n="web.firmware.path">После успешной сборки PlatformIO файл находится в проекте: <code>.pio/build/esp32s3_devkitc1/firmware.bin</code>. Сохраните его на компьютере — этот же файл можно устанавливать повторно без новой сборки.</p>
+<p data-i18n="web.firmware.path">Исходный код проекта и инструкции доступны в <a href="https://github.com/konstsaf/InterRadio" target="_blank" rel="noopener noreferrer">репозитории InterRadio</a>. После сборки PlatformIO файл прошивки находится в проекте: <code>.pio/build/esp32s3_devkitc1/firmware.bin</code>.</p>
 </div>
 <div class="card full">
 <div class="eyebrow" data-i18n="web.localization">Локализация</div><h1 data-i18n="web.languages.title">Языковые пакеты</h1>

@@ -16,7 +16,7 @@
   "web.filesystem": "File system",
   "web.firmware.file": "Firmware file (.bin)",
   "web.firmware.instructions": "Select a firmware binary built for this device and upload it.",
-  "web.firmware.path": "Firmware",
+  "web.firmware.path": "Source code and build instructions are available in the <a href=\"https://github.com/konstsaf/InterRadio\" target=\"_blank\" rel=\"noopener noreferrer\">InterRadio repository</a>. After building with PlatformIO, the firmware file is located at <code>.pio/build/esp32s3_devkitc1/firmware.bin</code>.",
   "web.firmware.update": "Update firmware",
   "web.firmware.wait": "Keep the device powered on while the firmware is being written.",
   "web.firmware.warning": "Do not disconnect power or close this page during the update.",
