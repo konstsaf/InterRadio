@@ -104,29 +104,27 @@ inline void drawLine(const String& text, int16_t baseline,
 }
 
 inline void drawBattery(int16_t x, int16_t y, uint8_t percent) {
-    display.drawFrame(x, y, 9, 6);
-    display.drawBox(x + 9, y + 2, 2, 2);
+    // Compact Meshtastic-style battery glyph: outlined cell and level fill.
+    display.drawFrame(x, y + 1, 10, 7);
+    display.drawBox(x + 10, y + 3, 2, 3);
     const uint8_t bounded = percent > 100 ? 100 : percent;
-    const int16_t fill = static_cast<int16_t>((bounded * 5 + 50) / 100);
-    if (fill > 0) display.drawBox(x + 2, y + 2, fill, 2);
+    const int16_t fillWidth = static_cast<int16_t>((bounded * 6 + 50) / 100);
+    if (fillWidth > 0) display.drawBox(x + 2, y + 3, fillWidth, 3);
 }
 
 inline void drawWifi(int16_t x, int16_t y, int8_t rssi, bool connected) {
-    // A dot with three progressively wider radio-wave sectors.
-    display.drawDisc(x + 4, y + 8, 1);
-    if (!connected) return;
-    uint8_t sectors = rssi >= -55 ? 3 : (rssi >= -67 ? 2 : (rssi >= -78 ? 1 : 0));
-    if (sectors >= 1) {
-        display.drawLine(x + 2, y + 5, x + 4, y + 3);
-        display.drawLine(x + 4, y + 3, x + 6, y + 5);
+    // Four vertical bars, increasing in height with signal strength.
+    uint8_t bars = 0;
+    if (connected) {
+        bars = rssi >= -55 ? 4 : (rssi >= -67 ? 3 :
+               (rssi >= -78 ? 2 : (rssi >= -90 ? 1 : 0)));
     }
-    if (sectors >= 2) {
-        display.drawLine(x, y + 3, x + 4, y);
-        display.drawLine(x + 4, y, x + 8, y + 3);
-    }
-    if (sectors >= 3) {
-        display.drawLine(x - 1, y + 1, x + 4, y - 3);
-        display.drawLine(x + 4, y - 3, x + 9, y + 1);
+    constexpr uint8_t heights[] = {3, 5, 7, 9};
+    for (uint8_t i = 0; i < 4; ++i) {
+        const int16_t barX = x + static_cast<int16_t>(i) * 3;
+        const int16_t barY = y + 10 - heights[i];
+        display.drawFrame(barX, barY, 2, heights[i]);
+        if (i < bars) display.drawBox(barX, barY, 2, heights[i]);
     }
 }
 
@@ -136,24 +134,33 @@ inline void render(const String& address, const String& clockText,
     if (!ready) return;
     display.clearBuffer();
 
-    // Inverted status row: address at left; clock, battery and Wi-Fi at right.
+    // Inverted status row: Wi-Fi strength and IP on the left;
+    // bold clock and battery icon aligned to the right.
     display.setDrawColor(1);
     display.drawBox(0, 0, WIDTH, 13);
     display.setDrawColor(0);
-    display.setFont(u8g2_font_5x7_tf);
 
+    drawWifi(2, 2, rssi, wifiConnected);
+
+    display.setFont(u8g2_font_5x7_tf);
     String shownAddress = address;
-    constexpr int16_t RIGHT_EDGE = 77;
+    display.setFont(u8g2_font_5x7_tf);
+    constexpr int16_t ADDRESS_X = 16;
+    constexpr int16_t RIGHT_CONTENT_EDGE = 111;
+    display.setFont(u8g2_font_n3310_small_bold);
+    const int16_t clockWidth = display.getUTF8Width(clockText.c_str());
+    const int16_t clockX = RIGHT_CONTENT_EDGE - clockWidth;
+    display.setFont(u8g2_font_5x7_tf);
+    const int16_t addressMaxWidth = clockX - ADDRESS_X - 4;
     while (shownAddress.length() > 0 &&
-           display.getStrWidth(shownAddress.c_str()) > RIGHT_EDGE - 2) {
+           display.getStrWidth(shownAddress.c_str()) > addressMaxWidth) {
         shownAddress.remove(shownAddress.length() - 1);
     }
-    display.drawStr(2, 9, shownAddress.c_str());
+    display.drawStr(ADDRESS_X, 9, shownAddress.c_str());
 
-    const int16_t clockWidth = display.getStrWidth(clockText.c_str());
-    display.drawStr(77 + (25 - clockWidth), 9, clockText.c_str());
-    drawBattery(105, 3, batteryPercent);
-    drawWifi(118, 3, rssi, wifiConnected);
+    display.setFont(u8g2_font_n3310_small_bold);
+    display.drawUTF8(clockX, 10, clockText.c_str());
+    drawBattery(115, 2, batteryPercent);
 
     // Station and stream title use the proportional Cyrillic font with
     // additional tracking to prevent adjacent glyphs from visually merging.
