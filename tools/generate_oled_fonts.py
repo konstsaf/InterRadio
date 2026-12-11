@@ -25,7 +25,7 @@ RANGES = (
     (0x20, 0x7E),       # Basic Latin
     (0xA0, 0xFF),       # Latin-1
     (0x100, 0x24F),     # Latin Extended A/B
-    (0x250, 0x36F),     # IPA, spacing modifiers, combining marks
+    (0x250, 0x2FF),     # IPA and spacing modifiers
     (0x370, 0x3FF),     # Greek and Coptic
     (0x400, 0x52F),     # Cyrillic and Cyrillic Supplement
     (0x1E00, 0x1FFF),   # Latin Extended Additional and Greek Extended
