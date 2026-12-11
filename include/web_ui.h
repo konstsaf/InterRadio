@@ -37,12 +37,12 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div class="tabs"><button class="tab active" data-tab="radio" data-i18n="web.tab.radio">Радио</button><button class="tab" data-tab="stations" data-i18n="web.tab.stations">Станции</button><button class="tab" data-tab="settings" data-i18n="web.tab.settings">Настройки</button><button class="tab" data-tab="updates" data-i18n="web.tab.updates">Обновления</button></div>
 <section id="radio" class="grid">
 <div class="card">
-<div class="eyebrow" data-i18n="web.now">Сейчас</div><h1 id="station">InterRadio</h1><p id="track">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
+<div class="eyebrow" data-i18n="web.now">Сейчас</div><h1 id="station">InterRadio</h1><p id="track" data-i18n="web.track.starting">Ожидаем начало воспроизведения…</p>
 <div class="volume"><label for="volume" style="margin:0" data-i18n="web.volume">Громкость</label><input id="volume" type="range" min="0" max="25" step="1" value="12"><strong id="volume-value">48%</strong></div><div class="eyebrow" style="margin:20px 0 0" data-i18n="web.equalizer">Эквалайзер</div><div class="equalizer"><div class="eq-control"><label for="eq-bass" data-i18n="web.equalizer.bass">Низкие</label><input id="eq-bass" type="range" min="-12" max="12" step="1" value="0"><output id="eq-bass-value">0 дБ</output></div><div class="eq-control"><label for="eq-mid" data-i18n="web.equalizer.mid">Средние</label><input id="eq-mid" type="range" min="-12" max="12" step="1" value="0"><output id="eq-mid-value">0 дБ</output></div><div class="eq-control"><label for="eq-treble" data-i18n="web.equalizer.treble">Высокие</label><input id="eq-treble" type="range" min="-12" max="12" step="1" value="0"><output id="eq-treble-value">0 дБ</output></div></div>
 <div class="hint" data-i18n="web.radio.hint">Управление каталогом радиостанций доступно на вкладке «Станции».</div>
 </div>
 <div class="card"><h2 data-i18n="web.device.state">Состояние устройства</h2>
-<div class="statrow"><span data-i18n="web.wifi">Wi-Fi</span><span class="value" id="wifi-state">Проверка…</span></div>
+<div class="statrow"><span data-i18n="web.wifi">Wi-Fi</span><span class="value" id="wifi-state" data-i18n="web.checking">Проверка…</span></div>
 <div class="statrow"><span data-i18n="web.network">Сеть</span><span class="value" id="wifi-ssid">—</span></div>
 <div class="statrow"><span data-i18n="web.ip">IP-адрес</span><span class="value" id="wifi-ip">—</span></div>
 <div class="statrow"><span data-i18n="web.signal">Уровень сигнала</span><span class="value" id="wifi-rssi">—</span></div>
@@ -139,7 +139,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div class="card full">
 <div class="eyebrow" data-i18n="web.service">Сервис устройства</div><h1 data-i18n="web.diagnostics.title">Журнал диагностики</h1>
 <p data-i18n="web.diagnostics.instructions">Последние события с момента включения устройства. Журнал хранится в оперативной памяти и доступен без USB/Serial. Обновление выполняется автоматически.</p>
-<div class="statrow"><span data-i18n="web.filesystem">LittleFS</span><span class="value" id="fs-state">Проверка…</span></div>
+<div class="statrow"><span data-i18n="web.filesystem">LittleFS</span><span class="value" id="fs-state" data-i18n="web.checking">Проверка…</span></div>
 <div class="actions"><button class="secondary" id="log-refresh" type="button" data-i18n="web.refresh">Обновить</button><label style="display:flex;align-items:center;gap:8px;margin:0"><input id="log-auto" type="checkbox" checked style="width:auto"> <span data-i18n="web.auto.refresh">Автообновление</span></label></div>
 <pre id="diagnostic-log" class="logbox" aria-live="polite" data-i18n="web.log.waiting">Ожидание журнала…</pre>
 </div>
@@ -237,6 +237,7 @@ function applyLocalization(data){
   el.placeholder=value!==undefined?value:placeholderDefaults.get(el);
  });
  $('locale-current').textContent=tr('web.language.active.value','Активен: ')+data.displayName;
+ document.querySelectorAll('.eq-control output').forEach(el=>{const id=el.id.replace('-value','');const input=$(id);if(input)el.textContent=input.value+' '+tr('web.unit.db','дБ')});
  const select=$('header-locale');
  if(select&&Array.from(select.options).some(option=>option.value===data.locale))
   select.value=data.locale;
