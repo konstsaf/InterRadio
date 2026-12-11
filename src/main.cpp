@@ -763,7 +763,7 @@ void handleLanguageDelete() {
     }
 
     logEvent("LANG", String("Language pack removed: ") + locale);
-    sendJson(200, String("{\\"deleted\\":true,\\"localization\\":") +
+    sendJson(200, String("{\"deleted\":true,\"localization\":") +
                       InterRadioLocalization::localizationJson() + "}");
 }
 
