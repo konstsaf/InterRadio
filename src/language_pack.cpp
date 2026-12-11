@@ -314,7 +314,7 @@ bool hasDuplicateStringKeys(const String& source) {
                 source[position] == '\r' || source[position] == '\n')) ++position;
     };
 
-    String keys[128];
+    String keys[256];
     size_t keyCount = 0;
     skipWhitespace();
     if (position >= source.length() || source[position++] != '{') return true;
