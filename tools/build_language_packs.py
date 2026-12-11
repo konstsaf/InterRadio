@@ -78,7 +78,7 @@ def validate_pack(pack_dir: Path) -> tuple[str, str, bytes]:
 
     strings = read_json(pack_dir / "strings.json")
     if not 1 <= len(strings) <= 256:
-        fail("strings.json must contain 1..128 translations")
+        fail("strings.json must contain 1..256 translations")
     for key, value in strings.items():
         if not isinstance(key, str) or not key or not isinstance(value, str):
             fail("strings.json keys and values must be strings; keys cannot be empty")

@@ -1,165 +1,86 @@
-# InterRadio — требования и аппаратная конфигурация
+# InterRadio — requirements and hardware
 
-## Назначение
+[Русская версия](ru/requirements.md) · [Architecture](architecture.md)
 
-Автономный интернет-радиоприёмник на ESP32-S3. Повседневное управление
-выполняется энкодером и OLED, расширенное управление — через адаптивный
-веб-интерфейс со смартфона или компьютера.
+## Product scope
 
-## Аппаратная конфигурация
+InterRadio is a self-contained ESP32-S3 internet radio. Daily operation uses a rotary encoder and SSD1306 OLED; configuration and catalog management use the local web UI served by the device.
 
-### Контроллер
+## Hardware target and pin map
 
-ESP32-S3 DevKit, конфигурация проекта: 16 MB Flash, 8 MB PSRAM.
-PlatformIO board: `esp32-s3-devkitc-1`.
+Target: ESP32-S3-N16R8, 16 MiB QIO Flash and 8 MiB OPI PSRAM. PlatformIO environment: esp32s3_devkitc1; board definition: esp32-s3-devkitc-1.
 
-### MAX98357 (I2S)
+| Function | Signal | GPIO |
+|---|---|---:|
+| MAX98357A I2S | BCLK | 4 |
+| MAX98357A I2S | LRC / WS | 5 |
+| MAX98357A I2S | DOUT | 6 |
+| Amplifier enable | EN, active high | 14 |
+| SSD1306 I²C | SDA / SCL | 8 / 9 |
+| SSD1306 I²C address | Address | 0x3C |
+| Encoder | SW / CLK / DT | 10 / 11 / 12 |
+| Battery measurement | ADC | 7 |
 
-| Сигнал | GPIO |
-|---|---:|
-| BCK | 4 |
-| LRC | 5 |
-| DOUT | 6 |
-| EN | 14 |
+Battery measurement assumes one 18650 cell and an equal-resistor 1:2 divider on GPIO7. Firmware uses ADC attenuation, an approximate voltage-to-charge curve and a five-sample moving average. The percentage is an estimate, not a calibrated fuel-gauge reading.
 
-### OLED SSD1306, 128×64, I2C
+The onboard addressable RGB LED is explicitly turned off at startup. The current board profile defaults to GPIO48; board revisions using GPIO38 can override INTER_RADIO_RGB_LED_PIN. Unused GPIOs are not globally driven LOW.
 
-| Сигнал | GPIO |
-|---|---:|
-| SDA | 8 |
-| SCL | 9 |
-| Адрес | `0x3C` |
+## Network and setup
 
-### Энкодер
+- Saved Wi-Fi credentials are stored in NVS.
+- On boot the firmware connects to the saved network. With no credentials the setup AP starts immediately; if connection does not succeed within 25 seconds, AP fallback starts.
+- AP SSID is InterRadio-XXXX; password is a generated ten-digit number. Credentials are printed to Serial. OLED shows the AP address, not the password.
+- The web UI is reachable through AP and station mode.
+- New credentials are stored only after a successful connection.
+- Time-zone configuration accepts POSIX TZ strings; time is synchronized using public NTP servers.
 
-| Сигнал | GPIO |
-|---|---:|
-| SW | 10 |
-| CLK | 11 |
-| DT | 12 |
+The web server uses HTTP on port 80 without application authentication. Use it only on a trusted local network.
 
-### Измерение батареи
+## Radio, audio and controls
 
-Аккумулятор 18650, номинальное напряжение 3.7 V. Симметричный делитель
-напряжения подключён к GPIO7 (ADC). Точные номиналы резисторов и калибровка
-будут уточнены при испытаниях.
+Audio engine: ESP32-audioI2S 4.0.0; I2S output to MAX98357A. Stream metadata callbacks include streamtitle and station_name.
 
-### Энергопотребление и неиспользуемые GPIO
+Station display-name precedence: user-defined name, stream station_name metadata, then URL.
 
-- Встроенный адресный RGB-светодиод должен быть переведён в состояние OFF при запуске.
-- Неиспользуемые GPIO остаются входами с отключёнными внутренними подтяжками (высокоимпедансное состояние по умолчанию). Не выполнять массовую установку OUTPUT/LOW: это может конфликтовать с Flash/PSRAM, USB, strapping и внешней периферией.
-- GPIO переводятся в специальное состояние только после проверки схемы конкретной ревизии платы.
+Volume has 26 positions (0–25), shown as 0–100% in 4% increments. Firmware configures a linear dB curve. Encoder changes are saved after one second without rotation; browser changes are saved when the slider is released.
 
-## Функциональные требования
+Bass, Mid and Treble equalizer gains range from −12 to +12 dB and are persisted.
 
-### Запуск и сеть
+## Station catalog
 
-- После включения устройство пытается подключиться к сохранённой Wi-Fi-сети.
-- При успешном подключении автоматически запускается последняя выбранная
-  радиостанция.
-- Если сохранённая сеть недоступна, устройство поднимает собственную AP.
-- Для AP генерируется цифровой пароль; SSID и пароль показываются на OLED.
-- Веб-интерфейс доступен и в режиме станции Wi-Fi, и в режиме AP.
-- Через веб-интерфейс пользователь выбирает Wi-Fi-сеть и сохраняет параметры
-  подключения.
+The catalog is stored in LittleFS at /stations.json, schema version 1. Limits are 32 folders and 128 stations; nested folders are not supported. The web UI supports editing and JSON import/export; the encoder navigates the current folder and its stations. See [catalog specification](station-catalog.md).
 
-### Радиостанции и воспроизведение
+## OLED and encoder
 
-- Пользовательский список станций хранится в долговременной памяти.
-- Для каждой станции хранятся название и URL потока.
-- Поддерживаются добавление, удаление, редактирование и изменение порядка.
-- Выбранная станция сохраняется и автоматически запускается при следующем
-  включении.
-- Если поток передаёт метаданные композиции, они отображаются в веб-интерфейсе.
-- Веб-интерфейс позволяет управлять воспроизведением и громкостью. Регулятор имеет 25 ступеней (0–100%, шаг 4%); значения преобразуются в проверенный диапазон аудиобиблиотеки 0–18, превышение этого предела запрещено.
+Playback screen:
+- inverted status band: Wi-Fi signal, IP/AP address, clock and battery icon;
+- scrolling station name and stream title;
+- volume percentage and level bar.
 
-### Энкодер
+Long text scrolls by pixel movement. Three proportional Nokia 3310-derived font sizes are used; Greek glyph tables are compiled into all three. Built-in Russian and language-pack glyph resources provide additional Unicode coverage.
 
-Два режима: нормальный и выбор станции.
+Encoder:
+- Playback: rotation changes volume; short press opens station selection in the current folder.
+- Station selection: rotation previews stations; short press selects and starts the stream.
+- Long press in station selection opens folder selection.
+- Folder selection: short press confirms; long press cancels and returns to the previous folder's station list.
+- Ten seconds without input returns to playback without changing the playing station.
+- Playback long press is reserved for a future Bluetooth mode; Bluetooth audio is not implemented.
 
-Нормальный режим:
-- вращение — изменение громкости;
-- короткое нажатие — переход к выбору станции.
+Holding the encoder button during startup opens the localized system menu: Continue, Wi-Fi reset, audio reset, factory reset and Restart. Factory reset clears NVS but preserves LittleFS catalog and installed language packs.
 
-Режим выбора станции:
-- вращение — последовательный перебор станций по сохранённому порядку;
-- короткое нажатие — фиксация станции, запуск воспроизведения и возврат
-  в нормальный режим;
-- отсутствие активности в течение настраиваемого интервала (по умолчанию
-  5 секунд) — возврат в нормальный режим.
+## Web UI
 
-При включении устройство находится в нормальном режиме.
+Four tabs: Radio (station, stream title, volume, EQ); Stations (catalog management and import/export); Settings (Wi-Fi, time zone, diagnostics at the bottom); Updates (local firmware upload and language-pack management).
 
-### OLED
+## OTA implementation boundary
 
-Экран 128×64:
+The current implementation accepts a prebuilt .bin through POST /api/v1/update, streams it to the inactive OTA partition using Arduino Update, checks the received byte count and finalizes the ESP image with Update.end(true), then restarts.
 
-1. Верхняя инверсная строка: индикатор батареи слева, IP-адрес (или SSID
-   устройства в режиме AP) по центру, индикатор Wi-Fi справа.
-2. Средняя строка: название выбранной станции; длинное название прокручивается.
-3. Нижняя строка: линейная шкала громкости.
+This is local browser upload only. GitHub Releases lookup, remote firmware download, release manifest, SHA-256 publisher verification and tested bootloader rollback are not implemented.
 
-В режиме AP экран дополнительно должен позволять пользователю увидеть
-цифровой пароль. Способ компактного отображения и временное переключение
-информации будут определены при реализации UI.
+## Build
 
-### Веб-интерфейс
+Build with pio run -e esp32s3_devkitc1. Output image: .pio/build/esp32s3_devkitc1/firmware.bin.
 
-Адаптивный, минималистичный интерфейс для компьютера и смартфона.
-
-Раздел «Управление»:
-- название станции;
-- композиция, если поток предоставляет метаданные;
-- громкость;
-- напряжение и оценка уровня заряда батареи;
-- качество сигнала Wi-Fi;
-- трёхполосный эквалайзер (низкие, средние, высокие), если выбранный
-  аудиотракт позволяет реализовать его без неприемлемого влияния на
-  воспроизведение.
-
-Раздел «Настройки»:
-- управление списком станций и их порядком;
-- редактирование названий и URL;
-- выбор языка интерфейса;
-- загрузка языковых файлов из GitHub-репозитория и локальное хранение;
-- выбор и подключение к Wi-Fi;
-- настройка тайм-аута выхода из режима выбора станции;
-- запуск OTA-обновления и отображение его состояния.
-
-Веб-интерфейс должен работать как в обычном Wi-Fi-режиме, так и в AP.
-
-### OTA и языковые ресурсы
-
-- GitHub используется как источник опубликованных версий прошивки.
-- Проверка доступной версии и запуск обновления доступны из веб-интерфейса.
-- Языковые ресурсы хранятся в репозитории отдельно от прошивки и могут
-  обновляться независимо от неё.
-- OTA должен предусматривать проверку целостности образа и безопасное
-  поведение при неудачном обновлении; детали механизма определяются
-  архитектурным этапом.
-
-### Долговременное хранение
-
-После перезагрузки восстанавливаются:
-- параметры последней выбранной Wi-Fi-сети;
-- список станций и их порядок;
-- последняя выбранная станция;
-- уровень громкости;
-- язык и остальные настройки.
-
-Уровень громкости сохраняется отложенно: для веб-ползунка — при отпускании, для энкодера — после прекращения вращения. Во время перемещения веб-ползунка звук обновляется практически в реальном времени без записи каждого промежуточного значения во Flash.
-
-Если Wi-Fi-сеть недоступна, устройство переходит в AP.
-
-### Батарея
-
-Измеряется напряжение на ADC GPIO7. Процент заряда сначала реализуется как
-оценка по напряжению и уточняется экспериментальной калибровкой с учётом
-используемого аккумулятора и схемы делителя.
-
-## Состояние спецификации
-
-Это начальная согласованная функциональная спецификация. Детали протокола
-обмена веб-интерфейса, формата хранения настроек, аудиобиблиотеки, OTA,
-безопасности AP и реализации эквалайзера фиксируются в соответствующих
-архитектурных решениях до реализации.
+The target uses the official PlatformIO espressif32 platform, Arduino framework, two 7 MiB OTA application slots and a 1.875 MiB data partition labelled spiffs and mounted as LittleFS.
