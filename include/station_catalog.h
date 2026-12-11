@@ -409,21 +409,22 @@ class Catalog {
 
         // Validate all fields and references before touching the live catalog.
         uint32_t maxFolderId = 0;
-        for (JsonObjectConst item : folderArray) {
+        for (size_t i = 0; i < folderArray.size(); ++i) {
+            JsonObjectConst item = folderArray[i];
             if (!item["id"].is<uint32_t>() ||
                 !item["name"].is<const char*>()) return false;
             const uint32_t id = item["id"].as<uint32_t>();
             const String name = item["name"].as<const char*>();
             if (id == 0 || name.length() == 0 || name.length() > 48) return false;
             if (id > maxFolderId) maxFolderId = id;
-            for (JsonObjectConst other : folderArray) {
-                if (&item == &other) break;
-                if (other["id"].as<uint32_t>() == id) return false;
+            for (size_t j = 0; j < i; ++j) {
+                if (folderArray[j]["id"].as<uint32_t>() == id) return false;
             }
         }
 
         uint32_t maxStationId = 0;
-        for (JsonObjectConst item : stationArray) {
+        for (size_t i = 0; i < stationArray.size(); ++i) {
+            JsonObjectConst item = stationArray[i];
             if (!item["id"].is<uint32_t>() ||
                 !item["folderId"].is<uint32_t>() ||
                 !item["name"].is<const char*>() ||
@@ -446,9 +447,8 @@ class Catalog {
             }
             if (!folderFound) return false;
             if (id > maxStationId) maxStationId = id;
-            for (JsonObjectConst other : stationArray) {
-                if (&item == &other) break;
-                if (other["id"].as<uint32_t>() == id) return false;
+            for (size_t j = 0; j < i; ++j) {
+                if (stationArray[j]["id"].as<uint32_t>() == id) return false;
             }
         }
 
