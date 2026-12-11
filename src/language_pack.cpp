@@ -137,23 +137,32 @@ bool removeDirectoryTree(const String& path) {
     File directory = LittleFS.open(path, FILE_READ);
     if (!directory || !directory.isDirectory()) return false;
 
+    // Collect paths first. Removing entries while iterating a LittleFS
+    // directory can invalidate the iterator and leave older versions behind.
+    String entries[8];
+    bool directories[8] = {};
+    size_t count = 0;
     File entry = directory.openNextFile();
-    while (entry) {
+    while (entry && count < 8) {
         String entryPath = entry.name();
         if (!entryPath.startsWith("/")) entryPath = path + "/" + entryPath;
-        const bool isDirectory = entry.isDirectory();
+        entries[count] = entryPath;
+        directories[count] = entry.isDirectory();
+        ++count;
         entry.close();
-
-        const bool removed = isDirectory
-            ? removeDirectoryTree(entryPath)
-            : LittleFS.remove(entryPath);
-        if (!removed) {
-            directory.close();
-            return false;
-        }
         entry = directory.openNextFile();
     }
+    const bool overflow = static_cast<bool>(entry);
+    if (entry) entry.close();
     directory.close();
+    if (overflow) return false;
+
+    for (size_t i = 0; i < count; ++i) {
+        const bool removed = directories[i]
+            ? removeDirectoryTree(entries[i])
+            : LittleFS.remove(entries[i]);
+        if (!removed) return false;
+    }
     return LittleFS.rmdir(path);
 }
 
@@ -569,29 +578,29 @@ bool validateAndInstall() {
     }
 
     // Keep only the newly installed version for this locale.
-    File localeDirectory = LittleFS.open(localePath, FILE_READ);
-    if (localeDirectory && localeDirectory.isDirectory()) {
-        String obsoletePaths[32];
-        size_t obsoleteCount = 0;
-        File packageDirectory = localeDirectory.openNextFile();
-        while (packageDirectory) {
-            if (packageDirectory.isDirectory()) {
-                String packagePath = packageDirectory.name();
-                if (!packagePath.startsWith("/")) packagePath = localePath + "/" + packagePath;
-                if (packagePath != destination && obsoleteCount < 32) {
-                    obsoletePaths[obsoleteCount++] = packagePath;
+    String obsoletePaths[32];
+    size_t obsoleteCount = 0;
+    {
+        File localeDirectory = LittleFS.open(localePath, FILE_READ);
+        if (localeDirectory && localeDirectory.isDirectory()) {
+            File packageDirectory = localeDirectory.openNextFile();
+            while (packageDirectory && obsoleteCount < 32) {
+                if (packageDirectory.isDirectory()) {
+                    String packagePath = packageDirectory.name();
+                    if (!packagePath.startsWith("/")) packagePath = localePath + "/" + packagePath;
+                    if (packagePath != destination) obsoletePaths[obsoleteCount++] = packagePath;
                 }
+                packageDirectory.close();
+                packageDirectory = localeDirectory.openNextFile();
             }
-            packageDirectory.close();
-            packageDirectory = localeDirectory.openNextFile();
+            if (packageDirectory) packageDirectory.close();
+            localeDirectory.close();
         }
-        localeDirectory.close();
-        for (size_t i = 0; i < obsoleteCount; ++i) {
-            if (!removeDirectoryTree(obsoletePaths[i])) {
-                lastMessage = String("Новая версия установлена, но старую версию ") +
-                              obsoletePaths[i] + " не удалось удалить.";
-            }
-        }
+    }
+
+    bool obsoleteRemovalFailed = false;
+    for (size_t i = 0; i < obsoleteCount; ++i) {
+        if (!removeDirectoryTree(obsoletePaths[i])) obsoleteRemovalFailed = true;
     }
 
     LittleFS.remove(ARCHIVE_PATH);
@@ -600,6 +609,9 @@ bool validateAndInstall() {
     lastDisplayName = displayName;
     lastMessage = String("Пакет ") + displayName + " (" + locale + "), версия " +
                   version + ", успешно проверен и установлен.";
+    if (obsoleteRemovalFailed) {
+        lastMessage += " Внимание: не все старые версии удалось удалить.";
+    }
     state = InstallState::Installed;
     return true;
 }
