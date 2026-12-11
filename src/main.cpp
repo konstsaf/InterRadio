@@ -48,9 +48,6 @@ constexpr uint32_t STATION_SELECTION_TIMEOUT_MS = 10000;
 constexpr uint32_t VOLUME_SAVE_DELAY_MS = 1000;
 constexpr uint16_t HTTP_PORT = 80;
 constexpr char SETTINGS_NAMESPACE[] = "interradio";
-constexpr char NASHE_RADIO_URL[] =
-    "https://nashe1.hostingradio.ru:80/nashe-128.mp3";
-
 Audio* audioEngine = nullptr;
 InterRadioEncoder::Input encoderInput;
 WebServer webServer(HTTP_PORT);
