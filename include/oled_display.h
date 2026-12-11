@@ -157,7 +157,8 @@ inline void render(const String& address, const String& clockText,
     drawWifi(2, 2, rssi, wifiConnected);
 
     String shownAddress = address;
-    constexpr int16_t ADDRESS_X = 16;
+    // The Wi-Fi bars end at x=13; keep only a one-pixel gap before the IP.
+    constexpr int16_t ADDRESS_X = 14;
     constexpr int16_t BATTERY_X = 120;
     constexpr int16_t CLOCK_BATTERY_GAP = 2;
     display.setFont(u8g2_font_n3310_big);
@@ -170,11 +171,7 @@ inline void render(const String& address, const String& clockText,
 
     const int16_t clockWidth = display.getUTF8Width(clockText.c_str());
     const int16_t clockX = BATTERY_X - CLOCK_BATTERY_GAP - clockWidth;
-    const int16_t addressMaxWidth = clockX - ADDRESS_X - 3;
-    while (shownAddress.length() > 0 &&
-           display.getUTF8Width(shownAddress.c_str()) > addressMaxWidth) {
-        shownAddress.remove(shownAddress.length() - 1);
-    }
+    // Keep the complete IP address; do not truncate it to make room.
     display.drawUTF8(ADDRESS_X, textBaseline, shownAddress.c_str());
 
     display.drawUTF8(clockX, textBaseline, clockText.c_str());
