@@ -181,17 +181,17 @@
   "web.firmware.timeout": "Έληξε το χρονικό όριο. Μην αποσυνδέσετε την τροφοδοσία· ελέγξτε αν η συσκευή επανεκκινήθηκε.",
   "oled.menu.title": "ΜΕΝΟΥ ΣΥΣΤΗΜΑΤΟΣ",
   "oled.menu.continue": "Συνέχεια",
-  "oled.menu.wifi": "Επαναφορά Wi‑Fi",
+  "oled.menu.wifi": "Επαναφορά Wi-Fi",
   "oled.menu.audio": "Ρυθμίσεις ήχου",
   "oled.menu.factory": "Επαναφορά εργοστασιακών",
   "oled.menu.restart": "Επανεκκίνηση",
   "oled.menu.hint": "Περιστροφή / πάτημα",
-  "oled.confirm.wifi": "Επαναφορά Wi‑Fi;",
+  "oled.confirm.wifi": "Επαναφορά Wi-Fi;",
   "oled.confirm.factory": "Επαναφορά όλων;",
   "oled.confirm.no": "Όχι",
   "oled.confirm.yes": "Ναι",
   "oled.confirm.hint": "Πάτημα: επιλογή",
-  "oled.message.rebooting": "Επανεκκίνηση…",
+  "oled.message.rebooting": "Επανεκκίνηση...",
   "oled.message.wifi.cleared": "Το Wi‑Fi καθαρίστηκε",
   "oled.message.audio.reset": "Οι ρυθμίσεις ήχου μηδενίστηκαν",
   "oled.message.factory.reset": "Η επαναφορά ολοκληρώθηκε",
@@ -216,5 +216,6 @@
   "web.catalog.folder.move.id": "Εισαγάγετε το ID του φακέλου προορισμού:\n",
   "web.catalog.folder.delete.prompt": "Ενέργεια για τους σταθμούς:\n1 — μεταφορά σε υπάρχοντα φάκελο\n2 — δημιουργία φακέλου και μεταφορά\n3 — διαγραφή των σταθμών μαζί με τον φάκελο",
   "web.unit.db": "dB",
-  "web.track.wait.start": "Το Wi‑Fi συνδέθηκε. Εκκίνηση της ραδιοφωνικής ροής…"
+  "web.track.wait.start": "Το Wi‑Fi συνδέθηκε. Εκκίνηση της ραδιοφωνικής ροής…",
+  "web.footer.repository": "Αποθετήριο"
 }
