@@ -267,8 +267,8 @@ inline void render(const String& address, const String& clockText,
     // clipped viewports, with short pauses at both ends.
     display.setDrawColor(1);
     const uint32_t scrollNow = millis();
-    drawScrollingLine(station, 29, scrollNow, stationScroll);
-    drawScrollingLine(track, 45, scrollNow, trackScroll);
+    drawScrollingLine(station, 28, scrollNow, stationScroll);
+    drawScrollingLine(track, 44, scrollNow, trackScroll);
 
     const uint8_t boundedVolume = volume > 25 ? 25 : volume;
     const uint8_t percent = static_cast<uint8_t>(boundedVolume * 4);
@@ -302,10 +302,10 @@ inline void renderScrollingLines(const String& station, const String& track,
     display.drawBox(0, 32, WIDTH, 16);
     display.setDrawColor(1);
 
-    drawScrollingLine(station, 29, now, stationScroll);
+    drawScrollingLine(station, 28, now, stationScroll);
     display.updateDisplayArea(0, 2, 16, 2);
 
-    drawScrollingLine(track, 45, now, trackScroll);
+    drawScrollingLine(track, 44, now, trackScroll);
     display.updateDisplayArea(0, 4, 16, 2);
 }
 
