@@ -323,7 +323,7 @@ inline void renderScrollingMenuFooter(const String& footer,
     const int16_t offset =
         scrollOffset(footer, VIEW_WIDTH, now, menuFooterScroll, false, true);
     display.setClipWindow(VIEW_LEFT, 55, VIEW_RIGHT - 1, 63);
-    drawLine(footer, 63, WIDTH - 2, false, true, offset);
+    drawLine(footer, 62, WIDTH - 2, false, true, offset);
     display.setMaxClipWindow();
 
     // updateDisplayArea() uses 8-pixel tile coordinates: row 7 is y=56..63.
@@ -341,7 +341,7 @@ inline void renderSystemMenu(const String& title, const String* items,
     // Five compact rows leave a dedicated, high-contrast footer.
     for (uint8_t i = 0; i < itemCount; ++i) {
         const int16_t top = 13 + static_cast<int16_t>(i) * 8;
-        const int16_t baseline = top + 7;
+        const int16_t baseline = top + 6;
         if (i == selected) {
             display.drawBox(0, top, WIDTH, 8);
             display.setDrawColor(0);
@@ -372,7 +372,7 @@ inline void renderSystemConfirmation(const String& title,
     const String noText = yesSelected ? "  Нет  " : "> Нет <";
     const String yesText = yesSelected ? "> Да <" : "  Да  ";
     drawLine(noText + "       " + yesText, 48, WIDTH - 2, false, true);
-    drawLine("Нажмите: выбор", 62, WIDTH - 2, false, false);
+    drawLine("Нажмите: выбор", 61, WIDTH - 2, false, false);
     display.sendBuffer();
 }
 
