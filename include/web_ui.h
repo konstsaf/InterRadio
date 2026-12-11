@@ -319,7 +319,7 @@ $('language-form').addEventListener('submit',e=>{
  const form=new FormData();form.append('language',file,file.name);
  button.disabled=true;progress.style.display='block';progress.value=0;
  output.textContent=tr('web.language.uploading','Передача ZIP-пакета…');output.className='message';output.style.display='block';
- $('language-state').textContent='Загрузка…';
+ $('language-state').textContent=tr('web.language.uploading.status','Загрузка…');
  const xhr=new XMLHttpRequest();xhr.open('POST','/api/v1/languages/upload');xhr.timeout=120000;
  xhr.upload.onprogress=e=>{if(e.lengthComputable){progress.value=Math.round(e.loaded*100/e.total);$('language-state').textContent=tr('web.upload.progress','Передано ')+progress.value+'%'}};
  xhr.onload=async()=>{
@@ -334,10 +334,10 @@ $('language-form').addEventListener('submit',e=>{
      clearInterval(timer);button.disabled=false;
      if(s.state==='installed'){progress.value=100;$('language-state').textContent=tr('web.language.done',tr('web.install.done','Установка завершена'));output.className='message'}
      else{$('language-state').textContent=tr('web.language.rejected','Пакет отклонён');output.className='message error'}
-    }else if(attempts>180){clearInterval(timer);button.disabled=false;$('language-state').textContent='Проверка продолжается или прервана';}
+    }else if(attempts>180){clearInterval(timer);button.disabled=false;$('language-state').textContent=tr('web.language.upload.progress.check','Проверка продолжается или прервана');}
    },700);
   }else{
-   output.textContent=result.error||('Ошибка загрузки (HTTP '+xhr.status+').');output.className='message error';button.disabled=false;$('language-state').textContent=tr('web.retry',tr('web.retry','Можно повторить попытку'));
+   output.textContent=result.error||(tr('web.upload.error','Ошибка загрузки (HTTP ')+xhr.status+tr('web.upload.error.suffix',').'));output.className='message error';button.disabled=false;$('language-state').textContent=tr('web.retry','Можно повторить попытку');
   }
  };
  xhr.onerror=()=>{output.textContent=tr('web.language.connection.error','Соединение прервано. Проверьте состояние устройства и журнал диагностики.');output.className='message error';button.disabled=false};
@@ -398,7 +398,7 @@ function renderCatalog(data){
     const target=prompt('Введите ID папки назначения:\n'+choices);if(target===null)return;
     await runCatalogAction({action:'moveStation',id:station.id,folderId:target});
    }));
-   actions.append(catalogButton('Удалить',async()=>{
+   actions.append(catalogButton(tr('web.delete','Удалить'),async()=>{
     if(confirm(tr('web.catalog.station.delete.confirm','Удалить станцию «')+(station.name||station.url)+'»?'))await runCatalogAction({action:'deleteStation',id:station.id});
    }));
    stationRow.append(info,actions);stationList.append(stationRow);
@@ -408,7 +408,7 @@ function renderCatalog(data){
  else{select.disabled=false}
 }
 async function runCatalogAction(values){
- try{await catalogAction(values);catalogMessage(tr('web.catalog.saved',tr('web.catalog.saved','Каталог сохранён.')));return true}
+ try{await catalogAction(values);catalogMessage(tr('web.catalog.saved','Каталог сохранён.'));return true}
  catch(e){catalogMessage(e.message,true);return false}
 }
 async function deleteCatalogFolder(folder){
@@ -472,7 +472,7 @@ async function refreshStatus(){
   $('station').textContent=s.station||'InterRadio';
   const eq=s.equalizer||{bass:0,mid:0,treble:0};
   [['bass','eq-bass'],['mid','eq-mid'],['treble','eq-treble']].forEach(([key,id])=>{if(document.activeElement!==$(id))$(id).value=eq[key]||0;$(id+'-value').textContent=(Number($(id).value)>0?'+':'')+$(id).value+' дБ'});
-  $('track').textContent=s.folderSelection?'Выбор папки: вращайте энкодер, короткое нажатие откроет её станции.':(s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?(s.streamReady?(s.streamTitle||tr('web.track.no.title','Название композиции не передаётся')):tr('web.track.starting','Ожидаем начало воспроизведения…')):tr('web.track.starting','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.')));
+  $('track').textContent=s.folderSelection?tr('web.track.folder.selection','Выбор папки: вращайте энкодер, короткое нажатие откроет её станции.'):(s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?(s.streamReady?(s.streamTitle||tr('web.track.no.title','Название композиции не передаётся')):tr('web.track.starting','Ожидаем начало воспроизведения…')):tr('web.track.wait.start','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.')));
   const state=connected?tr('web.connected','Подключено'):tr('web.not.connected','Нет подключения');
   $('wifi-state').innerHTML='<span class="statusdot '+(connected?'ok':'warn')+'"></span>'+state;
   $('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';
@@ -533,14 +533,14 @@ $('firmware-form').addEventListener('submit',e=>{
  button.disabled=true;progress.style.display='block';progress.value=0;
  output.textContent=tr('web.firmware.uploading','Передача файла на устройство…');output.className='message';output.style.display='block';
  const xhr=new XMLHttpRequest();xhr.open('POST','/api/v1/update');xhr.timeout=180000;
- xhr.upload.onprogress=e=>{if(e.lengthComputable){progress.value=Math.round(e.loaded*100/e.total);$('firmware-state').textContent='Передано '+progress.value+'%'}};
+ xhr.upload.onprogress=e=>{if(e.lengthComputable){progress.value=Math.round(e.loaded*100/e.total);$('firmware-state').textContent=tr('web.upload.progress','Передано ')+progress.value+'%'}};
  xhr.onload=()=>{
   let result={};try{result=JSON.parse(xhr.responseText)}catch(_){}
   if(xhr.status>=200&&xhr.status<300&&result.updated){
-   progress.value=100;output.textContent=tr('web.firmware.installed','Прошивка записана и проверена. Устройство перезагружается; подождите, затем обновите страницу.');$('firmware-state').textContent='Установка завершена';
+   progress.value=100;output.textContent=tr('web.firmware.installed','Прошивка записана и проверена. Устройство перезагружается; подождите, затем обновите страницу.');$('firmware-state').textContent=tr('web.install.done','Установка завершена');
    setTimeout(()=>location.reload(),12000);
   }else{
-   output.textContent=result.error||('Ошибка обновления (HTTP '+xhr.status+').');output.className='message error';button.disabled=false;$('firmware-state').textContent='Можно повторить попытку';
+   output.textContent=result.error||(tr('web.firmware.upload.error','Ошибка обновления (HTTP ')+xhr.status+tr('web.firmware.upload.error.suffix',').'));output.className='message error';button.disabled=false;$('firmware-state').textContent=tr('web.retry','Можно повторить попытку');
   }
  };
  xhr.onerror=()=>{output.textContent=tr('web.connection.interrupted','Соединение прервано. Проверьте состояние устройства перед повторной загрузкой.');output.className='message error';button.disabled=false};
@@ -550,7 +550,7 @@ $('firmware-form').addEventListener('submit',e=>{
 let volumeTimer=null;let volumeRequest=Promise.resolve();
 let equalizerTimer=null;let equalizerRequest=Promise.resolve();
 function sendEqualizer(save=false){const values={bass:$('eq-bass').value,mid:$('eq-mid').value,treble:$('eq-treble').value};equalizerRequest=equalizerRequest.then(()=>api('/api/v1/equalizer',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...values,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
-['bass','mid','treble'].forEach(key=>{const input=$('eq-'+key);input.addEventListener('input',()=>{$('eq-'+key+'-value').textContent=(Number(input.value)>0?'+':'')+input.value+' дБ';clearTimeout(equalizerTimer);equalizerTimer=setTimeout(()=>sendEqualizer(false),100)});input.addEventListener('change',()=>{clearTimeout(equalizerTimer);sendEqualizer(true)})});
+['bass','mid','treble'].forEach(key=>{const input=$('eq-'+key);input.addEventListener('input',()=>{$('eq-'+key+'-value').textContent=(Number(input.value)>0?'+':'')+input.value+' '+tr('web.unit.db','дБ');clearTimeout(equalizerTimer);equalizerTimer=setTimeout(()=>sendEqualizer(false),100)});input.addEventListener('change',()=>{clearTimeout(equalizerTimer);sendEqualizer(true)})});
 function sendVolume(save=false){const value=$('volume').value;volumeRequest=volumeRequest.then(()=>api('/api/v1/volume',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({value,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
 $('volume').addEventListener('input',()=>{$('volume-value').textContent=(Number($('volume').value)*4)+'%';clearTimeout(volumeTimer);volumeTimer=setTimeout(()=>sendVolume(false),70)});
 $('volume').addEventListener('change',()=>{clearTimeout(volumeTimer);sendVolume(true)});
