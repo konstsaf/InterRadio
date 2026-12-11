@@ -338,7 +338,7 @@ inline void renderSystemMenu(const String& title, const String* items,
     if (footer.length() > 0) {
         display.drawBox(0, 55, WIDTH, 9);
         display.setDrawColor(0);
-        drawScrollingMenuFooter(footer, millis());
+        renderScrollingMenuFooter(footer, millis());
         display.setDrawColor(1);
     }
     display.sendBuffer();
