@@ -171,8 +171,7 @@ function setLocalizedContent(el,value){
  sanitize(template.content);
  el.replaceChildren(template.content.cloneNode(true));
 }
-async function refreshLocalization(){
- const data=await api('/api/v1/localization');
+function applyLocalization(data){
  activeTranslations=data.translations||{};
  document.documentElement.lang=data.locale||'ru-RU';
  document.documentElement.dataset.locale=data.locale||'ru-RU';
@@ -186,9 +185,15 @@ async function refreshLocalization(){
   if(value!==undefined)el.placeholder=value;
  });
  $('locale-current').textContent=tr('web.language.active.value','Активен: ')+data.displayName;
+ const select=$('header-locale');
+ if(select&&Array.from(select.options).some(option=>option.value===data.locale))
+  select.value=data.locale;
  return data;
 }
-async function api(path,options){const r=await fetch(path,options);const data=await r.json();if(!r.ok)throw new Error(data.error||tr('web.error.request','Ошибка запроса'));return data}
+async function refreshLocalization(){
+ return applyLocalization(await api('/api/v1/localization'));
+}
+async function api(path,options){const r=await fetch(path,{cache:'no-store',...options});const data=await r.json();if(!r.ok)throw new Error(data.error||tr('web.error.request','Ошибка запроса'));return data}
 async function refreshLog(){
  try{
   const data=await api('/api/v1/log');
@@ -203,7 +208,7 @@ $('log-refresh').addEventListener('click',refreshLog);
 async function refreshLanguageStatus(){
  try{
   const s=await api('/api/v1/languages');
-  const locale=await refreshLocalization();
+  const activeLocale=document.documentElement.dataset.locale||'ru-RU';
   $('language-install-state').textContent=tr('web.language.state.'+s.state,s.state);
   const installed=s.installed||[];
   $('language-installed').textContent=installed.length?installed.map(p=>p.displayName+' · '+p.locale+' · '+p.version).join(' | '):tr('web.no.packs','Пакеты не установлены');
@@ -214,7 +219,7 @@ async function refreshLanguageStatus(){
   options.forEach(p=>{
    const compact=document.createElement('option');compact.value=p.locale;compact.textContent=shortLabel(p.locale);compact.title=p.displayName;headerSelect.append(compact);
   });
-  const selected=options.some(o=>o.locale===locale.locale)?locale.locale:(options.some(o=>o.locale===previous)?previous:'ru-RU');
+  const selected=options.some(o=>o.locale===activeLocale)?activeLocale:(options.some(o=>o.locale===previous)?previous:'ru-RU');
   headerSelect.value=selected;
   if(s.state==='failed'&&s.message){$('language-message').textContent=s.message;$('language-message').className='message error';$('language-message').style.display='block'}
   else if(s.state==='installed'){$('language-message').textContent=tr('web.language.installed','Language package installed successfully.');$('language-message').className='message';$('language-message').style.display='block'}
@@ -223,10 +228,10 @@ async function refreshLanguageStatus(){
  }catch(e){$('language-install-state').textContent=tr('web.no.connection','Нет связи');$('language-message').textContent=e.message;$('language-message').className='message error';$('language-message').style.display='block';return null}
 }
 $('header-locale').addEventListener('change',async()=>{
- const select=$('header-locale');select.disabled=true;
+ const select=$('header-locale'),requestedLocale=select.value;select.disabled=true;
  try{
-  await api('/api/v1/languages/select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({locale:select.value})});
-  await refreshLocalization();
+  const localization=await api('/api/v1/languages/select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({locale:requestedLocale})});
+  applyLocalization(localization);
   await Promise.all([refreshStatus(),refreshLog()]);
   $('locale-message').textContent=tr('web.language.changed','Язык интерфейса и экрана изменён.');
   $('locale-message').className='message';$('locale-message').style.display='block';
@@ -352,7 +357,7 @@ let volumeTimer=null;let volumeRequest=Promise.resolve();
 function sendVolume(save=false){const value=$('volume').value;volumeRequest=volumeRequest.then(()=>api('/api/v1/volume',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({value,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
 $('volume').addEventListener('input',()=>{$('volume-value').textContent=(Number($('volume').value)*4)+'%';clearTimeout(volumeTimer);volumeTimer=setTimeout(()=>sendVolume(false),70)});
 $('volume').addEventListener('change',()=>{clearTimeout(volumeTimer);sendVolume(true)});
-refreshLanguageStatus();refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('diagnostics').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('languages').classList.contains('hidden'))refreshLanguageStatus()},2000);
+refreshLocalization();refreshLanguageStatus();refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('diagnostics').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('languages').classList.contains('hidden'))refreshLanguageStatus()},2000);
 </script>
 </body></html>
 )INTERRADIO_HTML";
