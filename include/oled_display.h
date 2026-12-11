@@ -103,13 +103,28 @@ inline void drawLine(const String& text, int16_t baseline,
     }
 }
 
+// Meshtastic vertical 7x11 battery bitmap and the 8x3 side-gap mask
+// used to keep the proportional fill separate from the outline.
+static const uint8_t batteryBitmapVertical[] PROGMEM = {
+    0b00011100, 0b00111110, 0b01000001, 0b01000001, 0b00000000,
+    0b00000000, 0b00000000, 0b01000001, 0b01000001, 0b01000001,
+    0b00111110
+};
+static const uint8_t batterySideGapsVertical[] PROGMEM = {
+    0b10000010, 0b10000010, 0b10000010
+};
+
 inline void drawBattery(int16_t x, int16_t y, uint8_t percent) {
-    // Compact Meshtastic-style battery glyph: outlined cell and level fill.
-    display.drawFrame(x, y + 1, 10, 7);
-    display.drawBox(x + 10, y + 3, 2, 3);
     const uint8_t bounded = percent > 100 ? 100 : percent;
-    const int16_t fillWidth = static_cast<int16_t>((bounded * 6 + 50) / 100);
-    if (fillWidth > 0) display.drawBox(x + 2, y + 3, fillWidth, 3);
+    display.drawXBMP(x, y, 7, 11, batteryBitmapVertical);
+    display.drawXBMP(x - 1, y + 4, 8, 3, batterySideGapsVertical);
+
+    // Fill grows upward from the bottom, matching Meshtastic's vertical icon.
+    const int16_t fillHeight = static_cast<int16_t>(8 * bounded / 100);
+    if (fillHeight > 0) {
+        const int16_t fillY = y - fillHeight;
+        display.drawBox(x + 1, fillY + 10, 5, fillHeight);
+    }
 }
 
 inline void drawWifi(int16_t x, int16_t y, int8_t rssi, bool connected) {
@@ -142,23 +157,20 @@ inline void render(const String& address, const String& clockText,
     drawWifi(2, 2, rssi, wifiConnected);
 
     String shownAddress = address;
-    display.setFont(u8g2_font_5x7_tf);
     constexpr int16_t ADDRESS_X = 16;
     constexpr int16_t RIGHT_CONTENT_EDGE = 111;
     display.setFont(u8g2_font_n3310_small_bold);
     const int16_t clockWidth = display.getUTF8Width(clockText.c_str());
     const int16_t clockX = RIGHT_CONTENT_EDGE - clockWidth;
-    display.setFont(u8g2_font_5x7_tf);
     const int16_t addressMaxWidth = clockX - ADDRESS_X - 4;
     while (shownAddress.length() > 0 &&
-           display.getStrWidth(shownAddress.c_str()) > addressMaxWidth) {
+           display.getUTF8Width(shownAddress.c_str()) > addressMaxWidth) {
         shownAddress.remove(shownAddress.length() - 1);
     }
-    display.drawStr(ADDRESS_X, 9, shownAddress.c_str());
+    display.drawUTF8(ADDRESS_X, 10, shownAddress.c_str());
 
-    display.setFont(u8g2_font_n3310_small_bold);
     display.drawUTF8(clockX, 10, clockText.c_str());
-    drawBattery(115, 2, batteryPercent);
+    drawBattery(120, 1, batteryPercent);
 
     // Station and stream title use the proportional Cyrillic font with
     // additional tracking to prevent adjacent glyphs from visually merging.
