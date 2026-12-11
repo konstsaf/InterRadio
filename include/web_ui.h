@@ -32,9 +32,9 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 </style>
 </head>
 <body>
-<header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><select id="header-locale" class="header-language" aria-label="Язык интерфейса"><option value="ru-RU">РУС</option></select></header>
+<header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><select id="header-locale" class="header-language" aria-label="Язык интерфейса" data-i18n-aria-label="web.language.select"><option value="ru-RU">РУС</option></select></header>
 <main>
-<div class="tabs"><button class="tab active" data-tab="radio" data-i18n="web.tab.radio">Радио</button><button class="tab" data-tab="stations">Станции</button><button class="tab" data-tab="settings" data-i18n="web.tab.settings">Настройки</button><button class="tab" data-tab="updates" data-i18n="web.tab.updates">Обновления</button></div>
+<div class="tabs"><button class="tab active" data-tab="radio" data-i18n="web.tab.radio">Радио</button><button class="tab" data-tab="stations" data-i18n="web.tab.stations">Станции</button><button class="tab" data-tab="settings" data-i18n="web.tab.settings">Настройки</button><button class="tab" data-tab="updates" data-i18n="web.tab.updates">Обновления</button></div>
 <section id="radio" class="grid">
 <div class="card">
 <div class="eyebrow" data-i18n="web.now">Сейчас</div><h1 id="station">InterRadio</h1><p id="track">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
