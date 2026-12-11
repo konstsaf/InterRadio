@@ -228,38 +228,63 @@ void onAudioInfo(Audio::msg_t message) {
 }
 
 uint8_t readBatteryPercent() {
-    // GPIO7 measures half of the cell voltage through the 1:1 divider.
-    uint32_t pinMillivolts = 0;
-    constexpr uint8_t SAMPLE_COUNT = 8;
-    for (uint8_t i = 0; i < SAMPLE_COUNT; ++i) {
-        pinMillivolts += analogReadMilliVolts(BATTERY_ADC_PIN);
-        delayMicroseconds(250);
-    }
-    const uint32_t batteryMv =
-        (pinMillivolts / SAMPLE_COUNT) * BATTERY_DIVIDER_MULTIPLIER;
+    // Read a fresh ADC-derived percentage once per second, then average the
+    // latest five measurements. All callers receive the same smoothed value.
+    static uint8_t samples[5] = {};
+    static uint8_t sampleCount = 0;
+    static uint8_t nextSample = 0;
+    static uint32_t lastSampleAt = 0;
+    static uint8_t smoothedPercent = 0;
+    const uint32_t now = millis();
 
-    // Approximate resting-voltage curve for a single Li-ion 18650 cell.
-    // Interpolation avoids the misleadingly linear state-of-charge estimate.
-    static const uint16_t voltageMv[] = {
-        3000, 3200, 3300, 3400, 3500, 3600,
-        3700, 3800, 3900, 4000, 4100, 4200
-    };
-    static const uint8_t chargePercent[] = {
-        0, 3, 8, 15, 25, 40, 55, 70, 82, 90, 96, 100
-    };
-    if (batteryMv <= voltageMv[0]) return 0;
-    if (batteryMv >= voltageMv[11]) return 100;
-    for (uint8_t i = 1; i < 12; ++i) {
-        if (batteryMv <= voltageMv[i]) {
-            const uint32_t span = voltageMv[i] - voltageMv[i - 1];
-            const uint32_t offset = batteryMv - voltageMv[i - 1];
-            const uint32_t percentSpan =
-                chargePercent[i] - chargePercent[i - 1];
-            return static_cast<uint8_t>(
-                chargePercent[i - 1] + (percentSpan * offset + span / 2) / span);
+    if (sampleCount == 0 || static_cast<uint32_t>(now - lastSampleAt) >= 1000) {
+        // GPIO7 measures half of the cell voltage through the 1:1 divider.
+        uint32_t pinMillivolts = 0;
+        constexpr uint8_t ADC_SAMPLE_COUNT = 8;
+        for (uint8_t i = 0; i < ADC_SAMPLE_COUNT; ++i) {
+            pinMillivolts += analogReadMilliVolts(BATTERY_ADC_PIN);
+            delayMicroseconds(250);
         }
+        const uint32_t batteryMv =
+            (pinMillivolts / ADC_SAMPLE_COUNT) * BATTERY_DIVIDER_MULTIPLIER;
+
+        // Approximate resting-voltage curve for a single Li-ion 18650 cell.
+        static const uint16_t voltageMv[] = {
+            3000, 3200, 3300, 3400, 3500, 3600,
+            3700, 3800, 3900, 4000, 4100, 4200
+        };
+        static const uint8_t chargePercent[] = {
+            0, 3, 8, 15, 25, 40, 55, 70, 82, 90, 96, 100
+        };
+        uint8_t measuredPercent = 0;
+        if (batteryMv >= voltageMv[11]) {
+            measuredPercent = 100;
+        } else if (batteryMv > voltageMv[0]) {
+            for (uint8_t i = 1; i < 12; ++i) {
+                if (batteryMv <= voltageMv[i]) {
+                    const uint32_t span = voltageMv[i] - voltageMv[i - 1];
+                    const uint32_t offset = batteryMv - voltageMv[i - 1];
+                    const uint32_t percentSpan =
+                        chargePercent[i] - chargePercent[i - 1];
+                    measuredPercent = static_cast<uint8_t>(
+                        chargePercent[i - 1] +
+                        (percentSpan * offset + span / 2) / span);
+                    break;
+                }
+            }
+        }
+
+        samples[nextSample] = measuredPercent;
+        nextSample = static_cast<uint8_t>((nextSample + 1) % 5);
+        if (sampleCount < 5) ++sampleCount;
+        lastSampleAt = now;
+
+        uint16_t total = 0;
+        for (uint8_t i = 0; i < sampleCount; ++i) total += samples[i];
+        smoothedPercent = static_cast<uint8_t>(
+            (total + sampleCount / 2) / sampleCount);
     }
-    return 100;
+    return smoothedPercent;
 }
 
 bool validTimezone(const String& value) {
