@@ -487,7 +487,7 @@ bool validateStrings() {
     if (error || !document.is<JsonObject>()) return false;
 
     JsonObjectConst object = document.as<JsonObjectConst>();
-    if (object.size() == 0 || object.size() > 128) return false;
+    if (object.size() == 0 || object.size() > 256) return false;
     for (JsonPairConst pair : object) {
         const char* key = pair.key().c_str();
         JsonVariantConst value = pair.value();
