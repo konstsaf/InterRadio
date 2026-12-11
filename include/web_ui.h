@@ -395,7 +395,7 @@ function renderCatalog(data){
    actions.append(catalogButton(tr('web.move','Переместить'),async()=>{
     const choices=data.folders.filter(item=>item.id!==station.folderId).map(item=>item.id+': '+item.name).join('\n');
     if(!choices){alert(tr('web.catalog.move.none','Нет другой папки для перемещения.'));return}
-    const target=prompt('Введите ID папки назначения:\n'+choices);if(target===null)return;
+    const target=prompt(tr('web.catalog.folder.move.id','Введите ID папки назначения:\n')+choices);if(target===null)return;
     await runCatalogAction({action:'moveStation',id:station.id,folderId:target});
    }));
    actions.append(catalogButton(tr('web.delete','Удалить'),async()=>{
@@ -413,7 +413,7 @@ async function runCatalogAction(values){
 }
 async function deleteCatalogFolder(folder){
  if(!confirm(tr('web.catalog.folder.delete.confirm','Удалить папку «')+folder.name+tr('web.catalog.folder.delete.suffix','»? Сначала выберите, что сделать с её станциями.')))return;
- const choice=prompt('Действие со станциями:\n1 — перенести в существующую папку\n2 — создать новую папку и перенести\n3 — удалить станции вместе с папкой');
+ const choice=prompt(tr('web.catalog.folder.delete.prompt','Действие со станциями:\n1 — перенести в существующую папку\n2 — создать новую папку и перенести\n3 — удалить станции вместе с папкой'));
  if(choice===null)return;
  let values={action:'deleteFolder',id:folder.id};
  if(choice==='1'){
@@ -471,7 +471,7 @@ async function refreshStatus(){
   if(document.activeElement!==$('volume')){$('volume').value=s.volume;$('volume-value').textContent=(s.volume*4)+'%'}
   $('station').textContent=s.station||'InterRadio';
   const eq=s.equalizer||{bass:0,mid:0,treble:0};
-  [['bass','eq-bass'],['mid','eq-mid'],['treble','eq-treble']].forEach(([key,id])=>{if(document.activeElement!==$(id))$(id).value=eq[key]||0;$(id+'-value').textContent=(Number($(id).value)>0?'+':'')+$(id).value+' дБ'});
+  [['bass','eq-bass'],['mid','eq-mid'],['treble','eq-treble']].forEach(([key,id])=>{if(document.activeElement!==$(id))$(id).value=eq[key]||0;$(id+'-value').textContent=(Number($(id).value)>0?'+':'')+$(id).value+' '+tr('web.unit.db','дБ')});
   $('track').textContent=s.folderSelection?tr('web.track.folder.selection','Выбор папки: вращайте энкодер, короткое нажатие откроет её станции.'):(s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?(s.streamReady?(s.streamTitle||tr('web.track.no.title','Название композиции не передаётся')):tr('web.track.starting','Ожидаем начало воспроизведения…')):tr('web.track.wait.start','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.')));
   const state=connected?tr('web.connected','Подключено'):tr('web.not.connected','Нет подключения');
   $('wifi-state').innerHTML='<span class="statusdot '+(connected?'ok':'warn')+'"></span>'+state;
