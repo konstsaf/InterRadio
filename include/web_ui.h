@@ -150,14 +150,36 @@ document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>show
 function message(text,error=false){const el=$('wifi-message');el.textContent=text;el.className='message'+(error?' error':'');el.style.display='block'}
 let activeTranslations={};
 function tr(key,fallback=''){return activeTranslations[key]||fallback}
+function setLocalizedContent(el,value){
+ const template=document.createElement('template');
+ template.innerHTML=value;
+ const allowedTags=new Set(['B','STRONG','EM','CODE','BR']);
+ const sanitize=node=>{
+  Array.from(node.childNodes).forEach(child=>{
+   if(child.nodeType===Node.ELEMENT_NODE){
+    if(!allowedTags.has(child.tagName)){
+     child.replaceWith(document.createTextNode(child.textContent));
+    }else{
+     Array.from(child.attributes).forEach(attribute=>child.removeAttribute(attribute.name));
+     sanitize(child);
+    }
+   }else if(child.nodeType!==Node.TEXT_NODE){
+    child.remove();
+   }
+  });
+ };
+ sanitize(template.content);
+ el.replaceChildren(template.content.cloneNode(true));
+}
 async function refreshLocalization(){
  const data=await api('/api/v1/localization');
  activeTranslations=data.translations||{};
  document.documentElement.lang=data.locale||'ru-RU';
+ document.documentElement.dataset.locale=data.locale||'ru-RU';
  document.title=tr('web.title','InterRadio');
  document.querySelectorAll('[data-i18n]').forEach(el=>{
   const value=activeTranslations[el.dataset.i18n];
-  if(value!==undefined)el.textContent=value;
+  if(value!==undefined)setLocalizedContent(el,value);
  });
  document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{
   const value=activeTranslations[el.dataset.i18nPlaceholder];
@@ -205,6 +227,7 @@ $('header-locale').addEventListener('change',async()=>{
  try{
   await api('/api/v1/languages/select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({locale:select.value})});
   await refreshLocalization();
+  await Promise.all([refreshStatus(),refreshLog()]);
   $('locale-message').textContent=tr('web.language.changed','Язык интерфейса и экрана изменён.');
   $('locale-message').className='message';$('locale-message').style.display='block';
  }catch(e){
