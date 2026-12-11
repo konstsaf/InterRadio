@@ -315,7 +315,7 @@ $('language-form').addEventListener('submit',e=>{
  output.textContent=tr('web.language.uploading','Передача ZIP-пакета…');output.className='message';output.style.display='block';
  $('language-state').textContent='Загрузка…';
  const xhr=new XMLHttpRequest();xhr.open('POST','/api/v1/languages/upload');xhr.timeout=120000;
- xhr.upload.onprogress=e=>{if(e.lengthComputable){progress.value=Math.round(e.loaded*100/e.total);$('language-state').textContent='Передано '+progress.value+'%'}};
+ xhr.upload.onprogress=e=>{if(e.lengthComputable){progress.value=Math.round(e.loaded*100/e.total);$('language-state').textContent=tr('web.upload.progress','Передано ')+progress.value+'%'}};
  xhr.onload=async()=>{
   let result={};try{result=JSON.parse(xhr.responseText)}catch(_){}
   if(xhr.status===202&&result.accepted){
@@ -326,12 +326,12 @@ $('language-form').addEventListener('submit',e=>{
     attempts++;const s=await refreshLanguageStatus();
     if(s&&(s.state==='installed'||s.state==='failed')){
      clearInterval(timer);button.disabled=false;
-     if(s.state==='installed'){progress.value=100;$('language-state').textContent=tr('web.language.done','Установка завершена');output.className='message'}
+     if(s.state==='installed'){progress.value=100;$('language-state').textContent=tr('web.language.done',tr('web.install.done','Установка завершена'));output.className='message'}
      else{$('language-state').textContent=tr('web.language.rejected','Пакет отклонён');output.className='message error'}
     }else if(attempts>180){clearInterval(timer);button.disabled=false;$('language-state').textContent='Проверка продолжается или прервана';}
    },700);
   }else{
-   output.textContent=result.error||('Ошибка загрузки (HTTP '+xhr.status+').');output.className='message error';button.disabled=false;$('language-state').textContent=tr('web.retry','Можно повторить попытку');
+   output.textContent=result.error||('Ошибка загрузки (HTTP '+xhr.status+').');output.className='message error';button.disabled=false;$('language-state').textContent=tr('web.retry',tr('web.retry','Можно повторить попытку'));
   }
  };
  xhr.onerror=()=>{output.textContent=tr('web.language.connection.error','Соединение прервано. Проверьте состояние устройства и журнал диагностики.');output.className='message error';button.disabled=false};
@@ -362,51 +362,51 @@ function renderCatalog(data){
   const actions=document.createElement('span');actions.className='actions';actions.style.margin='0';
   actions.append(catalogButton('↑',async()=>runCatalogAction({action:'reorderFolder',id:folder.id,direction:'up'})),
                  catalogButton('↓',async()=>runCatalogAction({action:'reorderFolder',id:folder.id,direction:'down'})),
-                 catalogButton('Переименовать',async()=>{
-                   const name=prompt('Новое название папки:',folder.name);if(name===null)return;
+                 catalogButton(tr('web.catalog.rename','Переименовать'),async()=>{
+                   const name=prompt(tr('web.catalog.folder.rename.prompt','Новое название папки:'),folder.name);if(name===null)return;
                    await runCatalogAction({action:'renameFolder',id:folder.id,name});
                  }));
-  actions.append(catalogButton('Удалить',async()=>deleteCatalogFolder(folder), 'secondary'));
+  actions.append(catalogButton(tr('web.delete','Удалить'),async()=>deleteCatalogFolder(folder), 'secondary'));
   row.append(title,actions);folderList.append(row);
   const heading=document.createElement('h3');heading.textContent=folder.name+' ('+folder.stationCount+')';heading.style.margin='18px 0 4px';
   stationList.append(heading);
   const stations=data.stations.filter(item=>item.folderId===folder.id);
-  if(!stations.length){const empty=document.createElement('p');empty.textContent='В этой папке пока нет станций.';stationList.append(empty)}
+  if(!stations.length){const empty=document.createElement('p');empty.textContent=tr('web.catalog.folder.empty','В этой папке пока нет станций.');stationList.append(empty)}
   stations.forEach((station)=>{
    const stationRow=document.createElement('div');stationRow.className='network';stationRow.style.flexWrap='wrap';
    const info=document.createElement('span');info.style.minWidth='180px';info.style.flex='1';
-   const name=document.createElement('strong');name.textContent=station.name||'Название из потока / URL';
+   const name=document.createElement('strong');name.textContent=station.name||tr('web.catalog.station.name.fallback','Название из потока / URL');
    const url=document.createElement('small');url.textContent=station.url;url.style.display='block';url.style.overflowWrap='anywhere';
    info.append(name,url);
    const actions=document.createElement('span');actions.className='actions';actions.style.margin='0';
    actions.append(catalogButton('↑',()=>runCatalogAction({action:'reorderStation',id:station.id,direction:'up'})),
                   catalogButton('↓',()=>runCatalogAction({action:'reorderStation',id:station.id,direction:'down'})),
-                  catalogButton('Изменить',async()=>{
-                    const nameValue=prompt('Название станции (пустое — брать из потока):',station.name);if(nameValue===null)return;
-                    const urlValue=prompt('URL потока:',station.url);if(urlValue===null)return;
+                  catalogButton(tr('web.edit','Изменить'),async()=>{
+                    const nameValue=prompt(tr('web.catalog.station.rename.prompt','Название станции (пустое — брать из потока):'),station.name);if(nameValue===null)return;
+                    const urlValue=prompt(tr('web.catalog.station.url.prompt','URL потока:'),station.url);if(urlValue===null)return;
                     await runCatalogAction({action:'updateStation',id:station.id,name:nameValue,url:urlValue});
                   }));
-   actions.append(catalogButton('Переместить',async()=>{
+   actions.append(catalogButton(tr('web.move','Переместить'),async()=>{
     const choices=data.folders.filter(item=>item.id!==station.folderId).map(item=>item.id+': '+item.name).join('\n');
-    if(!choices){alert('Нет другой папки для перемещения.');return}
+    if(!choices){alert(tr('web.catalog.move.none','Нет другой папки для перемещения.'));return}
     const target=prompt('Введите ID папки назначения:\n'+choices);if(target===null)return;
     await runCatalogAction({action:'moveStation',id:station.id,folderId:target});
    }));
    actions.append(catalogButton('Удалить',async()=>{
-    if(confirm('Удалить станцию «'+(station.name||station.url)+'»?'))await runCatalogAction({action:'deleteStation',id:station.id});
+    if(confirm(tr('web.catalog.station.delete.confirm','Удалить станцию «')+(station.name||station.url)+'»?'))await runCatalogAction({action:'deleteStation',id:station.id});
    }));
    stationRow.append(info,actions);stationList.append(stationRow);
   });
  });
- if(data.folders.length===0){folderList.textContent='Папок нет';select.disabled=true}
+ if(data.folders.length===0){folderList.textContent=tr('web.catalog.folder.none','Папок нет');select.disabled=true}
  else{select.disabled=false}
 }
 async function runCatalogAction(values){
- try{await catalogAction(values);catalogMessage('Каталог сохранён.');return true}
+ try{await catalogAction(values);catalogMessage(tr('web.catalog.saved',tr('web.catalog.saved','Каталог сохранён.')));return true}
  catch(e){catalogMessage(e.message,true);return false}
 }
 async function deleteCatalogFolder(folder){
- if(!confirm('Удалить папку «'+folder.name+'»? Сначала выберите, что сделать с её станциями.'))return;
+ if(!confirm(tr('web.catalog.folder.delete.confirm','Удалить папку «')+folder.name+tr('web.catalog.folder.delete.suffix','»? Сначала выберите, что сделать с её станциями.')))return;
  const choice=prompt('Действие со станциями:\n1 — перенести в существующую папку\n2 — создать новую папку и перенести\n3 — удалить станции вместе с папкой');
  if(choice===null)return;
  let values={action:'deleteFolder',id:folder.id};
@@ -415,33 +415,33 @@ async function deleteCatalogFolder(folder){
   const target=prompt('Введите ID папки назначения:\n'+choices);if(target===null)return;
   values.disposition='move';values.targetFolderId=target;
  }else if(choice==='2'){
-  const name=prompt('Название новой папки:');if(name===null)return;
+  const name=prompt(tr('web.catalog.folder.new.prompt','Название новой папки:'));if(name===null)return;
   values.disposition='new';values.newFolderName=name;
  }else if(choice==='3'){
-  if(!confirm('Подтвердите удаление всех станций из папки «'+folder.name+'».'))return;
+  if(!confirm(tr('web.catalog.folder.delete.all.confirm','Подтвердите удаление всех станций из папки «')+folder.name+'».'))return;
   values.disposition='delete';
  }else return;
  await runCatalogAction(values);
 }
 async function refreshCatalog(){
  try{renderCatalog(await api('/api/v1/catalog'))}
- catch(e){catalogMessage(e.message,true);$('catalog-stations').textContent='Не удалось загрузить каталог.'}
+ catch(e){catalogMessage(e.message,true);$('catalog-stations').textContent=tr('web.catalog.load.error','Не удалось загрузить каталог.')}
 }
 $('catalog-import-form').addEventListener('submit',async e=>{
  e.preventDefault();
  const file=$('catalog-import-file').files[0];
  if(!file)return;
- if(file.size>96*1024){catalogMessage('Файл слишком большой (максимум 96 КБ).',true);return}
- if(!confirm('Импорт полностью заменит текущий каталог. Продолжить?'))return;
+ if(file.size>96*1024){catalogMessage(tr('web.catalog.import.too.large','Файл слишком большой (максимум 96 КБ).'),true);return}
+ if(!confirm(tr('web.catalog.import.confirm','Импорт полностью заменит текущий каталог. Продолжить?')))return;
  const button=$('catalog-import-button'),status=$('catalog-import-message');
- button.disabled=true;status.textContent='Загрузка и проверка файла…';status.className='message';status.style.display='block';
+ button.disabled=true;status.textContent=tr('web.catalog.import.processing','Загрузка и проверка файла…');status.className='message';status.style.display='block';
  try{
   const form=new FormData();form.append('file',file,file.name);
   const response=await fetch('/api/v1/catalog/import',{method:'POST',body:form,cache:'no-store'});
   const data=await response.json();
-  if(!response.ok)throw new Error(data.error||'Не удалось импортировать каталог.');
+  if(!response.ok)throw new Error(data.error||tr('web.catalog.import.error','Не удалось импортировать каталог.'));
   renderCatalog(data);
-  status.textContent='Каталог загружен: '+data.folders.length+' папок, '+data.stations.length+' станций.';
+  status.textContent=tr('web.catalog.import.done','Каталог загружен: ')+data.folders.length+tr('web.catalog.import.folders',' папок, ')+data.stations.length+tr('web.catalog.import.stations',' станций.');
   $('catalog-import-file').value='';
  }catch(error){
   status.textContent=error.message;status.className='message error';
@@ -454,7 +454,7 @@ $('catalog-folder-form').addEventListener('submit',async e=>{
 $('catalog-station-form').addEventListener('submit',async e=>{
  e.preventDefault();
  const folderId=$('catalog-station-folder').value;
- if(!folderId){catalogMessage('Сначала создайте папку.',true);return}
+ if(!folderId){catalogMessage(tr('web.catalog.folder.create.first','Сначала создайте папку.'),true);return}
  if(await runCatalogAction({action:'addStation',folderId,name:$('catalog-station-name').value,url:$('catalog-station-url').value.trim()})){
   $('catalog-station-name').value='';$('catalog-station-url').value='';
  }
@@ -478,7 +478,7 @@ async function refreshStatus(){
    const known=Array.from(preset.options).some(o=>o.value!=='custom'&&o.value===(s.timezone||'UTC0'));
    preset.value=known?(s.timezone||'UTC0'):'custom';
   }
-  $('timezone-state').textContent='Сохранено: '+(s.timezone||'UTC0');
+  $('timezone-state').textContent=tr('web.time.saved','Сохранено: ')+(s.timezone||'UTC0');
   $('net-status').textContent=s.connecting?tr('web.connecting','Подключение…'):state;
   $('net-ssid').textContent=s.ssid||'—';$('net-ip').textContent=s.ip||'—';
   $('net-ap').textContent=s.apActive?s.apSsid+' · '+s.apIp:tr('web.disabled','Выключена');
@@ -497,8 +497,8 @@ $('timezone-form').addEventListener('submit',async e=>{
  try{
   const body=new URLSearchParams({timezone:$('timezone').value.trim()});
   const result=await api('/api/v1/timezone',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
-  $('timezone').value=result.timezone;$('timezone-state').textContent='Сохранено: '+result.timezone;
-  output.textContent='Часовой пояс сохранён. При наличии Wi-Fi запрошена синхронизация времени.';output.className='message';output.style.display='block';
+  $('timezone').value=result.timezone;$('timezone-state').textContent=tr('web.time.saved','Сохранено: ')+result.timezone;
+  output.textContent=tr('web.time.saved.message','Часовой пояс сохранён. При наличии Wi-Fi запрошена синхронизация времени.');output.className='message';output.style.display='block';
  }catch(err){output.textContent=err.message;output.className='message error';output.style.display='block'}
  finally{button.disabled=false}
 });
@@ -516,29 +516,29 @@ async function scanNetworks(){
   });
  }catch(e){$('scan-state').textContent=e.message}finally{b.disabled=false}
 }
-$('wifi-form').addEventListener('submit',async e=>{e.preventDefault();const b=$('connect');b.disabled=true;message('Отправляем параметры сети…');try{const body=new URLSearchParams({ssid:$('ssid').value,password:$('password').value});await api('/api/v1/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});message('Параметры приняты. Ожидаем подключения к Wi-Fi…');$('password').value='';let attempts=0;const timer=setInterval(async()=>{attempts++;await refreshStatus();try{const s=await api('/api/v1/status');if(s.connected){clearInterval(timer);message('Устройство подключено к сети '+s.ssid+'. IP: '+s.ip);b.disabled=false}else if(attempts>30){clearInterval(timer);message('Подключение не подтверждено. Проверьте пароль и доступность сети.',true);b.disabled=false}}catch(_){if(attempts>30){clearInterval(timer);b.disabled=false}}},1000)}catch(err){message(err.message,true);b.disabled=false}});
+$('wifi-form').addEventListener('submit',async e=>{e.preventDefault();const b=$('connect');b.disabled=true;message(tr('web.wifi.sending','Отправляем параметры сети…'));try{const body=new URLSearchParams({ssid:$('ssid').value,password:$('password').value});await api('/api/v1/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});message(tr('web.wifi.accepted','Параметры приняты. Ожидаем подключения к Wi-Fi…'));$('password').value='';let attempts=0;const timer=setInterval(async()=>{attempts++;await refreshStatus();try{const s=await api('/api/v1/status');if(s.connected){clearInterval(timer);message(tr('web.wifi.connected.message','Устройство подключено к сети ')+s.ssid+'. IP: '+s.ip);b.disabled=false}else if(attempts>30){clearInterval(timer);message(tr('web.wifi.connect.failed','Подключение не подтверждено. Проверьте пароль и доступность сети.'),true);b.disabled=false}}catch(_){if(attempts>30){clearInterval(timer);b.disabled=false}}},1000)}catch(err){message(err.message,true);b.disabled=false}});
 $('firmware-form').addEventListener('submit',e=>{
  e.preventDefault();
  const file=$('firmware-file').files[0];
  if(!file){return}
- if(!file.name.toLowerCase().endsWith('.bin')){$('firmware-message').textContent='Выберите файл с расширением .bin';$('firmware-message').className='message error';$('firmware-message').style.display='block';return}
+ if(!file.name.toLowerCase().endsWith('.bin')){$('firmware-message').textContent=tr('web.firmware.file.invalid','Выберите файл с расширением .bin');$('firmware-message').className='message error';$('firmware-message').style.display='block';return}
  const button=$('firmware-upload'), progress=$('firmware-progress'), output=$('firmware-message');
  const form=new FormData();form.append('firmware',file,file.name);
  button.disabled=true;progress.style.display='block';progress.value=0;
- output.textContent='Передача файла на устройство…';output.className='message';output.style.display='block';
+ output.textContent=tr('web.firmware.uploading','Передача файла на устройство…');output.className='message';output.style.display='block';
  const xhr=new XMLHttpRequest();xhr.open('POST','/api/v1/update');xhr.timeout=180000;
  xhr.upload.onprogress=e=>{if(e.lengthComputable){progress.value=Math.round(e.loaded*100/e.total);$('firmware-state').textContent='Передано '+progress.value+'%'}};
  xhr.onload=()=>{
   let result={};try{result=JSON.parse(xhr.responseText)}catch(_){}
   if(xhr.status>=200&&xhr.status<300&&result.updated){
-   progress.value=100;output.textContent='Прошивка записана и проверена. Устройство перезагружается; подождите, затем обновите страницу.';$('firmware-state').textContent='Установка завершена';
+   progress.value=100;output.textContent=tr('web.firmware.installed','Прошивка записана и проверена. Устройство перезагружается; подождите, затем обновите страницу.');$('firmware-state').textContent='Установка завершена';
    setTimeout(()=>location.reload(),12000);
   }else{
    output.textContent=result.error||('Ошибка обновления (HTTP '+xhr.status+').');output.className='message error';button.disabled=false;$('firmware-state').textContent='Можно повторить попытку';
   }
  };
- xhr.onerror=()=>{output.textContent='Соединение прервано. Проверьте состояние устройства перед повторной загрузкой.';output.className='message error';button.disabled=false};
- xhr.ontimeout=()=>{output.textContent='Истекло время ожидания. Не отключайте питание; проверьте, перезагрузилось ли устройство.';output.className='message error';button.disabled=false};
+ xhr.onerror=()=>{output.textContent=tr('web.connection.interrupted','Соединение прервано. Проверьте состояние устройства перед повторной загрузкой.');output.className='message error';button.disabled=false};
+ xhr.ontimeout=()=>{output.textContent=tr('web.firmware.timeout','Истекло время ожидания. Не отключайте питание; проверьте, перезагрузилось ли устройство.');output.className='message error';button.disabled=false};
  xhr.send(form);
 });
 let volumeTimer=null;let volumeRequest=Promise.resolve();
