@@ -130,8 +130,11 @@ inline uint16_t measureLineWidth(const String& text, bool large = true,
         int16_t glyphWidth = 0;
         if (cp <= 0x7E || (cp >= 0x0400 && cp <= 0x045F)) {
             glyphWidth = display.getUTF8Width(symbol.c_str());
+        } else if (cp >= 0x0370 && cp <= 0x03FF) {
+            glyphWidth = static_cast<int16_t>(5 * (large ? 2 : 1) +
+                                              (bold ? 1 : 0));
         }
-        if (glyphWidth <= 0) glyphWidth = 6;
+        if (glyphWidth <= 0) glyphWidth = 5 * (large ? 2 : 1);
         width += static_cast<uint16_t>(glyphWidth + LETTER_SPACING);
     }
     return width > 0 ? width - LETTER_SPACING : 0;
