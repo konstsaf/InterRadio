@@ -99,6 +99,7 @@ def validate_pack(pack_dir: Path) -> tuple[str, str, bytes]:
             "web.language.state.failed",
         })
         required.update({
+            "oled.network.offline",
             "oled.menu.title",
             "oled.menu.continue",
             "oled.menu.wifi",
