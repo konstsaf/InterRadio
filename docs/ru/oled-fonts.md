@@ -1,0 +1,34 @@
+# Генерация шрифта OLED
+
+Для экрана SSD1306 (128×64) используется компактная монохромная растеризация
+**Noto Sans Display**. В прошивку попадают только нужные пиксельные глифы:
+латиница, Latin-1, греческий алфавит, расширенная греческая письменность,
+кириллица, пунктуация и валютные знаки.
+
+## Зависимости Ubuntu
+
+Установить шрифт, fontconfig и Pillow:
+
+```bash
+sudo apt update
+sudo apt install fonts-noto-core fontconfig python3-pil
+```
+
+Перед сборкой PlatformIO автоматически запускает
+`tools/platformio_fontgen.py`, который вызывает
+`tools/generate_oled_fonts.py` системным Python и создаёт
+`src/generated/noto_oled_fonts.cpp`. Это генерируемый файл, он исключён из
+Git и пересоздаётся при каждой сборке.
+
+Подготавливаются три начертания:
+- Small — Noto Sans Display Regular, 9 px.
+- Large — Noto Sans Display Regular, 12 px.
+- Bold — Noto Sans Display Bold, 9 px.
+
+Генератор проверяет, что fontconfig нашёл именно Noto Sans Display. Если шрифт
+не установлен, сборка останавливается с подсказкой, а другой шрифт молча не
+подставляется.
+
+Noto Sans Display распространяется по лицензии SIL Open Font License 1.1.
+Метаданные и текст лицензии находятся в
+[официальном каталоге шрифта](https://github.com/google/fonts/tree/main/ofl/notosansdisplay).
