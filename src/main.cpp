@@ -1042,10 +1042,9 @@ void serviceDisplay() {
 
     const uint32_t now = millis();
     if (static_cast<int32_t>(now - nextDisplayUpdateAt) < 0) return;
-    // Refresh often enough that pixel-based OLED scrolling advances smoothly.
-    // The scroll offset is calculated from millis(), so this interval controls
-    // visual granularity without changing the scrolling speed.
-    nextDisplayUpdateAt = now + 100;
+    // Keep OLED refresh infrequent to avoid starving audio playback.
+    // Scroll position remains time-based; only the visible step is coarser.
+    nextDisplayUpdateAt = now + 500;
 
     const bool connected = WiFi.status() == WL_CONNECTED;
     const String address = setupAPActive
