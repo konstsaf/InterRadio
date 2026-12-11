@@ -1191,7 +1191,6 @@ void serviceNetwork() {
 void serviceEncoderControls() {
     const uint32_t now = millis();
     const InterRadioEncoder::Event event = encoderInput.service();
-    const bool selecting = encoderMode != EncoderMode::Playback;
 
     if (event == InterRadioEncoder::Event::RotateCW ||
         event == InterRadioEncoder::Event::RotateCCW) {
