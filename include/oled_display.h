@@ -109,7 +109,7 @@ inline uint16_t measureLineWidth(const String& text, bool large = true) {
     const char* cursor = text.c_str();
     uint16_t width = 0;
     constexpr uint8_t LETTER_SPACING = 1;
-    while (*cursor != '\\0') {
+    while (*cursor != '\0') {
         const char* start = cursor;
         const uint32_t cp = decodeUtf8(cursor);
         const String symbol(start, static_cast<unsigned int>(cursor - start));
