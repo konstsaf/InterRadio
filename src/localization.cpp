@@ -251,6 +251,7 @@ bool loadPackage(const String& locale, Glyph* output, size_t& glyphCount,
 }
 
 const char* builtinText(const char* key) {
+    if (strcmp(key, "oled.network.offline") == 0) return "НЕТ СЕТИ";
     if (strcmp(key, "oled.volume") == 0) return "ГРОМ";
     if (strcmp(key, "oled.connecting") == 0) return "ПОДКЛ.";
     if (strcmp(key, "oled.ap") == 0) return "AP";
