@@ -85,6 +85,23 @@ def validate_pack(pack_dir: Path) -> tuple[str, str, bytes]:
         if len(value) > 512:
             fail(f"strings.json: value for {key!r} exceeds 512 characters")
 
+    web_ui = ROOT / "include" / "web_ui.h"
+    if web_ui.is_file():
+        source = web_ui.read_text(encoding="utf-8")
+        required = set(re.findall(r'data-i18n(?:-placeholder)?="([^"]+)"', source))
+        required.update(re.findall(r"tr\\('([^']+)'", source))
+        required.discard("web.language.state.")
+        required.update({
+            "web.language.state.idle",
+            "web.language.state.receiving",
+            "web.language.state.processing",
+            "web.language.state.installed",
+            "web.language.state.failed",
+        })
+        missing = sorted(required.difference(strings))
+        if missing:
+            fail("strings.json is missing interface keys: " + ", ".join(missing))
+
     font = read_font(pack_dir)
     if len(font) < 9 or font[:4] != b"IRF1":
         fail("oled_font.hex: missing IRF1 header")
