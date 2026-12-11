@@ -1777,7 +1777,7 @@ void serviceDisplay() {
     const String address = setupAPActive
                                ? WiFi.softAPIP().toString()
                                : (connected ? WiFi.localIP().toString()
-                                            : String("NO NETWORK"));
+                                            : String(InterRadioLocalization::text("oled.network.offline")));
     const int8_t rssi = connected ? static_cast<int8_t>(WiFi.RSSI()) : -100;
     const uint8_t batteryPercent = readBatteryPercent();
 
