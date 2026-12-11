@@ -441,7 +441,8 @@ class Catalog {
             const String name = item["name"].as<const char*>();
             const String url = item["url"].as<const char*>();
             if (id == 0 || name.length() > 96 || url.length() == 0 ||
-                url.length() > 512 ||
+                url.length() > 512 || hasControlCharacters(name) ||
+                hasControlCharacters(url) ||
                 !(url.startsWith("http://") || url.startsWith("https://"))) {
                 return false;
             }
