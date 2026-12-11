@@ -39,7 +39,6 @@ constexpr uint8_t RGB_LED_PIN = INTER_RADIO_RGB_LED_PIN;
 
 constexpr uint8_t DEFAULT_VOLUME = 12;  // Web scale: 0..25 (4% per step)
 constexpr uint8_t WEB_VOLUME_MAX = 25;
-constexpr uint8_t AUDIO_VOLUME_MAX = 18;
 constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 25000;
 constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 30000;
 constexpr uint32_t STREAM_RETRY_INTERVAL_MS = 15000;
@@ -132,13 +131,6 @@ const RadioStation& currentStation() {
 
 const RadioStation& previewStation() {
     return RADIO_STATIONS[previewStationIndex];
-}
-
-uint8_t toAudioVolume(uint8_t webVolume) {
-    return static_cast<uint8_t>(
-        (static_cast<uint16_t>(webVolume) * AUDIO_VOLUME_MAX +
-         WEB_VOLUME_MAX / 2) /
-        WEB_VOLUME_MAX);
 }
 
 uint32_t nextWiFiAttemptAt = 0;
@@ -584,7 +576,7 @@ void handleVolume() {
     }
 
     currentVolume = static_cast<uint8_t>(requestedVolume);
-    audioEngine->setVolume(toAudioVolume(currentVolume));
+    audioEngine->setVolume(currentVolume);
     // Persist only the final slider value, never every live movement update.
     if (webServer.hasArg("save") && webServer.arg("save") == "1") {
         preferences.putUChar("volume25", currentVolume);
@@ -940,7 +932,7 @@ void serviceEncoderControls() {
             if (bounded != currentVolume) {
                 currentVolume = static_cast<uint8_t>(bounded);
                 if (audioEngine != nullptr) {
-                    audioEngine->setVolume(toAudioVolume(currentVolume));
+                    audioEngine->setVolume(currentVolume);
                 }
                 volumeNeedsSave = true;
                 volumeSaveDeadline = now + VOLUME_SAVE_DELAY_MS;
@@ -1111,6 +1103,13 @@ void setup() {
 
     audioEngine->setConnectionTimeout(10000, 20000);
 
+    // Use all 25 UI/encoder positions directly. A linear dB curve gives
+    // each step the same gain ratio instead of the library's steepening curve.
+    audioEngine->setVolumeSteps(WEB_VOLUME_MAX);
+    audioEngine->setVolumeCurve([](float position) -> float {
+        return -60.0f + (60.0f * position);
+    });
+
     Serial.printf("[AUDIO] I2S BCLK=%u LRC=%u DOUT=%u, AMP_EN=%u\n",
                   I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN,
                   AMPLIFIER_ENABLE_PIN);
@@ -1154,9 +1153,9 @@ void setup() {
     } else {
         currentVolume = DEFAULT_VOLUME;
     }
-    audioEngine->setVolume(toAudioVolume(currentVolume));
-    Serial.printf("[AUDIO] Initial volume: %u/25 UI steps (%u/18 audio)\n",
-                  currentVolume, toAudioVolume(currentVolume));
+    audioEngine->setVolume(currentVolume);
+    Serial.printf("[AUDIO] Initial volume: %u/25 steps (linear dB curve)\n",
+                  currentVolume);
 
     WiFi.persistent(false);
     WiFi.setSleep(false);
