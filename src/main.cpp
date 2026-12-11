@@ -1086,9 +1086,22 @@ void setup() {
     }
 
     preferences.begin(SETTINGS_NAMESPACE, false);
+    filesystemReady = initializeFilesystem();
+    if (filesystemReady) {
+        InterRadioLanguagePacks::begin();
+    } else {
+        logEvent("WARN", "LittleFS unavailable; installed language packs cannot be loaded");
+    }
+    // Load the built-in Russian glyph table before drawing the boot menu.
+    InterRadioLocalization::begin(preferences);
+    if (InterRadioLocalization::lastError().length() > 0) {
+        logEvent("WARN", InterRadioLocalization::lastError());
+    }
+    logEvent("LANG", String("Active locale: ") +
+                        InterRadioLocalization::activeLocale());
+
     if (InterRadioSystemMenu::enterIfRequested(encoderInput, preferences)) {
         // Continue returns to normal startup; destructive actions restart.
-        // Reinitialize encoder state after leaving the menu.
     }
     encoderInput.begin();
 
@@ -1126,19 +1139,6 @@ void setup() {
     analogSetPinAttenuation(BATTERY_ADC_PIN, ADC_11db);
     pinMode(BATTERY_ADC_PIN, INPUT);
     logEvent("BOOT", "Firmware startup; web diagnostics enabled");
-    filesystemReady = initializeFilesystem();
-    if (filesystemReady) {
-        InterRadioLanguagePacks::begin();
-    } else {
-        logEvent("WARN", "LittleFS unavailable; installed language packs cannot be loaded");
-    }
-    // Initialize the built-in Russian font even when LittleFS is unavailable.
-    InterRadioLocalization::begin(preferences);
-    if (InterRadioLocalization::lastError().length() > 0) {
-        logEvent("WARN", InterRadioLocalization::lastError());
-    }
-    logEvent("LANG", String("Active locale: ") +
-                        InterRadioLocalization::activeLocale());
     savedSSID = preferences.getString("ssid", "");
     savedPassword = preferences.getString("password", "");
     if (preferences.isKey("volume25")) {
