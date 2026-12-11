@@ -217,5 +217,6 @@
   "web.catalog.folder.delete.prompt": "Ενέργεια για τους σταθμούς:\n1 — μεταφορά σε υπάρχοντα φάκελο\n2 — δημιουργία φακέλου και μεταφορά\n3 — διαγραφή των σταθμών μαζί με τον φάκελο",
   "web.unit.db": "dB",
   "web.track.wait.start": "Το Wi‑Fi συνδέθηκε. Εκκίνηση της ραδιοφωνικής ροής…",
-  "web.footer.repository": "Αποθετήριο"
+  "web.footer.repository": "Αποθετήριο",
+  "web.checking": "Έλεγχος…"
 }
