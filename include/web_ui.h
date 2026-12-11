@@ -129,6 +129,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div class="eyebrow" data-i18n="web.language.active">Активный язык</div>
 <p id="locale-current">Активен: Русский</p>
 <div id="locale-message" class="message" role="status"></div>
+<div class="actions"><button class="secondary" id="language-delete" type="button" data-i18n="web.language.delete">Удалить выбранный языковой пакет</button></div>
 </div>
 <form id="language-form">
 <label for="language-file" data-i18n="web.language.file">ZIP-файл языкового пакета</label>
@@ -221,12 +222,31 @@ async function refreshLanguageStatus(){
   });
   const selected=options.some(o=>o.locale===activeLocale)?activeLocale:(options.some(o=>o.locale===previous)?previous:'ru-RU');
   headerSelect.value=selected;
+  const deleteButton=$('language-delete');
+  if(deleteButton)deleteButton.disabled=activeLocale==='ru-RU'||!installed.some(p=>p.locale===activeLocale);
   if(s.state==='failed'&&s.message){$('language-message').textContent=s.message;$('language-message').className='message error';$('language-message').style.display='block'}
   else if(s.state==='installed'){$('language-message').textContent=tr('web.language.installed','Language package installed successfully.');$('language-message').className='message';$('language-message').style.display='block'}
   else{$('language-message').style.display='none'}
   return s;
  }catch(e){$('language-install-state').textContent=tr('web.no.connection','Нет связи');$('language-message').textContent=e.message;$('language-message').className='message error';$('language-message').style.display='block';return null}
 }
+$('language-delete').addEventListener('click',async()=>{
+ const locale=document.documentElement.dataset.locale||'ru-RU';
+ if(locale==='ru-RU')return;
+ if(!confirm(tr('web.language.delete.confirm','Remove the selected language pack?')))return;
+ const button=$('language-delete');button.disabled=true;
+ try{
+  const result=await api('/api/v1/languages?locale='+encodeURIComponent(locale),{method:'DELETE'});
+  applyLocalization(result.localization);
+  await refreshLanguageStatus();
+  $('locale-message').textContent=tr('web.language.delete.done','Language package removed. The built-in Russian language is active.');
+  $('locale-message').className='message';$('locale-message').style.display='block';
+ }catch(e){
+  $('locale-message').textContent=tr('web.language.delete.error','Could not remove the language package: ')+e.message;
+  $('locale-message').className='message error';$('locale-message').style.display='block';
+  await refreshLanguageStatus();
+ }
+});
 $('header-locale').addEventListener('change',async()=>{
  const select=$('header-locale'),requestedLocale=select.value;select.disabled=true;
  try{
