@@ -24,11 +24,16 @@ OUTPUT = ROOT / "src" / "generated" / "noto_oled_fonts.cpp"
 RANGES = (
     (0x20, 0x7E),       # Basic Latin
     (0xA0, 0xFF),       # Latin-1
+    (0x100, 0x24F),     # Latin Extended A/B
+    (0x250, 0x36F),     # IPA, spacing modifiers, combining marks
     (0x370, 0x3FF),     # Greek and Coptic
     (0x400, 0x52F),     # Cyrillic and Cyrillic Supplement
-    (0x1F00, 0x1FFF),   # Greek Extended
+    (0x1E00, 0x1FFF),   # Latin Extended Additional and Greek Extended
     (0x2000, 0x206F),   # General punctuation
     (0x20A0, 0x20CF),   # Currency symbols
+    (0x2100, 0x214F),   # Letterlike symbols
+    (0x2DE0, 0x2DFF),   # Cyrillic Extended-A combining marks
+    (0xA640, 0xA69F),   # Cyrillic Extended-B
 )
 
 FACES = (
