@@ -54,6 +54,18 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div class="card full">
 <div class="eyebrow">Библиотека</div><h1>Каталог радиостанций</h1>
 <p>Создавайте папки, добавляйте станции и задавайте порядок воспроизведения. Пустое название станции автоматически заменяется названием из потока, а при его отсутствии — URL.</p>
+<div class="card" style="margin:16px 0;background:var(--panel2)">
+<h2>Файл каталога</h2>
+<p class="hint">Сохраните весь список в JSON, отредактируйте его на компьютере и загрузите обратно. Импорт полностью заменяет каталог только после проверки файла.</p>
+<div class="actions">
+<a class="button secondary" href="/api/v1/catalog/export" style="display:inline-flex;align-items:center;text-decoration:none">Скачать stations.json</a>
+<form id="catalog-import-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+<input id="catalog-import-file" type="file" accept=".json,application/json" required style="max-width:260px">
+<button class="primary" type="submit" id="catalog-import-button">Загрузить каталог</button>
+</form>
+</div>
+<div id="catalog-import-message" class="message" role="status"></div>
+</div>
 <div class="grid" style="margin-top:18px">
 <div>
 <h2>Папки</h2>
@@ -417,6 +429,26 @@ async function refreshCatalog(){
  try{renderCatalog(await api('/api/v1/catalog'))}
  catch(e){catalogMessage(e.message,true);$('catalog-stations').textContent='Не удалось загрузить каталог.'}
 }
+$('catalog-import-form').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const file=$('catalog-import-file').files[0];
+ if(!file)return;
+ if(file.size>96*1024){catalogMessage('Файл слишком большой (максимум 96 КБ).',true);return}
+ if(!confirm('Импорт полностью заменит текущий каталог. Продолжить?'))return;
+ const button=$('catalog-import-button'),status=$('catalog-import-message');
+ button.disabled=true;status.textContent='Загрузка и проверка файла…';status.className='message';status.style.display='block';
+ try{
+  const form=new FormData();form.append('file',file,file.name);
+  const response=await fetch('/api/v1/catalog/import',{method:'POST',body:form,cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||'Не удалось импортировать каталог.');
+  renderCatalog(data);
+  status.textContent='Каталог загружен: '+data.folders.length+' папок, '+data.stations.length+' станций.';
+  $('catalog-import-file').value='';
+ }catch(error){
+  status.textContent=error.message;status.className='message error';
+ }finally{button.disabled=false}
+});
 $('catalog-folder-form').addEventListener('submit',async e=>{
  e.preventDefault();const name=$('catalog-folder-name').value.trim();if(!name)return;
  if(await runCatalogAction({action:'addFolder',name}))$('catalog-folder-name').value='';
