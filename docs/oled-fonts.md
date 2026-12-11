@@ -22,7 +22,7 @@ is recreated automatically when building the firmware.
 
 The generated faces are:
 - Small: Noto Sans Display Regular, 7 px.
-- Large: Noto Sans Display Regular, 12 px.
+- Large: Noto Sans Display Regular, 11 px.
 - Bold: Noto Sans Display Bold, 7 px.
 
 The font generator uses the installed Noto Sans Display family via fontconfig.
