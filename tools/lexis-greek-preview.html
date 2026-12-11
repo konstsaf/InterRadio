@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InterRadio — Lexis Greek font evaluation</title>
+<style>
+@font-face {
+  font-family: "Lexis";
+  src: url("https://raw.githubusercontent.com/damianvila/font-lexis/86ba2221de4a80b46036e87c4e186e2e654bad5d/fonts/v2.0/Lexis-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { max-width: 900px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+.sample { border: 1px solid #8888; border-radius: .5rem; padding: 1rem; margin: 1rem 0; overflow-x: auto; }
+.specimen { font-family: Lexis, monospace; font-weight: 400; white-space: nowrap; line-height: 1; }
+.p8 { font-size: 8px; line-height: 8px; }
+.p12 { font-size: 12px; line-height: 12px; }
+.p16 { font-size: 16px; line-height: 16px; }
+.baseline { position: relative; display: inline-block; padding: 0 0 1px; }
+.baseline::after { content:""; position:absolute; left:0; right:0; bottom:0; border-bottom:1px dashed #d66; pointer-events:none; }
+.meta { opacity:.75; font-size:.9rem; }
+.fallback { font-family: monospace; }
+</style>
+</head>
+<body>
+<h1>Lexis — Greek glyph evaluation</h1>
+<p>This page renders the original Lexis Regular TTF from the upstream project. No glyphs are redrawn, emboldened, or modified.</p>
+<p class="meta">Source: damianvila/font-lexis · upstream revision 86ba2221de4a80b46036e87c4e186e2e654bad5d · 6×8 pixel design · CC0 1.0 Universal</p>
+
+<section class="sample">
+<h2>Native 8 px — target pixel scale</h2>
+<div class="specimen p8 baseline">ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ</div><br>
+<div class="specimen p8 baseline">αβγδεζηθικλμνξοπρσςτυφχψω</div><br>
+<div class="specimen p8 baseline">ΆΈΉΊΌΎΏ άέήίόύώ ΪΫ ϊϋΐΰ</div>
+</section>
+
+<section class="sample">
+<h2>12 px — enlarged inspection</h2>
+<div class="specimen p12 baseline">ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ</div><br>
+<div class="specimen p12 baseline">αβγδεζηθικλμνξοπρσςτυφχψω</div><br>
+<div class="specimen p12 baseline">ΆΈΉΊΌΎΏ άέήίόύώ ΪΫ ϊϋΐΰ</div>
+</section>
+
+<section class="sample">
+<h2>16 px — enlarged inspection</h2>
+<div class="specimen p16 baseline">ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ</div><br>
+<div class="specimen p16 baseline">αβγδεζηθικλμνξοπρστυφχψω</div><br>
+<div class="specimen p16 baseline">ΆΈΉΊΌΎΏ άέήίόύώ ΪΫ ϊϋΐΰ</div>
+</section>
+
+<section class="sample">
+<h2>Station-name examples</h2>
+<div class="specimen p16">ΕΛΛΗΝΙΚΟ ΡΑΔΙΟΦΩΝΟ</div>
+<div class="specimen p16">ΝΕΑ ΜΟΥΣΙΚΗ · ΕΙΔΗΣΕΙΣ</div>
+<div class="specimen p16">ΡΑΔΙΟ ΘΕΣΣΑΛΟΝΙΚΗ</div>
+</section>
+<p class="meta">The dashed guide is the CSS line-box baseline reference, not part of the font. Browser rasterization may differ slightly from the ESP32/U8g2 bitmap renderer.</p>
+</body>
+</html>
