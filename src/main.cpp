@@ -18,6 +18,7 @@
 #include "language_pack.h"
 #include "localization.h"
 #include "system_menu.h"
+#include "station_catalog.h"
 
 namespace {
 constexpr uint8_t I2S_BCLK_PIN = 4;
@@ -68,6 +69,7 @@ InterRadioEncoder::Input encoderInput;
 WebServer webServer(HTTP_PORT);
 DNSServer dnsServer;
 Preferences preferences;
+InterRadioStations::Catalog stationCatalog;
 
 constexpr size_t DIAGNOSTIC_LOG_CAPACITY = 64;
 String diagnosticLog[DIAGNOSTIC_LOG_CAPACITY];
@@ -1149,6 +1151,15 @@ void setup() {
     preferences.begin(SETTINGS_NAMESPACE, false);
     filesystemReady = initializeFilesystem();
     if (filesystemReady) {
+        if (!stationCatalog.begin(LittleFS)) {
+            logEvent("ERROR", "Station catalog could not be loaded; existing catalog left untouched");
+        } else {
+            logEvent("CATALOG", String("Loaded ") +
+                                 String(stationCatalog.folderCount()) +
+                                 " folders and " +
+                                 String(stationCatalog.stationCount()) +
+                                 " stations");
+        }
         InterRadioLanguagePacks::begin();
     } else {
         logEvent("WARN", "LittleFS unavailable; installed language packs cannot be loaded");
