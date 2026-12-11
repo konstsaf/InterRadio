@@ -409,10 +409,12 @@ inline void renderSystemConfirmation(const String& title,
     drawLine(title, 10, WIDTH - 2, false, true);
     display.drawHLine(0, 14, WIDTH);
     drawLine(question, 29, WIDTH - 2, false, false);
-    const String noText = yesSelected ? "  Нет  " : "> Нет <";
-    const String yesText = yesSelected ? "> Да <" : "  Да  ";
+    const String noLabel = InterRadioLocalization::text("oled.confirm.no");
+    const String yesLabel = InterRadioLocalization::text("oled.confirm.yes");
+    const String noText = yesSelected ? "  " + noLabel + "  " : "> " + noLabel + " <";
+    const String yesText = yesSelected ? "> " + yesLabel + " <" : "  " + yesLabel + "  ";
     drawLine(noText + "       " + yesText, 48, WIDTH - 2, false, true);
-    drawLine("Нажмите: выбор", 62, WIDTH - 2, false, false);
+    drawLine(InterRadioLocalization::text("oled.confirm.hint"), 62, WIDTH - 2, false, false);
     display.sendBuffer();
 }
 
