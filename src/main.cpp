@@ -470,6 +470,181 @@ void handleStatus() {
 }
 
 
+bool parseCatalogId(const String& value, uint32_t& result) {
+    if (value.length() == 0) return false;
+    uint64_t parsed = 0;
+    for (size_t i = 0; i < value.length(); ++i) {
+        if (value[i] < '0' || value[i] > '9') return false;
+        parsed = parsed * 10 + static_cast<unsigned int>(value[i] - '0');
+        if (parsed > 0xFFFFFFFFULL) return false;
+    }
+    if (parsed == 0) return false;
+    result = static_cast<uint32_t>(parsed);
+    return true;
+}
+
+bool validCatalogText(const String& value, size_t maxLength,
+                      bool allowEmpty = false) {
+    return (allowEmpty || value.length() > 0) &&
+           value.length() <= maxLength &&
+           !containsControlCharacters(value);
+}
+
+void sendStationCatalog() {
+    JsonDocument document;
+    document["currentFolderId"] = stationCatalog.currentFolderId();
+    document["currentStationId"] = stationCatalog.currentStationId();
+    JsonArray folders = document["folders"].to<JsonArray>();
+    for (size_t i = 0; i < stationCatalog.folderCount(); ++i) {
+        const InterRadioStations::Folder* folder = stationCatalog.folderAt(i);
+        JsonObject item = folders.add<JsonObject>();
+        item["id"] = folder->id;
+        item["name"] = folder->name;
+        size_t count = 0;
+        for (size_t j = 0; j < stationCatalog.stationCount(); ++j) {
+            const InterRadioStations::Station* station = stationCatalog.stationAt(j);
+            if (station->folderId == folder->id) ++count;
+        }
+        item["stationCount"] = count;
+    }
+    JsonArray stations = document["stations"].to<JsonArray>();
+    for (size_t i = 0; i < stationCatalog.stationCount(); ++i) {
+        const InterRadioStations::Station* station = stationCatalog.stationAt(i);
+        JsonObject item = stations.add<JsonObject>();
+        item["id"] = station->id;
+        item["folderId"] = station->folderId;
+        item["name"] = station->name;
+        item["url"] = station->url;
+    }
+    String response;
+    response.reserve(4096);
+    serializeJson(document, response);
+    sendJson(200, response);
+}
+
+void handleStationCatalog() {
+    if (!filesystemReady || !stationCatalog.ready()) {
+        sendJsonError(503, "Каталог радиостанций недоступен: LittleFS не готов.");
+        return;
+    }
+    sendStationCatalog();
+}
+
+void handleStationCatalogAction() {
+    if (!filesystemReady || !stationCatalog.ready()) {
+        sendJsonError(503, "Каталог радиостанций недоступен: LittleFS не готов.");
+        return;
+    }
+    if (!webServer.hasArg("action")) {
+        sendJsonError(400, "Не указано действие с каталогом.");
+        return;
+    }
+
+    const String action = webServer.arg("action");
+    uint32_t id = 0, folderId = 0, targetFolderId = 0, createdId = 0;
+    bool ok = false;
+
+    if (action == "addFolder") {
+        const String name = webServer.arg("name");
+        if (!validCatalogText(name, 48) || name.length() == 0) {
+            sendJsonError(400, "Название папки обязательно (до 48 символов).");
+            return;
+        }
+        ok = stationCatalog.addFolder(name, createdId);
+    } else if (action == "renameFolder") {
+        if (!parseCatalogId(webServer.arg("id"), id) ||
+            !validCatalogText(webServer.arg("name"), 48)) {
+            sendJsonError(400, "Проверьте идентификатор и название папки.");
+            return;
+        }
+        ok = stationCatalog.renameFolder(id, webServer.arg("name"));
+    } else if (action == "deleteFolder") {
+        if (!parseCatalogId(webServer.arg("id"), id)) {
+            sendJsonError(400, "Неверный идентификатор папки.");
+            return;
+        }
+        const String disposition = webServer.arg("disposition");
+        if (disposition == "move" &&
+            !parseCatalogId(webServer.arg("targetFolderId"), targetFolderId)) {
+            sendJsonError(400, "Выберите папку для переноса станций.");
+            return;
+        }
+        const String newName = webServer.arg("newFolderName");
+        if (disposition == "new" && !validCatalogText(newName, 48)) {
+            sendJsonError(400, "Укажите название новой папки.");
+            return;
+        }
+        ok = stationCatalog.deleteFolder(id, disposition,
+                                         targetFolderId, newName);
+    } else if (action == "addStation") {
+        if (!parseCatalogId(webServer.arg("folderId"), folderId)) {
+            sendJsonError(400, "Выберите папку для станции.");
+            return;
+        }
+        const String name = webServer.arg("name");
+        const String url = webServer.arg("url");
+        if (!validCatalogText(name, 96, true) ||
+            !validCatalogText(url, 512) || url.length() == 0 ||
+            !(url.startsWith("http://") || url.startsWith("https://"))) {
+            sendJsonError(400, "Укажите корректный HTTP/HTTPS URL; название можно оставить пустым.");
+            return;
+        }
+        ok = stationCatalog.addStation(folderId, name, url, createdId);
+    } else if (action == "updateStation") {
+        if (!parseCatalogId(webServer.arg("id"), id)) {
+            sendJsonError(400, "Неверный идентификатор станции.");
+            return;
+        }
+        const String name = webServer.arg("name");
+        const String url = webServer.arg("url");
+        if (!validCatalogText(name, 96, true) ||
+            !validCatalogText(url, 512) || url.length() == 0 ||
+            !(url.startsWith("http://") || url.startsWith("https://"))) {
+            sendJsonError(400, "Укажите корректный HTTP/HTTPS URL; название можно оставить пустым.");
+            return;
+        }
+        ok = stationCatalog.updateStation(id, name, url);
+    } else if (action == "deleteStation") {
+        if (!parseCatalogId(webServer.arg("id"), id)) {
+            sendJsonError(400, "Неверный идентификатор станции.");
+            return;
+        }
+        ok = stationCatalog.deleteStation(id);
+    } else if (action == "moveStation") {
+        if (!parseCatalogId(webServer.arg("id"), id) ||
+            !parseCatalogId(webServer.arg("folderId"), folderId)) {
+            sendJsonError(400, "Выберите станцию и папку назначения.");
+            return;
+        }
+        ok = stationCatalog.moveStation(id, folderId);
+    } else if (action == "reorderStation" || action == "reorderFolder") {
+        if (!parseCatalogId(webServer.arg("id"), id) ||
+            (webServer.arg("direction") != "up" &&
+             webServer.arg("direction") != "down")) {
+            sendJsonError(400, "Неверные параметры сортировки.");
+            return;
+        }
+        const int direction = webServer.arg("direction") == "up" ? -1 : 1;
+        ok = action == "reorderStation"
+                 ? stationCatalog.reorderStation(id, direction)
+                 : stationCatalog.reorderFolder(id, direction);
+    } else {
+        sendJsonError(400, "Неизвестное действие с каталогом.");
+        return;
+    }
+
+    if (!ok) {
+        sendJsonError(409, "Операция не выполнена. Проверьте ограничения каталога и повторите попытку.");
+        return;
+    }
+    if (createdId != 0) {
+        logEvent("CATALOG", String("Created catalog item, id=") + createdId);
+    } else {
+        logEvent("CATALOG", String("Catalog action: ") + action);
+    }
+    sendStationCatalog();
+}
+
 void handleDiagnosticLog() {
     String json;
     json.reserve(4096);
@@ -859,6 +1034,8 @@ void handleLanguageUploadComplete() {
 void configureWebServer() {
     webServer.on("/", HTTP_GET, handleRoot);
     webServer.on("/api/v1/status", HTTP_GET, handleStatus);
+    webServer.on("/api/v1/catalog", HTTP_GET, handleStationCatalog);
+    webServer.on("/api/v1/catalog/action", HTTP_POST, handleStationCatalogAction);
     webServer.on("/api/v1/log", HTTP_GET, handleDiagnosticLog);
     webServer.on("/api/v1/languages", HTTP_GET, handleLanguagePacks);
     webServer.on("/api/v1/localization", HTTP_GET, handleLocalization);
