@@ -17,6 +17,7 @@
 #include "web_ui.h"
 #include "language_pack.h"
 #include "localization.h"
+#include "system_menu.h"
 
 namespace {
 constexpr uint8_t I2S_BCLK_PIN = 4;
@@ -1075,8 +1076,6 @@ void setup() {
 
     printMemoryDiagnostics();
 
-    encoderInput.begin();
-
     if (InterRadioDisplay::begin()) {
         Serial.printf("[OLED] SSD1306 ready: %dx%d, I2C 0x%02X, SDA=%u SCL=%u\n",
                       InterRadioDisplay::WIDTH, InterRadioDisplay::HEIGHT,
@@ -1085,6 +1084,13 @@ void setup() {
     } else {
         Serial.println("[OLED] WARNING: SSD1306 not detected; continuing without display");
     }
+
+    preferences.begin(SETTINGS_NAMESPACE, false);
+    if (InterRadioSystemMenu::enterIfRequested(encoderInput, preferences)) {
+        // Continue returns to normal startup; destructive actions restart.
+        // Reinitialize encoder state after leaving the menu.
+    }
+    encoderInput.begin();
 
     pinMode(AMPLIFIER_ENABLE_PIN, OUTPUT);
     digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
@@ -1113,7 +1119,6 @@ void setup() {
     Serial.printf("[AUDIO] I2S BCLK=%u LRC=%u DOUT=%u, AMP_EN=%u\n",
                   I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN,
                   AMPLIFIER_ENABLE_PIN);
-    preferences.begin(SETTINGS_NAMESPACE, false);
     timezoneSetting = preferences.getString("timezone", "UTC0");
     if (!validTimezone(timezoneSetting)) timezoneSetting = "UTC0";
     applyTimezone(false);
