@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <cstring>
 #include <esp32-hal-rgb-led.h>
 #include <Audio.h>
 #include "oled_display.h"
@@ -9,14 +10,22 @@
 #include <WebServer.h>
 #include <Update.h>
 #include <WiFi.h>
+#include <LittleFS.h>
+#include <esp_partition.h>
+#include <time.h>
 
 #include "web_ui.h"
+#include "language_pack.h"
+#include "localization.h"
+#include "system_menu.h"
 
 namespace {
 constexpr uint8_t I2S_BCLK_PIN = 4;
 constexpr uint8_t I2S_LRC_PIN = 5;
 constexpr uint8_t I2S_DOUT_PIN = 6;
 constexpr uint8_t AMPLIFIER_ENABLE_PIN = 14;
+constexpr uint8_t BATTERY_ADC_PIN = 7;
+constexpr uint16_t BATTERY_DIVIDER_MULTIPLIER = 2;  // Equal-resistor divider.
 
 // ESP32-S3-DevKitC-1 v1.0 / current N16R8 board profile.
 // Some DevKitC-1 v1.1 revisions wire the RGB LED to GPIO38 instead.
@@ -31,7 +40,6 @@ constexpr uint8_t RGB_LED_PIN = INTER_RADIO_RGB_LED_PIN;
 
 constexpr uint8_t DEFAULT_VOLUME = 12;  // Web scale: 0..25 (4% per step)
 constexpr uint8_t WEB_VOLUME_MAX = 25;
-constexpr uint8_t AUDIO_VOLUME_MAX = 18;
 constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 25000;
 constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 30000;
 constexpr uint32_t STREAM_RETRY_INTERVAL_MS = 15000;
@@ -61,6 +69,31 @@ WebServer webServer(HTTP_PORT);
 DNSServer dnsServer;
 Preferences preferences;
 
+constexpr size_t DIAGNOSTIC_LOG_CAPACITY = 64;
+String diagnosticLog[DIAGNOSTIC_LOG_CAPACITY];
+size_t diagnosticLogStart = 0;
+size_t diagnosticLogCount = 0;
+bool filesystemReady = false;
+
+void logEvent(const char* level, const String& message) {
+    char timestamp[16];
+    snprintf(timestamp, sizeof(timestamp), "%lu",
+             static_cast<unsigned long>(millis()));
+    String entry = String("[") + timestamp + " ms] [" + level + "] " + message;
+    const size_t slot =
+        (diagnosticLogStart + diagnosticLogCount) % DIAGNOSTIC_LOG_CAPACITY;
+    if (diagnosticLogCount == DIAGNOSTIC_LOG_CAPACITY) {
+        diagnosticLogStart =
+            (diagnosticLogStart + 1) % DIAGNOSTIC_LOG_CAPACITY;
+        diagnosticLog[slot] = entry;
+    } else {
+        diagnosticLog[slot] = entry;
+        ++diagnosticLogCount;
+    }
+    Serial.println(entry);
+}
+
+String timezoneSetting = "UTC0";
 String savedSSID;
 String savedPassword;
 String pendingSSID;
@@ -75,10 +108,15 @@ bool pendingWiFiCredentials = false;
 bool reportedWiFiConnection = false;
 bool wasWiFiConnected = false;
 bool streamRequested = false;
+bool radioStreamReady = false;
+String currentStreamTitle;
+String currentStreamStationName;
 bool firmwareUploadActive = false;
 bool firmwareUploadSucceeded = false;
 size_t firmwareUploadBytesReceived = 0;
 String firmwareUploadError;
+bool languageUploadAccepted = false;
+String languageUploadError;
 
 uint8_t currentVolume = DEFAULT_VOLUME;  // User-facing 0..25 scale
 size_t currentStationIndex = 0;
@@ -94,13 +132,6 @@ const RadioStation& currentStation() {
 
 const RadioStation& previewStation() {
     return RADIO_STATIONS[previewStationIndex];
-}
-
-uint8_t toAudioVolume(uint8_t webVolume) {
-    return static_cast<uint8_t>(
-        (static_cast<uint16_t>(webVolume) * AUDIO_VOLUME_MAX +
-         WEB_VOLUME_MAX / 2) /
-        WEB_VOLUME_MAX);
 }
 
 uint32_t nextWiFiAttemptAt = 0;
@@ -125,10 +156,169 @@ void printMemoryDiagnostics() {
                   static_cast<unsigned int>(ESP.getFreeHeap()));
 }
 
+bool initializeFilesystem() {
+    constexpr char PARTITION_LABEL[] = "spiffs";
+
+    if (LittleFS.begin(false, "/littlefs", 10, PARTITION_LABEL)) {
+        filesystemReady = true;
+        logEvent("FS", String("LittleFS mounted; used ") +
+                            String(LittleFS.usedBytes()) + "/" +
+                            String(LittleFS.totalBytes()) + " bytes");
+        return true;
+    }
+
+    logEvent("FS", "LittleFS mount failed; checking whether partition is blank");
+    const esp_partition_t* partition = esp_partition_find_first(
+        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, PARTITION_LABEL);
+    if (partition == nullptr) {
+        logEvent("ERROR", "Filesystem partition 'spiffs' not found");
+        return false;
+    }
+
+    // Formatting is allowed only for a completely erased partition. A failed
+    // mount of a non-empty partition must never destroy potentially recoverable
+    // language packs.
+    uint8_t buffer[256];
+    for (size_t offset = 0; offset < partition->size; offset += sizeof(buffer)) {
+        const size_t chunkSize =
+            (partition->size - offset) < sizeof(buffer)
+                ? partition->size - offset
+                : sizeof(buffer);
+        if (esp_partition_read(partition, offset, buffer, chunkSize) != ESP_OK) {
+            logEvent("ERROR", "Could not inspect filesystem partition");
+            return false;
+        }
+        for (size_t i = 0; i < chunkSize; ++i) {
+            if (buffer[i] != 0xFF) {
+                logEvent("ERROR", "Non-empty partition is not LittleFS; leaving it untouched");
+                return false;
+            }
+        }
+    }
+
+    logEvent("FS", "Blank partition detected; formatting it as LittleFS");
+    if (!LittleFS.format()) {
+        logEvent("ERROR", "LittleFS format failed");
+        return false;
+    }
+    if (!LittleFS.begin(false, "/littlefs", 10, PARTITION_LABEL)) {
+        logEvent("ERROR", "LittleFS mount failed after initialization");
+        return false;
+    }
+
+    filesystemReady = true;
+    logEvent("FS", String("LittleFS initialized; used ") +
+                        String(LittleFS.usedBytes()) + "/" +
+                        String(LittleFS.totalBytes()) + " bytes");
+    return true;
+}
+
 void onAudioInfo(Audio::msg_t message) {
     const char* category = message.s != nullptr ? message.s : "audio";
     const char* detail = message.msg != nullptr ? message.msg : "";
-    Serial.printf("[AUDIO][%s] %s\n", category, detail);
+    if (strcmp(category, "streamtitle") == 0) {
+        currentStreamTitle = detail;
+    } else if (strcmp(category, "station_name") == 0) {
+        currentStreamStationName = detail;
+    } else if (strcmp(category, "info") == 0 &&
+               strcmp(detail, "stream ready") == 0) {
+        radioStreamReady = true;
+    }
+    logEvent(category, detail);
+}
+
+uint8_t readBatteryPercent() {
+    // Read a fresh ADC-derived percentage once per second, then average the
+    // latest five measurements. All callers receive the same smoothed value.
+    static uint8_t samples[5] = {};
+    static uint8_t sampleCount = 0;
+    static uint8_t nextSample = 0;
+    static uint32_t lastSampleAt = 0;
+    static uint8_t smoothedPercent = 0;
+    const uint32_t now = millis();
+
+    if (sampleCount == 0 || static_cast<uint32_t>(now - lastSampleAt) >= 1000) {
+        // GPIO7 measures half of the cell voltage through the 1:1 divider.
+        uint32_t pinMillivolts = 0;
+        constexpr uint8_t ADC_SAMPLE_COUNT = 8;
+        for (uint8_t i = 0; i < ADC_SAMPLE_COUNT; ++i) {
+            pinMillivolts += analogReadMilliVolts(BATTERY_ADC_PIN);
+            delayMicroseconds(250);
+        }
+        const uint32_t batteryMv =
+            (pinMillivolts / ADC_SAMPLE_COUNT) * BATTERY_DIVIDER_MULTIPLIER;
+
+        // Approximate resting-voltage curve for a single Li-ion 18650 cell.
+        static const uint16_t voltageMv[] = {
+            3000, 3200, 3300, 3400, 3500, 3600,
+            3700, 3800, 3900, 4000, 4100, 4200
+        };
+        static const uint8_t chargePercent[] = {
+            0, 3, 8, 15, 25, 40, 55, 70, 82, 90, 96, 100
+        };
+        uint8_t measuredPercent = 0;
+        if (batteryMv >= voltageMv[11]) {
+            measuredPercent = 100;
+        } else if (batteryMv > voltageMv[0]) {
+            for (uint8_t i = 1; i < 12; ++i) {
+                if (batteryMv <= voltageMv[i]) {
+                    const uint32_t span = voltageMv[i] - voltageMv[i - 1];
+                    const uint32_t offset = batteryMv - voltageMv[i - 1];
+                    const uint32_t percentSpan =
+                        chargePercent[i] - chargePercent[i - 1];
+                    measuredPercent = static_cast<uint8_t>(
+                        chargePercent[i - 1] +
+                        (percentSpan * offset + span / 2) / span);
+                    break;
+                }
+            }
+        }
+
+        samples[nextSample] = measuredPercent;
+        nextSample = static_cast<uint8_t>((nextSample + 1) % 5);
+        if (sampleCount < 5) ++sampleCount;
+        lastSampleAt = now;
+
+        uint16_t total = 0;
+        for (uint8_t i = 0; i < sampleCount; ++i) total += samples[i];
+        smoothedPercent = static_cast<uint8_t>(
+            (total + sampleCount / 2) / sampleCount);
+    }
+    return smoothedPercent;
+}
+
+bool validTimezone(const String& value) {
+    if (value.length() == 0 || value.length() > 48) return false;
+    for (size_t i = 0; i < value.length(); ++i) {
+        const char ch = value[i];
+        const bool allowed =
+            (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+            (ch >= '0' && ch <= '9') || ch == '+' || ch == '-' ||
+            ch == ',' || ch == '.' || ch == '/' || ch == '<' ||
+            ch == '>' || ch == ':';
+        if (!allowed) return false;
+    }
+    return true;
+}
+
+void applyTimezone(bool synchronize) {
+    setenv("TZ", timezoneSetting.c_str(), 1);
+    tzset();
+    if (synchronize && WiFi.status() == WL_CONNECTED) {
+        configTzTime(timezoneSetting.c_str(),
+                     "pool.ntp.org", "time.nist.gov", "time.google.com");
+        logEvent("TIME", String("NTP synchronization requested; TZ=") +
+                             timezoneSetting);
+    }
+}
+
+String currentClockText() {
+    struct tm localTime;
+    if (!getLocalTime(&localTime, 10)) return "--:--";
+    char buffer[6];
+    snprintf(buffer, sizeof(buffer), "%02d:%02d",
+             localTime.tm_hour, localTime.tm_min);
+    return String(buffer);
 }
 
 String jsonEscape(const String& value) {
@@ -142,7 +332,7 @@ String jsonEscape(const String& value) {
             case '\\': escaped += "\\\\"; break;
             case '\b': escaped += "\\b"; break;
             case '\f': escaped += "\\f"; break;
-            case '\n': escaped += "\n"; break;
+            case '\n': escaped += "\\n"; break;
             case '\r': escaped += "\\r"; break;
             case '\t': escaped += "\\t"; break;
             default:
@@ -213,6 +403,7 @@ void startSetupAccessPoint() {
 
     setupAPActive = true;
     dnsStarted = dnsServer.start(53, "*", WiFi.softAPIP());
+    logEvent("WIFI", String("Setup AP started: ") + setupSSID);
 
     Serial.println("[WiFi] Setup access point is ready");
     Serial.printf("[WiFi] AP SSID: %s\n", setupSSID.c_str());
@@ -230,6 +421,7 @@ void beginStationConnection(const String& ssid, const String& password) {
     WiFi.disconnect(false, false);
     WiFi.begin(ssid.c_str(), password.c_str());
     nextWiFiAttemptAt = millis() + WIFI_CONNECT_TIMEOUT_MS;
+    logEvent("WIFI", String("Connecting to network: ") + ssid);
 
     Serial.printf("[WiFi] Connecting to network '%s'\n", ssid.c_str());
 }
@@ -257,6 +449,8 @@ void handleStatus() {
     json += ",\"ssid\":\"" + jsonEscape(ssid) + "\"";
     json += ",\"ip\":\"" + jsonEscape(ip) + "\"";
     json += ",\"rssi\":" + String(connected ? WiFi.RSSI() : 0);
+    json += ",\"batteryPercent\":" + String(readBatteryPercent());
+    json += ",\"timezone\":\"" + jsonEscape(timezoneSetting) + "\"";
     json += ",\"apActive\":";
     json += setupAPActive ? "true" : "false";
     json += ",\"apSsid\":\"" + jsonEscape(setupSSID) + "\"";
@@ -270,6 +464,23 @@ void handleStatus() {
     json += streamRequested ? "true" : "false";
     json += ",\"error\":\"" + jsonEscape(lastWiFiError) + "\"";
     json += "}";
+    sendJson(200, json);
+}
+
+
+void handleDiagnosticLog() {
+    String json;
+    json.reserve(4096);
+    json = "{\"filesystemReady\":";
+    json += filesystemReady ? "true" : "false";
+    json += ",\"entries\":[";
+    for (size_t i = 0; i < diagnosticLogCount; ++i) {
+        if (i > 0) json += ",";
+        const size_t slot =
+            (diagnosticLogStart + i) % DIAGNOSTIC_LOG_CAPACITY;
+        json += "\"" + jsonEscape(diagnosticLog[slot]) + "\"";
+    }
+    json += "]}";
     sendJson(200, json);
 }
 
@@ -345,6 +556,27 @@ void handleWiFiConnect() {
     sendJson(202, "{\"accepted\":true}");
 }
 
+void handleTimezoneUpdate() {
+    if (!webServer.hasArg("timezone")) {
+        sendJsonError(400, "Не задан часовой пояс.");
+        return;
+    }
+    const String requested = webServer.arg("timezone");
+    if (!validTimezone(requested)) {
+        sendJsonError(400,
+                      "Неверный формат часового пояса. Используйте POSIX TZ, "
+                      "например EST5EDT,M3.2.0/2,M11.1.0/2.");
+        return;
+    }
+    timezoneSetting = requested;
+    preferences.putString("timezone", timezoneSetting);
+    applyTimezone(true);
+    logEvent("TIME", String("Timezone updated from web interface: ") +
+                         timezoneSetting);
+    sendJson(200, String("{\"timezone\":\"") +
+                      jsonEscape(timezoneSetting) + "\"}");
+}
+
 void handleVolume() {
     if (audioEngine == nullptr || !webServer.hasArg("value")) {
         sendJsonError(400, "Не удалось изменить громкость.");
@@ -370,7 +602,7 @@ void handleVolume() {
     }
 
     currentVolume = static_cast<uint8_t>(requestedVolume);
-    audioEngine->setVolume(toAudioVolume(currentVolume));
+    audioEngine->setVolume(currentVolume);
     // Persist only the final slider value, never every live movement update.
     if (webServer.hasArg("save") && webServer.arg("save") == "1") {
         preferences.putUChar("volume25", currentVolume);
@@ -393,6 +625,7 @@ void handleFirmwareUploadStream() {
         filename.toLowerCase();
         if (!filename.endsWith(".bin")) {
             firmwareUploadError = "Выберите бинарный файл прошивки с расширением .bin.";
+            logEvent("ERROR", "OTA rejected: filename is not .bin");
             Serial.println("[OTA] Rejected upload: filename is not .bin");
             return;
         }
@@ -400,17 +633,21 @@ void handleFirmwareUploadStream() {
         if (audioEngine != nullptr && streamRequested) {
             audioEngine->stopSong();
             streamRequested = false;
+            radioStreamReady = false;
+            currentStreamTitle = "";
             digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
         }
 
         if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
             firmwareUploadError = String("Не удалось начать обновление: ") +
                                   Update.errorString();
+            logEvent("ERROR", String("OTA begin failed: ") + Update.errorString());
             Serial.printf("[OTA] Begin failed: %s\n", Update.errorString());
             return;
         }
 
         firmwareUploadActive = true;
+        logEvent("OTA", String("Firmware upload started: ") + upload.filename);
         Serial.printf("[OTA] Receiving firmware: %s\n", upload.filename.c_str());
         return;
     }
@@ -424,6 +661,7 @@ void handleFirmwareUploadStream() {
         if (written != upload.currentSize) {
             firmwareUploadError = String("Ошибка записи прошивки: ") +
                                   Update.errorString();
+            logEvent("ERROR", String("OTA write failed: ") + Update.errorString());
             Serial.printf("[OTA] Write failed: %s\n", Update.errorString());
         } else {
             firmwareUploadBytesReceived += written;
@@ -437,6 +675,9 @@ void handleFirmwareUploadStream() {
                 firmwareUploadBytesReceived != upload.totalSize) {
                 firmwareUploadError =
                     "Размер принятого файла не совпадает с объёмом полученных данных.";
+                logEvent("ERROR", String("OTA upload size mismatch; received ") +
+                                     String(firmwareUploadBytesReceived) +
+                                     ", expected " + String(upload.totalSize));
                 Serial.printf(
                     "[OTA] Upload size mismatch: received=%lu, expected=%lu\n",
                     static_cast<unsigned long>(firmwareUploadBytesReceived),
@@ -449,12 +690,15 @@ void handleFirmwareUploadStream() {
                 const bool finalized = Update.end(true);
                 if (finalized) {
                     firmwareUploadSucceeded = true;
+                    logEvent("OTA", String("Firmware image validated; bytes received: ") + String(bytesReceived));
                     Serial.printf("[OTA] Firmware accepted: %lu bytes\n",
                                   static_cast<unsigned long>(bytesReceived));
                 } else {
                     const int updateError = Update.getError();
                     firmwareUploadError =
                         String("Образ не прошёл проверку: ") + Update.errorString();
+                    logEvent("ERROR", String("OTA finalization failed: ") + Update.errorString());
+                    logEvent("ERROR", String("OTA finalization failed: ") + Update.errorString());
                     Serial.printf(
                         "[OTA] Finalization failed: error=%d (%s), received=%lu\n",
                         updateError, Update.errorString(),
@@ -475,6 +719,7 @@ void handleFirmwareUploadStream() {
         firmwareUploadActive = false;
         firmwareUploadSucceeded = false;
         firmwareUploadError = "Загрузка файла была прервана.";
+        logEvent("WARN", "OTA upload aborted");
         Serial.println("[OTA] Upload aborted");
     }
 }
@@ -491,17 +736,138 @@ void handleFirmwareUploadComplete() {
     }
 
     sendJson(200, "{\"updated\":true,\"restarting\":true}");
+    logEvent("OTA", "Update complete; restarting device");
     Serial.println("[OTA] Update complete; restarting device");
     delay(1200);
     ESP.restart();
 }
 
+void handleLanguagePacks() {
+    sendJson(200, InterRadioLanguagePacks::statusJson());
+}
+
+void handleLocalization() {
+    sendJson(200, InterRadioLocalization::localizationJson());
+}
+
+void handleLanguageSelect() {
+    if (!webServer.hasArg("locale")) {
+        sendJsonError(400, "Не указана локаль.");
+        return;
+    }
+    const String requestedLocale = webServer.arg("locale");
+    String error;
+    if (!InterRadioLocalization::selectLocale(requestedLocale, preferences, error)) {
+        sendJsonError(400, error);
+        logEvent("LANG", String("Locale switch rejected: ") + error);
+        return;
+    }
+    logEvent("LANG", String("Active locale changed to ") + requestedLocale);
+    sendJson(200, InterRadioLocalization::localizationJson());
+}
+
+void handleLanguageDelete() {
+    if (!webServer.hasArg("locale")) {
+        sendJsonError(400, "Не указана локаль языкового пакета.");
+        return;
+    }
+
+    const String locale = webServer.arg("locale");
+    String error;
+    if (locale == InterRadioLocalization::activeLocale()) {
+        if (!InterRadioLocalization::selectLocale("ru-RU", preferences, error)) {
+            sendJsonError(500, String("Не удалось переключиться на встроенный русский: ") + error);
+            return;
+        }
+    }
+
+    if (!InterRadioLanguagePacks::removeLocale(locale, error)) {
+        sendJsonError(400, error);
+        logEvent("LANG", String("Language pack removal failed for ") + locale + ": " + error);
+        return;
+    }
+
+    logEvent("LANG", String("Language pack removed: ") + locale);
+    sendJson(200, String("{\"deleted\":true,\"localization\":") +
+                      InterRadioLocalization::localizationJson() + "}");
+}
+
+void handleLanguageUploadStream() {
+    HTTPUpload& upload = webServer.upload();
+
+    if (upload.status == UPLOAD_FILE_START) {
+        languageUploadAccepted = false;
+        languageUploadError = "";
+        String error;
+        if (!InterRadioLanguagePacks::uploadStart(upload.filename, error)) {
+            languageUploadError = error;
+            logEvent("LANG", String("Language ZIP rejected: ") + error);
+            return;
+        }
+        logEvent("LANG", String("Language ZIP upload started: ") + upload.filename);
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_WRITE) {
+        if (languageUploadError.length() > 0) return;
+        String error;
+        if (!InterRadioLanguagePacks::uploadWrite(upload.buf, upload.currentSize, error)) {
+            languageUploadError = error;
+            logEvent("ERROR", String("Language ZIP write failed: ") + error);
+        }
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_END) {
+        if (languageUploadError.length() > 0) {
+            InterRadioLanguagePacks::uploadAbort();
+            return;
+        }
+        String error;
+        if (!InterRadioLanguagePacks::uploadFinish(error)) {
+            languageUploadError = error;
+            logEvent("ERROR", String("Language ZIP finalization failed: ") + error);
+        } else {
+            languageUploadAccepted = true;
+            logEvent("LANG", "Language ZIP received; validation and extraction queued");
+        }
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_ABORTED) {
+        InterRadioLanguagePacks::uploadAbort();
+        languageUploadAccepted = false;
+        languageUploadError = "Загрузка языкового пакета прервана.";
+        logEvent("WARN", "Language ZIP upload aborted");
+    }
+}
+
+void handleLanguageUploadComplete() {
+    if (!languageUploadAccepted) {
+        const String reason = languageUploadError.length() > 0
+                                  ? languageUploadError
+                                  : String("Не удалось принять языковой пакет.");
+        sendJsonError(400, reason);
+        return;
+    }
+    languageUploadAccepted = false;
+    sendJson(202, "{\"accepted\":true}");
+}
+
 void configureWebServer() {
     webServer.on("/", HTTP_GET, handleRoot);
     webServer.on("/api/v1/status", HTTP_GET, handleStatus);
+    webServer.on("/api/v1/log", HTTP_GET, handleDiagnosticLog);
+    webServer.on("/api/v1/languages", HTTP_GET, handleLanguagePacks);
+    webServer.on("/api/v1/localization", HTTP_GET, handleLocalization);
+    webServer.on("/api/v1/languages/select", HTTP_POST, handleLanguageSelect);
+    webServer.on("/api/v1/languages", HTTP_DELETE, handleLanguageDelete);
+    webServer.on("/api/v1/languages/upload", HTTP_POST,
+                  handleLanguageUploadComplete, handleLanguageUploadStream);
     webServer.on("/api/v1/networks", HTTP_GET, handleNetworkScan);
     webServer.on("/api/v1/wifi", HTTP_POST, handleWiFiConnect);
     webServer.on("/api/v1/volume", HTTP_POST, handleVolume);
+    webServer.on("/api/v1/timezone", HTTP_POST, handleTimezoneUpdate);
     webServer.on("/api/v1/update", HTTP_POST, handleFirmwareUploadComplete,
                   handleFirmwareUploadStream);
     webServer.onNotFound([]() {
@@ -527,9 +893,12 @@ void serviceNetwork() {
 
     if (connected) {
         if (!reportedWiFiConnection) {
+            logEvent("WIFI", String("Connected; IP: ") + WiFi.localIP().toString() +
+                                 ", RSSI: " + String(WiFi.RSSI()) + " dBm");
             Serial.printf("[WiFi] Connected. IP: %s, RSSI: %d dBm\n",
                           WiFi.localIP().toString().c_str(), WiFi.RSSI());
             reportedWiFiConnection = true;
+            applyTimezone(true);
         }
         wasWiFiConnected = true;
         lastWiFiError = "";
@@ -562,6 +931,8 @@ void serviceNetwork() {
         WiFi.disconnect(false, false);
         lastWiFiError =
             "Не удалось подключиться. Проверьте пароль и доступность сети.";
+        logEvent("ERROR", "Wi-Fi connection attempt timed out");
+        logEvent("ERROR", "Wi-Fi connection attempt timed out");
         nextWiFiAttemptAt = now + WIFI_RETRY_INTERVAL_MS;
         Serial.println("[WiFi] Connection attempt timed out");
     }
@@ -614,7 +985,7 @@ void serviceEncoderControls() {
             if (bounded != currentVolume) {
                 currentVolume = static_cast<uint8_t>(bounded);
                 if (audioEngine != nullptr) {
-                    audioEngine->setVolume(toAudioVolume(currentVolume));
+                    audioEngine->setVolume(currentVolume);
                 }
                 volumeNeedsSave = true;
                 volumeSaveDeadline = now + VOLUME_SAVE_DELAY_MS;
@@ -667,20 +1038,32 @@ void serviceEncoderControls() {
 }
 
 void serviceDisplay() {
-    if (!InterRadioDisplay::ready) {
-        return;
-    }
+    if (!InterRadioDisplay::ready) return;
 
     const uint32_t now = millis();
-    if (static_cast<int32_t>(now - nextDisplayUpdateAt) < 0) {
-        return;
-    }
+    if (static_cast<int32_t>(now - nextDisplayUpdateAt) < 0) return;
     nextDisplayUpdateAt = now + 500;
 
-    InterRadioDisplay::render(
-        stationSelectionMode ? String("> ") + previewStation().name
-                             : String(currentStation().name),
-        currentVolume, setupAPActive, setupSSID, setupPassword);
+    const bool connected = WiFi.status() == WL_CONNECTED;
+    const String address = setupAPActive
+                               ? WiFi.softAPIP().toString()
+                               : (connected ? WiFi.localIP().toString()
+                                            : String("NO NETWORK"));
+    const int8_t rssi = connected ? static_cast<int8_t>(WiFi.RSSI()) : -100;
+    const uint8_t batteryPercent = readBatteryPercent();
+
+    const char* catalogName = currentStation().name;
+    const String stationName =
+        (catalogName != nullptr && catalogName[0] != '\0')
+            ? String(catalogName)
+            : currentStreamStationName;
+    const String stationLine = stationSelectionMode
+                                   ? String("> ") + previewStation().name
+                                   : stationName;
+
+    InterRadioDisplay::render(address, currentClockText(), batteryPercent,
+                              rssi, connected, stationLine, currentStreamTitle,
+                              currentVolume);
 }
 
 void startRadioStream() {
@@ -688,6 +1071,9 @@ void startRadioStream() {
         return;
     }
 
+    radioStreamReady = false;
+    currentStreamTitle = "";
+    currentStreamStationName = "";
     Serial.printf("[RADIO] Connecting to %s (%s)\n",
                   currentStation().name, currentStation().url);
     digitalWrite(AMPLIFIER_ENABLE_PIN, HIGH);
@@ -710,6 +1096,8 @@ void serviceRadio() {
         if (streamRequested) {
             Serial.println("[WiFi] Connection lost; stopping current stream");
             audioEngine->stopSong();
+            radioStreamReady = false;
+            currentStreamTitle = "";
             streamRequested = false;
             digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
             nextStreamAttemptAt = now + STREAM_RETRY_INTERVAL_MS;
@@ -740,8 +1128,6 @@ void setup() {
 
     printMemoryDiagnostics();
 
-    encoderInput.begin();
-
     if (InterRadioDisplay::begin()) {
         Serial.printf("[OLED] SSD1306 ready: %dx%d, I2C 0x%02X, SDA=%u SCL=%u\n",
                       InterRadioDisplay::WIDTH, InterRadioDisplay::HEIGHT,
@@ -750,6 +1136,26 @@ void setup() {
     } else {
         Serial.println("[OLED] WARNING: SSD1306 not detected; continuing without display");
     }
+
+    preferences.begin(SETTINGS_NAMESPACE, false);
+    filesystemReady = initializeFilesystem();
+    if (filesystemReady) {
+        InterRadioLanguagePacks::begin();
+    } else {
+        logEvent("WARN", "LittleFS unavailable; installed language packs cannot be loaded");
+    }
+    // Load the built-in Russian glyph table before drawing the boot menu.
+    InterRadioLocalization::begin(preferences);
+    if (InterRadioLocalization::lastError().length() > 0) {
+        logEvent("WARN", InterRadioLocalization::lastError());
+    }
+    logEvent("LANG", String("Active locale: ") +
+                        InterRadioLocalization::activeLocale());
+
+    if (InterRadioSystemMenu::enterIfRequested(encoderInput, preferences)) {
+        // Continue returns to normal startup; destructive actions restart.
+    }
+    encoderInput.begin();
 
     pinMode(AMPLIFIER_ENABLE_PIN, OUTPUT);
     digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
@@ -768,10 +1174,23 @@ void setup() {
 
     audioEngine->setConnectionTimeout(10000, 20000);
 
+    // Use all 25 UI/encoder positions directly. A linear dB curve gives
+    // each step the same gain ratio instead of the library's steepening curve.
+    audioEngine->setVolumeSteps(WEB_VOLUME_MAX);
+    audioEngine->setVolumeCurve([](float position) -> float {
+        return -60.0f + (60.0f * position);
+    });
+
     Serial.printf("[AUDIO] I2S BCLK=%u LRC=%u DOUT=%u, AMP_EN=%u\n",
                   I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN,
                   AMPLIFIER_ENABLE_PIN);
-    preferences.begin(SETTINGS_NAMESPACE, false);
+    timezoneSetting = preferences.getString("timezone", "UTC0");
+    if (!validTimezone(timezoneSetting)) timezoneSetting = "UTC0";
+    applyTimezone(false);
+    analogReadResolution(12);
+    analogSetPinAttenuation(BATTERY_ADC_PIN, ADC_11db);
+    pinMode(BATTERY_ADC_PIN, INPUT);
+    logEvent("BOOT", "Firmware startup; web diagnostics enabled");
     savedSSID = preferences.getString("ssid", "");
     savedPassword = preferences.getString("password", "");
     if (preferences.isKey("volume25")) {
@@ -791,9 +1210,9 @@ void setup() {
     } else {
         currentVolume = DEFAULT_VOLUME;
     }
-    audioEngine->setVolume(toAudioVolume(currentVolume));
-    Serial.printf("[AUDIO] Initial volume: %u/25 UI steps (%u/18 audio)\n",
-                  currentVolume, toAudioVolume(currentVolume));
+    audioEngine->setVolume(currentVolume);
+    Serial.printf("[AUDIO] Initial volume: %u/25 steps (linear dB curve)\n",
+                  currentVolume);
 
     WiFi.persistent(false);
     WiFi.setSleep(false);
@@ -821,6 +1240,7 @@ void loop() {
 
     serviceEncoderControls();
     serviceNetwork();
+    InterRadioLanguagePacks::service();
     serviceDisplay();
 
     if (audioEngine != nullptr) {

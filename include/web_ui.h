@@ -15,89 +15,343 @@ static const char WEB_UI_HTML[] PROGMEM = R"INTERRADIO_HTML(
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#0b1120,#101b2c 55%,#0b1120);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
 header{padding:22px max(20px,calc((100vw - 960px)/2));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px}
 .brand{display:flex;align-items:center;gap:12px;font-weight:750;font-size:21px;letter-spacing:.2px}.logo{width:38px;height:38px;border-radius:12px;background:var(--accent);color:#09241e;display:grid;place-items:center;font-size:21px}
-.badge{font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:99px;color:var(--muted)}
+.header-language{width:auto;min-width:76px;max-width:130px;padding:8px 30px 8px 11px;border-radius:10px;font-size:13px;font-weight:750;text-align:center;cursor:pointer}
 main{width:min(960px,calc(100% - 32px));margin:28px auto 60px}
-.tabs{display:flex;gap:8px;margin-bottom:20px}.tab{border:1px solid var(--line);background:transparent;color:var(--muted);padding:10px 16px;border-radius:11px;cursor:pointer;font:inherit}.tab.active{background:var(--panel2);border-color:#49617f;color:var(--text)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.tab{border:1px solid var(--line);background:transparent;color:var(--muted);padding:10px 16px;border-radius:11px;cursor:pointer;font:inherit}.tab.active{background:var(--panel2);border-color:#49617f;color:var(--text)}
 .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px}.card{background:rgba(21,31,49,.94);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 12px 35px #0002}
 h1{font-size:clamp(24px,4vw,34px);line-height:1.15;margin:0 0 9px}h2{font-size:19px;margin:0 0 16px}p{margin:0;color:var(--muted)}.eyebrow{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;margin-bottom:9px}
 .statrow{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line)}.statrow:last-child{border:0}.statrow span:first-child{color:var(--muted)}.value{font-weight:650;text-align:right;overflow-wrap:anywhere}
 .statusdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#8b98aa;margin-right:8px}.statusdot.ok{background:var(--accent);box-shadow:0 0 12px #54d6b277}.statusdot.warn{background:#f2bd65}
-label{display:block;font-size:13px;color:var(--muted);margin:15px 0 7px}input{width:100%;background:#0d1727;border:1px solid #344761;border-radius:10px;padding:12px 13px;color:var(--text);font:inherit;outline:none}input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #54d6b222}
+label{display:block;font-size:13px;color:var(--muted);margin:15px 0 7px}input{width:100%;background:#0d1727;border:1px solid #344761;border-radius:10px;padding:12px 13px;color:var(--text);font:inherit;outline:none}input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #54d6b222}select{width:100%;background:#0d1727;border:1px solid #344761;border-radius:10px;padding:12px 13px;color:var(--text);font:inherit}
 button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;font-weight:750;padding:12px 17px;border-radius:10px;cursor:pointer}.secondary{background:var(--panel2);border:1px solid #3a506d;color:var(--text);padding:9px 13px;border-radius:10px;cursor:pointer}.primary:disabled,.secondary:disabled{opacity:.5;cursor:wait}
 .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}.hint{font-size:13px;margin-top:12px}.message{margin-top:14px;padding:11px 13px;border-radius:10px;background:#102b29;color:#aaf0dc;font-size:14px;display:none}.message.error{background:#351d29;color:#ffc0c5}
 .network-list{margin-top:12px;display:grid;gap:8px}.network{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:#101a2a;color:var(--text);cursor:pointer}.network:hover{border-color:#6686a8}.network small{color:var(--muted)}
 .volume{display:flex;align-items:center;gap:14px;margin-top:22px}.volume input{padding:0;accent-color:var(--accent)}.volume strong{min-width:48px;text-align:right}
-.hidden{display:none!important}.full{grid-column:1/-1}.footer{margin-top:20px;text-align:center;font-size:12px;color:#74869f}
+.logbox{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto;background:#08111f;border:1px solid var(--line);border-radius:10px;padding:14px;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c8d7e9}.hidden{display:none!important}.full{grid-column:1/-1}.footer{margin-top:20px;text-align:center;font-size:12px;color:#74869f}
 @media(max-width:720px){header{padding:16px}.grid{grid-template-columns:1fr}.card{padding:19px}main{margin-top:18px}.full{grid-column:auto}}
 </style>
 </head>
 <body>
-<header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><span class="badge" id="top-state">Запуск…</span></header>
+<header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><select id="header-locale" class="header-language" aria-label="Язык интерфейса"><option value="ru-RU">РУС</option></select></header>
 <main>
-<div class="tabs"><button class="tab active" data-tab="radio">Радио</button><button class="tab" data-tab="network">Wi-Fi и сеть</button><button class="tab" data-tab="firmware">Обновление</button></div>
+<div class="tabs"><button class="tab active" data-tab="radio" data-i18n="web.tab.radio">Радио</button><button class="tab" data-tab="network" data-i18n="web.tab.network">Wi-Fi и сеть</button><button class="tab" data-tab="firmware" data-i18n="web.tab.firmware">Обновление</button><button class="tab" data-tab="diagnostics" data-i18n="web.tab.diagnostics">Диагностика</button><button class="tab" data-tab="languages" data-i18n="web.tab.languages">Языки</button></div>
 <section id="radio" class="grid">
 <div class="card">
-<div class="eyebrow">Сейчас</div><h1 id="station">InterRadio</h1><p id="track">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
-<div class="volume"><label for="volume" style="margin:0">Громкость</label><input id="volume" type="range" min="0" max="25" step="1" value="12"><strong id="volume-value">48%</strong></div>
-<div class="hint">Управление воспроизведением и каталог станций появятся здесь по мере подключения соответствующих функций.</div>
+<div class="eyebrow" data-i18n="web.now">Сейчас</div><h1 id="station">InterRadio</h1><p id="track">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
+<div class="volume"><label for="volume" style="margin:0" data-i18n="web.volume">Громкость</label><input id="volume" type="range" min="0" max="25" step="1" value="12"><strong id="volume-value">48%</strong></div>
+<div class="hint" data-i18n="web.radio.hint">Управление воспроизведением и каталог станций появятся здесь по мере подключения соответствующих функций.</div>
 </div>
-<div class="card"><h2>Состояние устройства</h2>
-<div class="statrow"><span>Wi-Fi</span><span class="value" id="wifi-state">Проверка…</span></div>
-<div class="statrow"><span>Сеть</span><span class="value" id="wifi-ssid">—</span></div>
-<div class="statrow"><span>IP-адрес</span><span class="value" id="wifi-ip">—</span></div>
-<div class="statrow"><span>Уровень сигнала</span><span class="value" id="wifi-rssi">—</span></div>
-<div class="statrow"><span>Точка настройки</span><span class="value" id="ap-state">—</span></div>
-<button class="secondary" style="margin-top:15px" onclick="showTab('network')">Настроить Wi-Fi</button>
+<div class="card"><h2 data-i18n="web.device.state">Состояние устройства</h2>
+<div class="statrow"><span data-i18n="web.wifi">Wi-Fi</span><span class="value" id="wifi-state">Проверка…</span></div>
+<div class="statrow"><span data-i18n="web.network">Сеть</span><span class="value" id="wifi-ssid">—</span></div>
+<div class="statrow"><span data-i18n="web.ip">IP-адрес</span><span class="value" id="wifi-ip">—</span></div>
+<div class="statrow"><span data-i18n="web.signal">Уровень сигнала</span><span class="value" id="wifi-rssi">—</span></div>
+<div class="statrow"><span data-i18n="web.access.point">Точка настройки</span><span class="value" id="ap-state">—</span></div>
+<button class="secondary" style="margin-top:15px" onclick="showTab('network')" data-i18n="web.configure.wifi">Настроить Wi-Fi</button>
 </div>
 </section>
 <section id="network" class="grid hidden">
 <div class="card">
-<div class="eyebrow">Подключение к сети</div><h1>Настройка Wi-Fi</h1><p>Выберите домашнюю сеть и введите пароль. После успешного подключения параметры сохранятся в памяти устройства.</p>
-<div class="actions"><button class="secondary" id="scan" onclick="scanNetworks()">Найти сети</button><span class="hint" id="scan-state">Список сетей ещё не загружен.</span></div>
+<div class="eyebrow" data-i18n="web.network.connect">Подключение к сети</div><h1 data-i18n="web.wifi.setup">Настройка Wi-Fi</h1><p data-i18n="web.wifi.instructions">Выберите домашнюю сеть и введите пароль. После успешного подключения параметры сохранятся в памяти устройства.</p>
+<div class="actions"><button class="secondary" id="scan" onclick="scanNetworks()" data-i18n="web.scan">Найти сети</button><span class="hint" id="scan-state" data-i18n="web.scan.waiting">Список сетей ещё не загружен.</span></div>
 <div id="networks" class="network-list"></div>
 <form id="wifi-form">
-<label for="ssid">Имя сети (SSID)</label><input id="ssid" name="ssid" maxlength="32" required autocomplete="off" placeholder="Название Wi-Fi сети">
-<label for="password">Пароль Wi-Fi</label><input id="password" name="password" type="password" maxlength="63" autocomplete="new-password" placeholder="Пароль сети">
-<div class="actions"><button class="primary" id="connect" type="submit">Подключиться</button><span class="hint">Для открытой сети оставьте пароль пустым.</span></div>
+<label for="ssid" data-i18n="web.ssid">Имя сети (SSID)</label><input id="ssid" name="ssid" maxlength="32" required autocomplete="off" placeholder="Название Wi-Fi сети" data-i18n-placeholder="web.ssid.placeholder">
+<label for="password" data-i18n="web.password">Пароль Wi-Fi</label><input id="password" name="password" type="password" maxlength="63" autocomplete="new-password" placeholder="Пароль сети" data-i18n-placeholder="web.password.placeholder">
+<div class="actions"><button class="primary" id="connect" type="submit" data-i18n="web.connect">Подключиться</button><span class="hint" data-i18n="web.open.network.hint">Для открытой сети оставьте пароль пустым.</span></div>
 </form>
 <div id="wifi-message" class="message" role="status"></div>
 </div>
-<div class="card"><h2>Состояние сети</h2>
-<div class="statrow"><span>Состояние</span><span class="value" id="net-status">—</span></div>
-<div class="statrow"><span>Подключённая сеть</span><span class="value" id="net-ssid">—</span></div>
-<div class="statrow"><span>IP устройства</span><span class="value" id="net-ip">—</span></div>
-<div class="statrow"><span>Точка доступа настройки</span><span class="value" id="net-ap">—</span></div>
-<p class="hint">Если домашняя сеть недоступна, InterRadio поднимает собственную точку доступа. Подключитесь к ней и откройте адрес <b>192.168.4.1</b>. Интерфейс предназначен для локальной сети: не публикуйте его в интернете и не настраивайте перенаправление порта 80.</p>
+<div class="card"><h2 data-i18n="web.network.state">Состояние сети</h2>
+<div class="statrow"><span data-i18n="web.state">Состояние</span><span class="value" id="net-status">—</span></div>
+<div class="statrow"><span data-i18n="web.connected.network">Подключённая сеть</span><span class="value" id="net-ssid">—</span></div>
+<div class="statrow"><span data-i18n="web.device.ip">IP устройства</span><span class="value" id="net-ip">—</span></div>
+<div class="statrow"><span data-i18n="web.setup.ap">Точка доступа настройки</span><span class="value" id="net-ap">—</span></div>
+<p class="hint" data-i18n="web.ap.hint">Если домашняя сеть недоступна, InterRadio поднимает собственную точку доступа. Подключитесь к ней и откройте адрес <b>192.168.4.1</b>. Интерфейс предназначен для локальной сети: не публикуйте его в интернете и не настраивайте перенаправление порта 80.</p>
+</div>
+<div class="card full">
+<h2>Часы и часовой пояс</h2>
+<p>Время синхронизируется через NTP при подключении к Wi-Fi. Укажите часовой пояс в формате POSIX TZ; настройка сохраняется в памяти устройства.</p>
+<form id="timezone-form">
+<label for="timezone-preset">Выберите часовой пояс</label>
+<select id="timezone-preset" aria-label="Предустановленный часовой пояс">
+<option value="UTC0">UTC</option>
+<option value="EST5EDT,M3.2.0/2,M11.1.0/2">Торонто / Нью-Йорк</option>
+<option value="CST6CDT,M3.2.0/2,M11.1.0/2">Чикаго</option>
+<option value="MST7MDT,M3.2.0/2,M11.1.0/2">Денвер</option>
+<option value="PST8PDT,M3.2.0/2,M11.1.0/2">Ванкувер / Лос-Анджелес</option>
+<option value="GMT0BST,M3.5.0/1,M10.5.0/2">Лондон</option>
+<option value="CET-1CEST,M3.5.0,M10.5.0/3">Берлин / Центральная Европа</option>
+<option value="MSK-3">Москва</option>
+<option value="JST-9">Токио</option>
+<option value="custom">Другой (POSIX TZ)</option>
+</select>
+<label for="timezone">Правило часового пояса (для режима «Другой»)</label>
+<input id="timezone" name="timezone" maxlength="48" required value="UTC0" autocomplete="off" spellcheck="false" placeholder="EST5EDT,M3.2.0/2,M11.1.0/2">
+<p class="hint">Примеры: UTC — <code>UTC0</code>; Торонто — <code>EST5EDT,M3.2.0/2,M11.1.0/2</code>; Москва — <code>MSK-3</code>; Лондон — <code>GMT0BST,M3.5.0/1,M10.5.0/2</code>.</p>
+<div class="actions"><button class="primary" id="timezone-save" type="submit">Сохранить часовой пояс</button><span class="hint" id="timezone-state">Текущее значение загружается…</span></div>
+<div id="timezone-message" class="message" role="status"></div>
+</form>
 </div>
 </section>
 <section id="firmware" class="grid hidden">
 <div class="card full">
-<div class="eyebrow">Обслуживание устройства</div><h1>Обновление прошивки</h1>
-<p>Выберите готовый бинарный файл <b>firmware.bin</b>, собранный PlatformIO для InterRadio / ESP32-S3-N16R8. Повторная компиляция не требуется: устройство запишет переданный файл в неактивный OTA-раздел и перезагрузится.</p>
+<div class="eyebrow" data-i18n="web.maintenance">Обслуживание устройства</div><h1 data-i18n="web.firmware.update">Обновление прошивки</h1>
+<p data-i18n="web.firmware.instructions">Выберите готовый бинарный файл <b>firmware.bin</b>, собранный PlatformIO для InterRadio / ESP32-S3-N16R8. Повторная компиляция не требуется: устройство запишет переданный файл в неактивный OTA-раздел и перезагрузится.</p>
 <form id="firmware-form">
-<label for="firmware-file">Файл прошивки (.bin)</label>
+<label for="firmware-file" data-i18n="web.firmware.file">Файл прошивки (.bin)</label>
 <input id="firmware-file" name="firmware" type="file" accept=".bin,application/octet-stream" required>
-<div class="actions"><button class="primary" id="firmware-upload" type="submit">Загрузить и установить</button><span class="hint" id="firmware-state">До завершения обновления не отключайте питание устройства.</span></div>
+<div class="actions"><button class="primary" id="firmware-upload" type="submit" data-i18n="web.upload.install">Загрузить и установить</button><span class="hint" id="firmware-state" data-i18n="web.firmware.wait">До завершения обновления не отключайте питание устройства.</span></div>
 <progress id="firmware-progress" max="100" value="0" style="width:100%;height:12px;margin-top:16px;accent-color:var(--accent);display:none"></progress>
 <div id="firmware-message" class="message" role="status"></div>
 </form>
-<p class="hint">Во время обновления воспроизведение остановится. Не закрывайте страницу и не отключайте питание. После проверки образа устройство автоматически перезагрузится. Используйте только прошивки из доверенного источника.</p>
+<p class="hint" data-i18n="web.firmware.warning">Во время обновления воспроизведение остановится. Не закрывайте страницу и не отключайте питание. После проверки образа устройство автоматически перезагрузится. Используйте только прошивки из доверенного источника.</p>
 </div>
 <div class="card full">
-<h2>Где найти файл</h2>
-<p>После успешной сборки PlatformIO файл находится в проекте: <code>.pio/build/esp32s3_devkitc1/firmware.bin</code>. Сохраните его на компьютере — этот же файл можно устанавливать повторно без новой сборки.</p>
+<h2 data-i18n="web.firmware.where">Где найти файл</h2>
+<p data-i18n="web.firmware.path">После успешной сборки PlatformIO файл находится в проекте: <code>.pio/build/esp32s3_devkitc1/firmware.bin</code>. Сохраните его на компьютере — этот же файл можно устанавливать повторно без новой сборки.</p>
 </div>
 </section>
-<div class="footer">InterRadio · локальный интерфейс устройства · не требует облачного сервиса</div>
+<section id="diagnostics" class="grid hidden">
+<div class="card full">
+<div class="eyebrow" data-i18n="web.service">Сервис устройства</div><h1 data-i18n="web.diagnostics.title">Журнал диагностики</h1>
+<p data-i18n="web.diagnostics.instructions">Последние события с момента включения устройства. Журнал хранится в оперативной памяти и доступен без USB/Serial. Обновление выполняется автоматически.</p>
+<div class="statrow"><span data-i18n="web.filesystem">LittleFS</span><span class="value" id="fs-state">Проверка…</span></div>
+<div class="actions"><button class="secondary" id="log-refresh" type="button" data-i18n="web.refresh">Обновить</button><label style="display:flex;align-items:center;gap:8px;margin:0"><input id="log-auto" type="checkbox" checked style="width:auto"> <span data-i18n="web.auto.refresh">Автообновление</span></label></div>
+<pre id="diagnostic-log" class="logbox" aria-live="polite" data-i18n="web.log.waiting">Ожидание журнала…</pre>
+</div>
+</section>
+<section id="languages" class="grid hidden">
+<div class="card full">
+<div class="eyebrow" data-i18n="web.localization">Локализация</div><h1 data-i18n="web.languages.title">Языковые пакеты</h1>
+<p data-i18n="web.languages.instructions">Установите ZIP-пакет языка с компьютера. Установка работает локально, без интернета, и не прерывает воспроизведение радио.</p>
+<div class="card full">
+<div class="eyebrow" data-i18n="web.language.active">Активный язык</div>
+<p id="locale-current">Активен: Русский</p>
+<div id="locale-message" class="message" role="status"></div>
+<div class="actions"><button class="secondary" id="language-delete" type="button" data-i18n="web.language.delete">Удалить выбранный языковой пакет</button></div>
+</div>
+<form id="language-form">
+<label for="language-file" data-i18n="web.language.file">ZIP-файл языкового пакета</label>
+<input id="language-file" name="language" type="file" accept=".zip,application/zip" required>
+<div class="actions"><button class="primary" id="language-upload" type="submit" data-i18n="web.language.upload">Проверить и установить</button><span class="hint" id="language-state" data-i18n="web.language.maxsize">Максимальный размер архива — 256 КиБ.</span></div>
+<progress id="language-progress" max="100" value="0" style="width:100%;height:12px;margin-top:16px;accent-color:var(--accent);display:none"></progress>
+<div id="language-message" class="message" role="status"></div>
+</form>
+<div class="statrow"><span data-i18n="web.installed.packs">Установленные пакеты</span><span class="value" id="language-installed">—</span></div>
+<div class="statrow"><span data-i18n="web.state">Состояние</span><span class="value" id="language-install-state">Ожидание</span></div>
+</div>
+</section>
+<div class="footer" data-i18n="web.footer">InterRadio · локальный интерфейс устройства · не требует облачного сервиса</div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));$('radio').classList.toggle('hidden',name!=='radio');$('network').classList.toggle('hidden',name!=='network');$('firmware').classList.toggle('hidden',name!=='firmware');if(name==='network')refreshStatus()}
+function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['radio','network','firmware','diagnostics','languages'].forEach(id=>$(id).classList.toggle('hidden',name!==id));if(name==='network')refreshStatus();if(name==='diagnostics')refreshLog();if(name==='languages')refreshLanguageStatus()}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
 function message(text,error=false){const el=$('wifi-message');el.textContent=text;el.className='message'+(error?' error':'');el.style.display='block'}
-async function api(path,options){const r=await fetch(path,options);const data=await r.json();if(!r.ok)throw new Error(data.error||'Ошибка запроса');return data}
-async function refreshStatus(){try{const s=await api('/api/v1/status');const connected=s.connected;if(document.activeElement!==$('volume')){$('volume').value=s.volume;$('volume-value').textContent=(s.volume*4)+'%'}$('station').textContent=s.station||'InterRadio';$('track').textContent=s.stationSelection?'Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.':(connected?(s.radioRequested?'Запрос радиопотока отправлен. Ожидаем аудиоданные.':'Wi-Fi подключён. Запуск радиопотока…'):'Подключите устройство к Wi-Fi, чтобы начать воспроизведение.');const state=connected?'Подключено':'Нет подключения';$('top-state').textContent=connected?'В сети':'Настройка сети';$('wifi-state').innerHTML='<span class="statusdot '+(connected?'ok':'warn')+'"></span>'+state;$('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';$('wifi-rssi').textContent=connected?s.rssi+' dBm':'—';$('ap-state').textContent=s.apActive?s.apSsid+' · '+s.apIp:'Выключена';$('net-status').textContent=s.connecting?'Подключение…':state;$('net-ssid').textContent=s.ssid||'—';$('net-ip').textContent=s.ip||'—';$('net-ap').textContent=s.apActive?s.apSsid+' · '+s.apIp:'Выключена';if(s.error)message(s.error,true)}catch(e){$('top-state').textContent='Нет связи с устройством'}}
-async function scanNetworks(){const b=$('scan');b.disabled=true;$('scan-state').textContent='Поиск сетей…';$('networks').replaceChildren();try{let data=await api('/api/v1/networks?refresh=1');while(data.scanning){await new Promise(r=>setTimeout(r,900));data=await api('/api/v1/networks')}$('scan-state').textContent=data.networks.length?'Найдено сетей: '+data.networks.length:'Сети не найдены';data.networks.forEach(n=>{const btn=document.createElement('button');btn.type='button';btn.className='network';const name=document.createElement('span');name.textContent=n.ssid||'(скрытая сеть)';const info=document.createElement('small');info.textContent=n.rssi+' dBm · '+(n.secure?'Защищена':'Открытая');btn.append(name,info);btn.addEventListener('click',()=>{$('ssid').value=n.ssid;$('password').focus()});$('networks').append(btn)})}catch(e){$('scan-state').textContent=e.message}finally{b.disabled=false}}
+let activeTranslations={};
+function tr(key,fallback=''){return activeTranslations[key]||fallback}
+function setLocalizedContent(el,value){
+ const template=document.createElement('template');
+ template.innerHTML=value;
+ const allowedTags=new Set(['B','STRONG','EM','CODE','BR']);
+ const sanitize=node=>{
+  Array.from(node.childNodes).forEach(child=>{
+   if(child.nodeType===Node.ELEMENT_NODE){
+    if(!allowedTags.has(child.tagName)){
+     child.replaceWith(document.createTextNode(child.textContent));
+    }else{
+     Array.from(child.attributes).forEach(attribute=>child.removeAttribute(attribute.name));
+     sanitize(child);
+    }
+   }else if(child.nodeType!==Node.TEXT_NODE){
+    child.remove();
+   }
+  });
+ };
+ sanitize(template.content);
+ el.replaceChildren(template.content.cloneNode(true));
+}
+const localizationDefaults=new WeakMap();
+const placeholderDefaults=new WeakMap();
+function applyLocalization(data){
+ activeTranslations=data.translations||{};
+ document.documentElement.lang=data.locale||'ru-RU';
+ document.documentElement.dataset.locale=data.locale||'ru-RU';
+ document.title=tr('web.title','InterRadio');
+ document.querySelectorAll('[data-i18n]').forEach(el=>{
+  if(!localizationDefaults.has(el))localizationDefaults.set(el,el.innerHTML);
+  const value=activeTranslations[el.dataset.i18n];
+  setLocalizedContent(el,value!==undefined?value:localizationDefaults.get(el));
+ });
+ document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{
+  if(!placeholderDefaults.has(el))placeholderDefaults.set(el,el.placeholder);
+  const value=activeTranslations[el.dataset.i18nPlaceholder];
+  el.placeholder=value!==undefined?value:placeholderDefaults.get(el);
+ });
+ $('locale-current').textContent=tr('web.language.active.value','Активен: ')+data.displayName;
+ const select=$('header-locale');
+ if(select&&Array.from(select.options).some(option=>option.value===data.locale))
+  select.value=data.locale;
+ return data;
+}
+async function refreshLocalization(){
+ return applyLocalization(await api('/api/v1/localization'));
+}
+async function api(path,options){const r=await fetch(path,{cache:'no-store',...options});const data=await r.json();if(!r.ok)throw new Error(data.error||tr('web.error.request','Ошибка запроса'));return data}
+async function refreshLog(){
+ try{
+  const data=await api('/api/v1/log');
+  $('fs-state').textContent=data.filesystemReady?tr('web.fs.available','LittleFS доступна'):tr('web.fs.unavailable','Недоступна — используется встроенный режим');
+  $('fs-state').style.color=data.filesystemReady?'var(--accent)':'var(--danger)';
+  const lines=data.entries||[];
+  $('diagnostic-log').textContent=lines.length?lines.join('\n'):tr('web.log.empty','Событий пока нет.');
+  $('diagnostic-log').scrollTop=$('diagnostic-log').scrollHeight;
+ }catch(e){$('diagnostic-log').textContent=tr('web.log.error','Не удалось получить журнал: ')+e.message}
+}
+$('log-refresh').addEventListener('click',refreshLog);
+async function refreshLanguageStatus(){
+ try{
+  const s=await api('/api/v1/languages');
+  const activeLocale=document.documentElement.dataset.locale||'ru-RU';
+  $('language-install-state').textContent=tr('web.language.state.'+s.state,s.state);
+  const installed=s.installed||[];
+  $('language-installed').textContent=installed.length?installed.map(p=>p.displayName+' · '+p.locale+' · '+p.version).join(' | '):tr('web.no.packs','Пакеты не установлены');
+  const options=[{locale:'ru-RU',displayName:tr('web.language.russian','Русский (встроенный)')}];
+  installed.forEach(p=>{if(!options.some(o=>o.locale===p.locale))options.push({locale:p.locale,displayName:p.displayName})});
+  const headerSelect=$('header-locale'), previous=headerSelect.value;headerSelect.replaceChildren();
+  const shortLabel=tag=>{const code=(tag||'').split('-')[0].toLowerCase();return code==='ru'?'РУС':code==='en'?'ENG':code==='el'?'GRE':code.toUpperCase()};
+  options.forEach(p=>{
+   const compact=document.createElement('option');compact.value=p.locale;compact.textContent=shortLabel(p.locale);compact.title=p.displayName;headerSelect.append(compact);
+  });
+  const selected=options.some(o=>o.locale===activeLocale)?activeLocale:(options.some(o=>o.locale===previous)?previous:'ru-RU');
+  headerSelect.value=selected;
+  const deleteButton=$('language-delete');
+  if(deleteButton)deleteButton.disabled=activeLocale==='ru-RU'||!installed.some(p=>p.locale===activeLocale);
+  if(s.state==='failed'&&s.message){$('language-message').textContent=s.message;$('language-message').className='message error';$('language-message').style.display='block'}
+  else if(s.state==='installed'){$('language-message').textContent=tr('web.language.installed','Language package installed successfully.');$('language-message').className='message';$('language-message').style.display='block'}
+  else{$('language-message').style.display='none'}
+  return s;
+ }catch(e){$('language-install-state').textContent=tr('web.no.connection','Нет связи');$('language-message').textContent=e.message;$('language-message').className='message error';$('language-message').style.display='block';return null}
+}
+$('language-delete').addEventListener('click',async()=>{
+ const locale=document.documentElement.dataset.locale||'ru-RU';
+ if(locale==='ru-RU')return;
+ if(!confirm(tr('web.language.delete.confirm','Remove the selected language pack?')))return;
+ const button=$('language-delete');button.disabled=true;
+ try{
+  const result=await api('/api/v1/languages?locale='+encodeURIComponent(locale),{method:'DELETE'});
+  applyLocalization(result.localization);
+  await refreshLanguageStatus();
+  $('locale-message').textContent=tr('web.language.delete.done','Language package removed. The built-in Russian language is active.');
+  $('locale-message').className='message';$('locale-message').style.display='block';
+ }catch(e){
+  $('locale-message').textContent=tr('web.language.delete.error','Could not remove the language package: ')+e.message;
+  $('locale-message').className='message error';$('locale-message').style.display='block';
+  await refreshLanguageStatus();
+ }
+});
+$('header-locale').addEventListener('change',async()=>{
+ const select=$('header-locale'),requestedLocale=select.value;select.disabled=true;
+ try{
+  const localization=await api('/api/v1/languages/select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({locale:requestedLocale})});
+  applyLocalization(localization);
+  await Promise.all([refreshStatus(),refreshLog()]);
+  $('locale-message').textContent=tr('web.language.changed','Язык интерфейса и экрана изменён.');
+  $('locale-message').className='message';$('locale-message').style.display='block';
+ }catch(e){
+  $('locale-message').textContent=e.message;$('locale-message').className='message error';$('locale-message').style.display='block';
+  await refreshLanguageStatus();
+ }finally{select.disabled=false}
+});
+$('language-form').addEventListener('submit',e=>{
+ e.preventDefault();
+ const file=$('language-file').files[0];if(!file)return;
+ if(!file.name.toLowerCase().endsWith('.zip')){$('language-message').textContent=tr('web.language.file.invalid','Выберите ZIP-файл');$('language-message').className='message error';$('language-message').style.display='block';return}
+ const button=$('language-upload'),progress=$('language-progress'),output=$('language-message');
+ const form=new FormData();form.append('language',file,file.name);
+ button.disabled=true;progress.style.display='block';progress.value=0;
+ output.textContent=tr('web.language.uploading','Передача ZIP-пакета…');output.className='message';output.style.display='block';
+ $('language-state').textContent='Загрузка…';
+ const xhr=new XMLHttpRequest();xhr.open('POST','/api/v1/languages/upload');xhr.timeout=120000;
+ xhr.upload.onprogress=e=>{if(e.lengthComputable){progress.value=Math.round(e.loaded*100/e.total);$('language-state').textContent='Передано '+progress.value+'%'}};
+ xhr.onload=async()=>{
+  let result={};try{result=JSON.parse(xhr.responseText)}catch(_){}
+  if(xhr.status===202&&result.accepted){
+   output.textContent=tr('web.language.received','Архив принят. Проверка и распаковка выполняются на устройстве…');
+   $('language-state').textContent=tr('web.language.installing','Проверка и установка…');
+   let attempts=0;
+   const timer=setInterval(async()=>{
+    attempts++;const s=await refreshLanguageStatus();
+    if(s&&(s.state==='installed'||s.state==='failed')){
+     clearInterval(timer);button.disabled=false;
+     if(s.state==='installed'){progress.value=100;$('language-state').textContent=tr('web.language.done','Установка завершена');output.className='message'}
+     else{$('language-state').textContent=tr('web.language.rejected','Пакет отклонён');output.className='message error'}
+    }else if(attempts>180){clearInterval(timer);button.disabled=false;$('language-state').textContent='Проверка продолжается или прервана';}
+   },700);
+  }else{
+   output.textContent=result.error||('Ошибка загрузки (HTTP '+xhr.status+').');output.className='message error';button.disabled=false;$('language-state').textContent=tr('web.retry','Можно повторить попытку');
+  }
+ };
+ xhr.onerror=()=>{output.textContent=tr('web.language.connection.error','Соединение прервано. Проверьте состояние устройства и журнал диагностики.');output.className='message error';button.disabled=false};
+ xhr.ontimeout=()=>{output.textContent=tr('web.language.timeout','Истекло время ожидания. Проверьте состояние устройства перед повторной загрузкой.');output.className='message error';button.disabled=false};
+ xhr.send(form);
+});
+async function refreshStatus(){
+ try{
+  const s=await api('/api/v1/status'),connected=s.connected;
+  if(document.activeElement!==$('volume')){$('volume').value=s.volume;$('volume-value').textContent=(s.volume*4)+'%'}
+  $('station').textContent=s.station||'InterRadio';
+  $('track').textContent=s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?tr('web.track.playing','Запрос радиопотока отправлен. Ожидаем аудиоданные.'):tr('web.track.starting','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.'));
+  const state=connected?tr('web.connected','Подключено'):tr('web.not.connected','Нет подключения');
+  $('wifi-state').innerHTML='<span class="statusdot '+(connected?'ok':'warn')+'"></span>'+state;
+  $('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';
+  $('wifi-rssi').textContent=connected?s.rssi+' dBm':'—';
+  $('ap-state').textContent=s.apActive?s.apSsid+' · '+s.apIp:tr('web.disabled','Выключена');
+  if(document.activeElement!==$('timezone')){
+   $('timezone').value=s.timezone||'UTC0';
+   const preset=$('timezone-preset');
+   const known=Array.from(preset.options).some(o=>o.value!=='custom'&&o.value===(s.timezone||'UTC0'));
+   preset.value=known?(s.timezone||'UTC0'):'custom';
+  }
+  $('timezone-state').textContent='Сохранено: '+(s.timezone||'UTC0');
+  $('net-status').textContent=s.connecting?tr('web.connecting','Подключение…'):state;
+  $('net-ssid').textContent=s.ssid||'—';$('net-ip').textContent=s.ip||'—';
+  $('net-ap').textContent=s.apActive?s.apSsid+' · '+s.apIp:tr('web.disabled','Выключена');
+  if(s.error)message(s.error,true);
+ }catch(e){$('wifi-state').textContent=tr('web.no.connection','Нет связи')}
+}
+$('timezone-preset').addEventListener('change',()=>{
+ const value=$('timezone-preset').value;
+ if(value!=='custom'){$('timezone').value=value;$('timezone').focus()}
+ else{$('timezone').focus();$('timezone').select()}
+});
+$('timezone-form').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const button=$('timezone-save'), output=$('timezone-message');
+ button.disabled=true;output.style.display='none';
+ try{
+  const body=new URLSearchParams({timezone:$('timezone').value.trim()});
+  const result=await api('/api/v1/timezone',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+  $('timezone').value=result.timezone;$('timezone-state').textContent='Сохранено: '+result.timezone;
+  output.textContent='Часовой пояс сохранён. При наличии Wi-Fi запрошена синхронизация времени.';output.className='message';output.style.display='block';
+ }catch(err){output.textContent=err.message;output.className='message error';output.style.display='block'}
+ finally{button.disabled=false}
+});
+async function scanNetworks(){
+ const b=$('scan');b.disabled=true;$('scan-state').textContent=tr('web.scanning','Поиск сетей…');$('networks').replaceChildren();
+ try{
+  let data=await api('/api/v1/networks?refresh=1');
+  while(data.scanning){await new Promise(r=>setTimeout(r,900));data=await api('/api/v1/networks')}
+  $('scan-state').textContent=data.networks.length?tr('web.scan.found','Найдено сетей: ')+data.networks.length:tr('web.scan.none','Сети не найдены');
+  data.networks.forEach(n=>{
+   const btn=document.createElement('button');btn.type='button';btn.className='network';
+   const name=document.createElement('span');name.textContent=n.ssid||tr('web.hidden.network','(скрытая сеть)');
+   const info=document.createElement('small');info.textContent=n.rssi+' dBm · '+(n.secure?tr('web.secured','Защищена'):tr('web.open','Открытая'));
+   btn.append(name,info);btn.addEventListener('click',()=>{$('ssid').value=n.ssid;$('password').focus()});$('networks').append(btn);
+  });
+ }catch(e){$('scan-state').textContent=e.message}finally{b.disabled=false}
+}
 $('wifi-form').addEventListener('submit',async e=>{e.preventDefault();const b=$('connect');b.disabled=true;message('Отправляем параметры сети…');try{const body=new URLSearchParams({ssid:$('ssid').value,password:$('password').value});await api('/api/v1/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});message('Параметры приняты. Ожидаем подключения к Wi-Fi…');$('password').value='';let attempts=0;const timer=setInterval(async()=>{attempts++;await refreshStatus();try{const s=await api('/api/v1/status');if(s.connected){clearInterval(timer);message('Устройство подключено к сети '+s.ssid+'. IP: '+s.ip);b.disabled=false}else if(attempts>30){clearInterval(timer);message('Подключение не подтверждено. Проверьте пароль и доступность сети.',true);b.disabled=false}}catch(_){if(attempts>30){clearInterval(timer);b.disabled=false}}},1000)}catch(err){message(err.message,true);b.disabled=false}});
 $('firmware-form').addEventListener('submit',e=>{
  e.preventDefault();
@@ -127,7 +381,7 @@ let volumeTimer=null;let volumeRequest=Promise.resolve();
 function sendVolume(save=false){const value=$('volume').value;volumeRequest=volumeRequest.then(()=>api('/api/v1/volume',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({value,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
 $('volume').addEventListener('input',()=>{$('volume-value').textContent=(Number($('volume').value)*4)+'%';clearTimeout(volumeTimer);volumeTimer=setTimeout(()=>sendVolume(false),70)});
 $('volume').addEventListener('change',()=>{clearTimeout(volumeTimer);sendVolume(true)});
-refreshStatus();setInterval(refreshStatus,5000);
+refreshLocalization();refreshLanguageStatus();refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('diagnostics').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('languages').classList.contains('hidden'))refreshLanguageStatus()},2000);
 </script>
 </body></html>
 )INTERRADIO_HTML";

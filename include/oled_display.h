@@ -1,10 +1,18 @@
 #pragma once
 
 #include <Arduino.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
+#include <U8g2lib.h>
 #include <Wire.h>
 #include <WiFi.h>
+#include "localization.h"
+
+// Font data is compiled from C translation units. Declare the symbols with
+// C linkage so the C++ renderer resolves the unmangled linker names.
+extern "C" {
+extern const uint8_t u8g2_font_n3310_small[];
+extern const uint8_t u8g2_font_n3310_big[];
+extern const uint8_t u8g2_font_n3310_small_bold[];
+}
 
 namespace InterRadioDisplay {
 
@@ -14,80 +22,303 @@ constexpr uint8_t I2C_ADDRESS = 0x3C;
 constexpr int16_t WIDTH = 128;
 constexpr int16_t HEIGHT = 64;
 
-static Adafruit_SSD1306 display(WIDTH, HEIGHT, &Wire, -1);
+static U8G2_SSD1306_128X64_NONAME_F_HW_I2C display(
+    U8G2_R0, U8X8_PIN_NONE);
 static bool ready = false;
 
 inline bool begin() {
     Wire.begin(SDA_PIN, SCL_PIN);
     Wire.setClock(100000);
+    display.setI2CAddress(I2C_ADDRESS << 1);
+    display.setBusClock(100000);
+    ready = display.begin();
+    if (!ready) return false;
 
-    ready = display.begin(SSD1306_SWITCHCAPVCC, I2C_ADDRESS);
-    if (!ready) {
-        return false;
-    }
-
-    display.clearDisplay();
-    display.setTextSize(1);
-    display.setTextColor(SSD1306_WHITE);
-    display.setTextWrap(false);
-    display.setCursor(0, 0);
-    display.println(F("INTERRADIO"));
-    display.println(F("OLED INITIALIZED"));
-    display.display();
+    display.enableUTF8Print();
+    display.setFontMode(1);
+    display.setFontDirection(0);
+    display.clearBuffer();
+    display.setFont(u8g2_font_5x7_tf);
+    display.drawStr(2, 10, "InterRadio");
+    display.sendBuffer();
     return true;
 }
 
-inline void render(const String& station, uint8_t volume,
-                   bool apActive, const String& apSsid,
-                   const String& apPassword) {
-    if (!ready) {
-        return;
+inline uint32_t decodeUtf8(const char*& cursor) {
+    const uint8_t first = static_cast<uint8_t>(*cursor++);
+    if (first < 0x80) return first;
+    if ((first & 0xE0) == 0xC0) {
+        const uint8_t second = static_cast<uint8_t>(*cursor++);
+        return ((first & 0x1F) << 6) | (second & 0x3F);
     }
-
-    display.clearDisplay();
-
-    // Inverted network/status line.
-    display.fillRect(0, 0, WIDTH, 12, SSD1306_WHITE);
-    display.setTextColor(SSD1306_BLACK);
-    display.setCursor(2, 2);
-    if (apActive) {
-        display.print(F("AP "));
-        display.print(apSsid);
-    } else if (WiFi.status() == WL_CONNECTED) {
-        display.print(WiFi.localIP().toString());
-    } else {
-        display.print(F("WIFI: CONNECTING"));
+    if ((first & 0xF0) == 0xE0) {
+        const uint8_t second = static_cast<uint8_t>(*cursor++);
+        const uint8_t third = static_cast<uint8_t>(*cursor++);
+        return ((first & 0x0F) << 12) | ((second & 0x3F) << 6) |
+               (third & 0x3F);
     }
-
-    display.setTextColor(SSD1306_WHITE);
-    if (apActive) {
-        display.setCursor(2, 16);
-        display.print(F("PW "));
-        display.print(apPassword);
+    if ((first & 0xF8) == 0xF0) {
+        const uint8_t second = static_cast<uint8_t>(*cursor++);
+        const uint8_t third = static_cast<uint8_t>(*cursor++);
+        const uint8_t fourth = static_cast<uint8_t>(*cursor++);
+        return ((first & 0x07) << 18) | ((second & 0x3F) << 12) |
+               ((third & 0x3F) << 6) | (fourth & 0x3F);
     }
+    return '?';
+}
 
-    display.setCursor(2, 29);
-    display.print(station);
+inline void drawLine(const String& text, int16_t baseline,
+                     uint16_t maxWidth, bool large = false, bool bold = false,
+                     int16_t scrollOffset = 0) {
+    display.setFont(bold ? u8g2_font_n3310_small_bold
+                         : (large ? u8g2_font_n3310_big
+                                  : u8g2_font_n3310_small));
+    const char* cursor = text.c_str();
+    int16_t x = 2 - scrollOffset;
+    constexpr int16_t LETTER_SPACING = 1;
+    while (*cursor != '\0' && x < static_cast<int16_t>(maxWidth)) {
+        const char* start = cursor;
+        const uint32_t cp = decodeUtf8(cursor);
+        const String symbol(start, static_cast<unsigned int>(cursor - start));
+        if (cp <= 0x7E || (cp >= 0x0400 && cp <= 0x045F)) {
+            const int16_t width = display.getUTF8Width(symbol.c_str());
+            if (width > 0) {
+                if (x + width > static_cast<int16_t>(maxWidth)) break;
+                display.drawUTF8(x, baseline, symbol.c_str());
+                x += width + LETTER_SPACING;
+                continue;
+            }
+        }
 
-    display.setCursor(2, 44);
-    display.print(F("VOL "));
-    display.print(static_cast<unsigned int>(volume) * 4);
-    display.print(F("%"));
+        uint8_t rows[8] = {};
+        if (InterRadioLocalization::glyph(cp, rows)) {
+            for (uint8_t row = 0; row < 8; ++row) {
+                for (uint8_t column = 0; column < 6; ++column) {
+                    if ((rows[row] & (0x80 >> column)) != 0) {
+                        display.drawPixel(x + column, baseline - 7 + row);
+                    }
+                }
+            }
+        }
+        x += 6 + LETTER_SPACING;
+    }
+}
 
-    const int16_t barX = 2;
-    const int16_t barY = 56;
-    const int16_t barWidth = 124;
-    const int16_t barHeight = 6;
-    display.drawRect(barX, barY, barWidth, barHeight, SSD1306_WHITE);
+inline uint16_t measureLineWidth(const String& text, bool large = true) {
+    display.setFont(large ? u8g2_font_n3310_big : u8g2_font_n3310_small);
+    const char* cursor = text.c_str();
+    uint16_t width = 0;
+    constexpr uint8_t LETTER_SPACING = 1;
+    while (*cursor != '\0') {
+        const char* start = cursor;
+        const uint32_t cp = decodeUtf8(cursor);
+        const String symbol(start, static_cast<unsigned int>(cursor - start));
+        int16_t glyphWidth = 0;
+        if (cp <= 0x7E || (cp >= 0x0400 && cp <= 0x045F)) {
+            glyphWidth = display.getUTF8Width(symbol.c_str());
+        }
+        if (glyphWidth <= 0) glyphWidth = 6;
+        width += static_cast<uint16_t>(glyphWidth + LETTER_SPACING);
+    }
+    return width > 0 ? width - LETTER_SPACING : 0;
+}
+
+struct ScrollState {
+    String previousText;
+    uint32_t startedAt = 0;
+};
+
+inline int16_t scrollOffset(const String& text, uint16_t viewportWidth,
+                            uint32_t now, ScrollState& state) {
+    const uint16_t textWidth = measureLineWidth(text, true);
+    if (text != state.previousText) {
+        state.previousText = text;
+        state.startedAt = now;
+    }
+    if (textWidth <= viewportWidth) return 0;
+
+    constexpr uint32_t END_PAUSE_MS = 700;
+    constexpr uint16_t PIXELS_PER_SECOND = 18;
+    const uint16_t travel = textWidth - viewportWidth;
+    const uint32_t travelMs =
+        (static_cast<uint32_t>(travel) * 1000U) / PIXELS_PER_SECOND;
+    const uint32_t cycleMs = 2U * (travelMs + END_PAUSE_MS);
+    const uint32_t phase = (now - state.startedAt) % cycleMs;
+    if (phase < END_PAUSE_MS) return 0;
+    if (phase < END_PAUSE_MS + travelMs) {
+        return static_cast<int16_t>(
+            (phase - END_PAUSE_MS) * PIXELS_PER_SECOND / 1000U);
+    }
+    if (phase < 2U * END_PAUSE_MS + travelMs) {
+        return static_cast<int16_t>(travel);
+    }
+    return static_cast<int16_t>(
+        travel - (phase - 2U * END_PAUSE_MS - travelMs) *
+                     PIXELS_PER_SECOND / 1000U);
+}
+
+inline void drawScrollingLine(const String& text, int16_t baseline,
+                              uint32_t now, ScrollState& state) {
+    constexpr int16_t VIEW_LEFT = 2;
+    constexpr int16_t VIEW_RIGHT = WIDTH - 2;
+    constexpr uint16_t VIEW_WIDTH = VIEW_RIGHT - VIEW_LEFT;
+    const int16_t offset = scrollOffset(text, VIEW_WIDTH, now, state);
+    // Clip horizontally only; font ascent can exceed 10 pixels.
+    display.setClipWindow(VIEW_LEFT, 0, VIEW_RIGHT - 1, HEIGHT - 1);
+    drawLine(text, baseline, WIDTH - 2, true, false, offset);
+    display.setMaxClipWindow();
+}
+
+// Meshtastic vertical 7x11 battery bitmap and the 8x3 side-gap mask
+// used to keep the proportional fill separate from the outline.
+static const uint8_t batteryBitmapVertical[] PROGMEM = {
+    0b00011100, 0b00111110, 0b01000001, 0b01000001, 0b00000000,
+    0b00000000, 0b00000000, 0b01000001, 0b01000001, 0b01000001,
+    0b00111110
+};
+static const uint8_t batterySideGapsVertical[] PROGMEM = {
+    0b10000010, 0b10000010, 0b10000010
+};
+
+inline void drawBattery(int16_t x, int16_t y, uint8_t percent) {
+    const uint8_t bounded = percent > 100 ? 100 : percent;
+    display.drawXBMP(x, y, 7, 11, batteryBitmapVertical);
+    display.drawXBMP(x - 1, y + 4, 8, 3, batterySideGapsVertical);
+
+    // Fill grows upward from the bottom, matching Meshtastic's vertical icon.
+    const int16_t fillHeight = static_cast<int16_t>(8 * bounded / 100);
+    if (fillHeight > 0) {
+        const int16_t fillY = y - fillHeight;
+        display.drawBox(x + 1, fillY + 10, 5, fillHeight);
+    }
+}
+
+inline void drawWifi(int16_t x, int16_t y, int8_t rssi, bool connected) {
+    // Four vertical bars, increasing in height with signal strength.
+    uint8_t bars = 0;
+    if (connected) {
+        bars = rssi >= -55 ? 4 : (rssi >= -67 ? 3 :
+               (rssi >= -78 ? 2 : (rssi >= -90 ? 1 : 0)));
+    }
+    constexpr uint8_t heights[] = {3, 5, 7, 9};
+    for (uint8_t i = 0; i < 4; ++i) {
+        const int16_t barX = x + static_cast<int16_t>(i) * 3;
+        const int16_t barY = y + 10 - heights[i];
+        if (i < bars) display.drawBox(barX, barY, 2, heights[i]);
+    }
+}
+
+inline void render(const String& address, const String& clockText,
+                   uint8_t batteryPercent, int8_t rssi, bool wifiConnected,
+                   const String& station, const String& track, uint8_t volume) {
+    if (!ready) return;
+    display.clearBuffer();
+
+    // Inverted status row: Wi-Fi strength and IP on the left;
+    // bold clock and battery icon aligned to the right.
+    display.setDrawColor(1);
+    display.drawBox(0, 0, WIDTH, 13);
+    display.setDrawColor(0);
+
+    drawWifi(2, 2, rssi, wifiConnected);
+
+    String shownAddress = address;
+    // The Wi-Fi bars end at x=13; keep only a one-pixel gap before the IP.
+    constexpr int16_t ADDRESS_X = 14;
+    constexpr int16_t BATTERY_X = 120;
+    constexpr int16_t CLOCK_BATTERY_GAP = 2;
+    display.setFont(u8g2_font_n3310_small_bold);
+
+    // Keep the status text vertically centered, using the volume percentage font.
+    const int16_t fontAscent = display.getAscent();
+    const int16_t fontDescent = display.getDescent();
+    const int16_t fontHeight = fontAscent - fontDescent;
+    // The glyph ink sits slightly above the metric center; compensate by 1 px.
+    const int16_t textBaseline = (13 - fontHeight) / 2 + fontAscent + 1;
+
+    const int16_t clockWidth = display.getUTF8Width(clockText.c_str());
+    const int16_t clockX = BATTERY_X - CLOCK_BATTERY_GAP - clockWidth;
+    // Keep the complete IP address; do not truncate it to make room.
+    display.drawUTF8(ADDRESS_X, textBaseline, shownAddress.c_str());
+
+    display.drawUTF8(clockX, textBaseline, clockText.c_str());
+    drawBattery(BATTERY_X, 1, batteryPercent);
+
+    // Long station and track titles bounce horizontally inside their own
+    // clipped viewports, with short pauses at both ends.
+    display.setDrawColor(1);
+    static ScrollState stationScroll;
+    static ScrollState trackScroll;
+    const uint32_t scrollNow = millis();
+    drawScrollingLine(station, 29, scrollNow, stationScroll);
+    drawScrollingLine(track, 46, scrollNow, trackScroll);
+
     const uint8_t boundedVolume = volume > 25 ? 25 : volume;
-    const int16_t fillWidth =
-        static_cast<int16_t>((barWidth - 2) * boundedVolume / 25);
-    if (fillWidth > 0) {
-        display.fillRect(barX + 1, barY + 1, fillWidth, barHeight - 2,
-                         SSD1306_WHITE);
-    }
+    const uint8_t percent = static_cast<uint8_t>(boundedVolume * 4);
+    const String percentText = (percent < 10 ? String(" ") : String("")) +
+                               String(percent) + "%";
+    display.setFont(u8g2_font_n3310_small_bold);
+    display.drawUTF8(2, 62, percentText.c_str());
 
-    display.display();
+    constexpr int16_t BAR_X = 29;
+    constexpr int16_t BAR_Y = 55;
+    constexpr int16_t BAR_WIDTH = WIDTH - BAR_X - 2;
+    constexpr int16_t BAR_HEIGHT = 7;
+    display.drawFrame(BAR_X, BAR_Y, BAR_WIDTH, BAR_HEIGHT);
+    const int16_t innerWidth = BAR_WIDTH - 2;
+    const int16_t fillWidth =
+        static_cast<int16_t>(innerWidth * boundedVolume / 25);
+    if (fillWidth > 0) {
+        display.drawBox(BAR_X + 1, BAR_Y + 1, fillWidth, BAR_HEIGHT - 2);
+    }
+    display.sendBuffer();
+}
+
+
+inline void renderSystemMenu(const String& title, const String* items,
+                             uint8_t itemCount, uint8_t selected,
+                             const String& footer = "") {
+    if (!ready) return;
+    display.clearBuffer();
+    display.setDrawColor(1);
+    drawLine(title, 9, WIDTH - 2, false, true);
+    display.drawHLine(0, 12, WIDTH);
+    // Five compact rows leave a dedicated, high-contrast footer.
+    for (uint8_t i = 0; i < itemCount; ++i) {
+        const int16_t top = 13 + static_cast<int16_t>(i) * 8;
+        const int16_t baseline = top + 7;
+        if (i == selected) {
+            display.drawBox(0, top, WIDTH, 8);
+            display.setDrawColor(0);
+        } else {
+            display.setDrawColor(1);
+        }
+        drawLine(items[i], baseline, WIDTH - 2, false, false);
+        display.setDrawColor(1);
+    }
+    if (footer.length() > 0) {
+        display.drawBox(0, 55, WIDTH, 9);
+        display.setDrawColor(0);
+        drawLine(footer, 63, WIDTH - 2, false, true);
+        display.setDrawColor(1);
+    }
+    display.sendBuffer();
+}
+
+inline void renderSystemConfirmation(const String& title,
+                                     const String& question,
+                                     bool yesSelected) {
+    if (!ready) return;
+    display.clearBuffer();
+    display.setDrawColor(1);
+    drawLine(title, 10, WIDTH - 2, false, true);
+    display.drawHLine(0, 14, WIDTH);
+    drawLine(question, 29, WIDTH - 2, false, false);
+    const String noText = yesSelected ? "  Нет  " : "> Нет <";
+    const String yesText = yesSelected ? "> Да <" : "  Да  ";
+    drawLine(noText + "       " + yesText, 48, WIDTH - 2, false, true);
+    drawLine("Нажмите: выбор", 62, WIDTH - 2, false, false);
+    display.sendBuffer();
 }
 
 }  // namespace InterRadioDisplay
