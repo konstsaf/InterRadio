@@ -1,0 +1,132 @@
+#pragma once
+
+#include <Arduino.h>
+#include <Preferences.h>
+#include "encoder_input.h"
+#include "oled_display.h"
+
+namespace InterRadioSystemMenu {
+
+enum class Action : uint8_t {
+    Continue,
+    WiFiReset,
+    AudioSettings,
+    FactoryReset,
+    Restart
+};
+
+inline void waitForBootButtonRelease() {
+    while (digitalRead(InterRadioEncoder::BUTTON_PIN) == LOW) {
+        delay(10);
+    }
+    delay(InterRadioEncoder::BUTTON_DEBOUNCE_MS + 10);
+}
+
+inline void drawMenu(uint8_t selected) {
+    static const String items[] = {
+        "Continue",
+        "WiFi reset",
+        "Audio settings",
+        "Factory reset",
+        "Restart"
+    };
+    InterRadioDisplay::renderSystemMenu(
+        "СИСТЕМНОЕ МЕНЮ", items, 5, selected, "Вращай и нажимай");
+}
+
+inline bool confirm(InterRadioEncoder::Input& encoder,
+                    const String& title, const String& question) {
+    bool yesSelected = false;
+    InterRadioDisplay::renderSystemConfirmation(title, question, yesSelected);
+    while (true) {
+        const InterRadioEncoder::Event event = encoder.service();
+        if (event == InterRadioEncoder::Event::RotateCW ||
+            event == InterRadioEncoder::Event::RotateCCW) {
+            yesSelected = !yesSelected;
+            InterRadioDisplay::renderSystemConfirmation(
+                title, question, yesSelected);
+        } else if (event == InterRadioEncoder::Event::ButtonShort) {
+            return yesSelected;
+        } else if (event == InterRadioEncoder::Event::ButtonLong) {
+            return false;
+        }
+        delay(2);
+    }
+}
+
+inline void showMessage(const String& title, const String& message) {
+    const String lines[] = {message};
+    InterRadioDisplay::renderSystemMenu(title, lines, 1, 0, "Перезагрузка…");
+    delay(900);
+}
+
+inline void run(InterRadioEncoder::Input& encoder,
+                Preferences& preferences) {
+    waitForBootButtonRelease();
+    encoder.begin();
+
+    uint8_t selected = 0;
+    drawMenu(selected);
+    while (true) {
+        const InterRadioEncoder::Event event = encoder.service();
+        if (event == InterRadioEncoder::Event::RotateCW) {
+            selected = static_cast<uint8_t>((selected + 1) % 5);
+            drawMenu(selected);
+        } else if (event == InterRadioEncoder::Event::RotateCCW) {
+            selected = static_cast<uint8_t>((selected + 4) % 5);
+            drawMenu(selected);
+        } else if (event == InterRadioEncoder::Event::ButtonShort) {
+            switch (static_cast<Action>(selected)) {
+                case Action::Continue:
+                    return;
+                case Action::WiFiReset:
+                    if (confirm(encoder, "WiFi reset",
+                                "Сбросить Wi-Fi?")) {
+                        preferences.remove("ssid");
+                        preferences.remove("password");
+                        showMessage("WiFi reset", "Wi-Fi очищен");
+                        ESP.restart();
+                    }
+                    drawMenu(selected);
+                    break;
+                case Action::AudioSettings:
+                    preferences.remove("volume25");
+                    preferences.remove("volume");
+                    showMessage("Audio settings", "Настройки сброшены");
+                    ESP.restart();
+                    break;
+                case Action::FactoryReset:
+                    if (confirm(encoder, "Factory reset",
+                                "Сбросить всё?")) {
+                        // Keep LittleFS language packages; clear user settings,
+                        // including the selected locale and network credentials.
+                        preferences.clear();
+                        showMessage("Factory reset", "Сброс выполнен");
+                        ESP.restart();
+                    }
+                    drawMenu(selected);
+                    break;
+                case Action::Restart:
+                    showMessage("Restart", "Перезагрузка");
+                    ESP.restart();
+                    break;
+            }
+        } else if (event == InterRadioEncoder::Event::ButtonLong) {
+            return;
+        }
+        delay(2);
+    }
+}
+
+inline bool enterIfRequested(InterRadioEncoder::Input& encoder,
+                             Preferences& preferences) {
+    pinMode(InterRadioEncoder::BUTTON_PIN, INPUT_PULLUP);
+    delay(80);
+    if (digitalRead(InterRadioEncoder::BUTTON_PIN) != LOW) {
+        return false;
+    }
+    run(encoder, preferences);
+    return true;
+}
+
+}  // namespace InterRadioSystemMenu

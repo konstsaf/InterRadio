@@ -8,3 +8,6 @@
 
 # Local-only Wi-Fi credentials (never commit secrets)
 /include/secrets.h
+
+# Locally generated language-pack archives
+/dist/

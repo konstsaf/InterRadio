@@ -17,6 +17,7 @@
 #include "web_ui.h"
 #include "language_pack.h"
 #include "localization.h"
+#include "system_menu.h"
 
 namespace {
 constexpr uint8_t I2S_BCLK_PIN = 4;
@@ -39,7 +40,6 @@ constexpr uint8_t RGB_LED_PIN = INTER_RADIO_RGB_LED_PIN;
 
 constexpr uint8_t DEFAULT_VOLUME = 12;  // Web scale: 0..25 (4% per step)
 constexpr uint8_t WEB_VOLUME_MAX = 25;
-constexpr uint8_t AUDIO_VOLUME_MAX = 18;
 constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 25000;
 constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 30000;
 constexpr uint32_t STREAM_RETRY_INTERVAL_MS = 15000;
@@ -132,13 +132,6 @@ const RadioStation& currentStation() {
 
 const RadioStation& previewStation() {
     return RADIO_STATIONS[previewStationIndex];
-}
-
-uint8_t toAudioVolume(uint8_t webVolume) {
-    return static_cast<uint8_t>(
-        (static_cast<uint16_t>(webVolume) * AUDIO_VOLUME_MAX +
-         WEB_VOLUME_MAX / 2) /
-        WEB_VOLUME_MAX);
 }
 
 uint32_t nextWiFiAttemptAt = 0;
@@ -584,7 +577,7 @@ void handleVolume() {
     }
 
     currentVolume = static_cast<uint8_t>(requestedVolume);
-    audioEngine->setVolume(toAudioVolume(currentVolume));
+    audioEngine->setVolume(currentVolume);
     // Persist only the final slider value, never every live movement update.
     if (webServer.hasArg("save") && webServer.arg("save") == "1") {
         preferences.putUChar("volume25", currentVolume);
@@ -748,6 +741,32 @@ void handleLanguageSelect() {
     sendJson(200, InterRadioLocalization::localizationJson());
 }
 
+void handleLanguageDelete() {
+    if (!webServer.hasArg("locale")) {
+        sendJsonError(400, "Не указана локаль языкового пакета.");
+        return;
+    }
+
+    const String locale = webServer.arg("locale");
+    String error;
+    if (locale == InterRadioLocalization::activeLocale()) {
+        if (!InterRadioLocalization::selectLocale("ru-RU", preferences, error)) {
+            sendJsonError(500, String("Не удалось переключиться на встроенный русский: ") + error);
+            return;
+        }
+    }
+
+    if (!InterRadioLanguagePacks::removeLocale(locale, error)) {
+        sendJsonError(400, error);
+        logEvent("LANG", String("Language pack removal failed for ") + locale + ": " + error);
+        return;
+    }
+
+    logEvent("LANG", String("Language pack removed: ") + locale);
+    sendJson(200, String("{\"deleted\":true,\"localization\":") +
+                      InterRadioLocalization::localizationJson() + "}");
+}
+
 void handleLanguageUploadStream() {
     HTTPUpload& upload = webServer.upload();
 
@@ -817,6 +836,7 @@ void configureWebServer() {
     webServer.on("/api/v1/languages", HTTP_GET, handleLanguagePacks);
     webServer.on("/api/v1/localization", HTTP_GET, handleLocalization);
     webServer.on("/api/v1/languages/select", HTTP_POST, handleLanguageSelect);
+    webServer.on("/api/v1/languages", HTTP_DELETE, handleLanguageDelete);
     webServer.on("/api/v1/languages/upload", HTTP_POST,
                   handleLanguageUploadComplete, handleLanguageUploadStream);
     webServer.on("/api/v1/networks", HTTP_GET, handleNetworkScan);
@@ -940,7 +960,7 @@ void serviceEncoderControls() {
             if (bounded != currentVolume) {
                 currentVolume = static_cast<uint8_t>(bounded);
                 if (audioEngine != nullptr) {
-                    audioEngine->setVolume(toAudioVolume(currentVolume));
+                    audioEngine->setVolume(currentVolume);
                 }
                 volumeNeedsSave = true;
                 volumeSaveDeadline = now + VOLUME_SAVE_DELAY_MS;
@@ -1083,8 +1103,6 @@ void setup() {
 
     printMemoryDiagnostics();
 
-    encoderInput.begin();
-
     if (InterRadioDisplay::begin()) {
         Serial.printf("[OLED] SSD1306 ready: %dx%d, I2C 0x%02X, SDA=%u SCL=%u\n",
                       InterRadioDisplay::WIDTH, InterRadioDisplay::HEIGHT,
@@ -1093,6 +1111,26 @@ void setup() {
     } else {
         Serial.println("[OLED] WARNING: SSD1306 not detected; continuing without display");
     }
+
+    preferences.begin(SETTINGS_NAMESPACE, false);
+    filesystemReady = initializeFilesystem();
+    if (filesystemReady) {
+        InterRadioLanguagePacks::begin();
+    } else {
+        logEvent("WARN", "LittleFS unavailable; installed language packs cannot be loaded");
+    }
+    // Load the built-in Russian glyph table before drawing the boot menu.
+    InterRadioLocalization::begin(preferences);
+    if (InterRadioLocalization::lastError().length() > 0) {
+        logEvent("WARN", InterRadioLocalization::lastError());
+    }
+    logEvent("LANG", String("Active locale: ") +
+                        InterRadioLocalization::activeLocale());
+
+    if (InterRadioSystemMenu::enterIfRequested(encoderInput, preferences)) {
+        // Continue returns to normal startup; destructive actions restart.
+    }
+    encoderInput.begin();
 
     pinMode(AMPLIFIER_ENABLE_PIN, OUTPUT);
     digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
@@ -1111,10 +1149,16 @@ void setup() {
 
     audioEngine->setConnectionTimeout(10000, 20000);
 
+    // Use all 25 UI/encoder positions directly. A linear dB curve gives
+    // each step the same gain ratio instead of the library's steepening curve.
+    audioEngine->setVolumeSteps(WEB_VOLUME_MAX);
+    audioEngine->setVolumeCurve([](float position) -> float {
+        return -60.0f + (60.0f * position);
+    });
+
     Serial.printf("[AUDIO] I2S BCLK=%u LRC=%u DOUT=%u, AMP_EN=%u\n",
                   I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN,
                   AMPLIFIER_ENABLE_PIN);
-    preferences.begin(SETTINGS_NAMESPACE, false);
     timezoneSetting = preferences.getString("timezone", "UTC0");
     if (!validTimezone(timezoneSetting)) timezoneSetting = "UTC0";
     applyTimezone(false);
@@ -1122,19 +1166,6 @@ void setup() {
     analogSetPinAttenuation(BATTERY_ADC_PIN, ADC_11db);
     pinMode(BATTERY_ADC_PIN, INPUT);
     logEvent("BOOT", "Firmware startup; web diagnostics enabled");
-    filesystemReady = initializeFilesystem();
-    if (filesystemReady) {
-        InterRadioLanguagePacks::begin();
-    } else {
-        logEvent("WARN", "LittleFS unavailable; installed language packs cannot be loaded");
-    }
-    // Initialize the built-in Russian font even when LittleFS is unavailable.
-    InterRadioLocalization::begin(preferences);
-    if (InterRadioLocalization::lastError().length() > 0) {
-        logEvent("WARN", InterRadioLocalization::lastError());
-    }
-    logEvent("LANG", String("Active locale: ") +
-                        InterRadioLocalization::activeLocale());
     savedSSID = preferences.getString("ssid", "");
     savedPassword = preferences.getString("password", "");
     if (preferences.isKey("volume25")) {
@@ -1154,9 +1185,9 @@ void setup() {
     } else {
         currentVolume = DEFAULT_VOLUME;
     }
-    audioEngine->setVolume(toAudioVolume(currentVolume));
-    Serial.printf("[AUDIO] Initial volume: %u/25 UI steps (%u/18 audio)\n",
-                  currentVolume, toAudioVolume(currentVolume));
+    audioEngine->setVolume(currentVolume);
+    Serial.printf("[AUDIO] Initial volume: %u/25 steps (linear dB curve)\n",
+                  currentVolume);
 
     WiFi.persistent(false);
     WiFi.setSleep(false);

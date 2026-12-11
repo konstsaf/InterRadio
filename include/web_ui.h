@@ -129,6 +129,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div class="eyebrow" data-i18n="web.language.active">Активный язык</div>
 <p id="locale-current">Активен: Русский</p>
 <div id="locale-message" class="message" role="status"></div>
+<div class="actions"><button class="secondary" id="language-delete" type="button" data-i18n="web.language.delete">Удалить выбранный языковой пакет</button></div>
 </div>
 <form id="language-form">
 <label for="language-file" data-i18n="web.language.file">ZIP-файл языкового пакета</label>
@@ -150,23 +151,54 @@ document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>show
 function message(text,error=false){const el=$('wifi-message');el.textContent=text;el.className='message'+(error?' error':'');el.style.display='block'}
 let activeTranslations={};
 function tr(key,fallback=''){return activeTranslations[key]||fallback}
-async function refreshLocalization(){
- const data=await api('/api/v1/localization');
+function setLocalizedContent(el,value){
+ const template=document.createElement('template');
+ template.innerHTML=value;
+ const allowedTags=new Set(['B','STRONG','EM','CODE','BR']);
+ const sanitize=node=>{
+  Array.from(node.childNodes).forEach(child=>{
+   if(child.nodeType===Node.ELEMENT_NODE){
+    if(!allowedTags.has(child.tagName)){
+     child.replaceWith(document.createTextNode(child.textContent));
+    }else{
+     Array.from(child.attributes).forEach(attribute=>child.removeAttribute(attribute.name));
+     sanitize(child);
+    }
+   }else if(child.nodeType!==Node.TEXT_NODE){
+    child.remove();
+   }
+  });
+ };
+ sanitize(template.content);
+ el.replaceChildren(template.content.cloneNode(true));
+}
+const localizationDefaults=new WeakMap();
+const placeholderDefaults=new WeakMap();
+function applyLocalization(data){
  activeTranslations=data.translations||{};
  document.documentElement.lang=data.locale||'ru-RU';
+ document.documentElement.dataset.locale=data.locale||'ru-RU';
  document.title=tr('web.title','InterRadio');
  document.querySelectorAll('[data-i18n]').forEach(el=>{
+  if(!localizationDefaults.has(el))localizationDefaults.set(el,el.innerHTML);
   const value=activeTranslations[el.dataset.i18n];
-  if(value!==undefined)el.textContent=value;
+  setLocalizedContent(el,value!==undefined?value:localizationDefaults.get(el));
  });
  document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{
+  if(!placeholderDefaults.has(el))placeholderDefaults.set(el,el.placeholder);
   const value=activeTranslations[el.dataset.i18nPlaceholder];
-  if(value!==undefined)el.placeholder=value;
+  el.placeholder=value!==undefined?value:placeholderDefaults.get(el);
  });
  $('locale-current').textContent=tr('web.language.active.value','Активен: ')+data.displayName;
+ const select=$('header-locale');
+ if(select&&Array.from(select.options).some(option=>option.value===data.locale))
+  select.value=data.locale;
  return data;
 }
-async function api(path,options){const r=await fetch(path,options);const data=await r.json();if(!r.ok)throw new Error(data.error||tr('web.error.request','Ошибка запроса'));return data}
+async function refreshLocalization(){
+ return applyLocalization(await api('/api/v1/localization'));
+}
+async function api(path,options){const r=await fetch(path,{cache:'no-store',...options});const data=await r.json();if(!r.ok)throw new Error(data.error||tr('web.error.request','Ошибка запроса'));return data}
 async function refreshLog(){
  try{
   const data=await api('/api/v1/log');
@@ -181,7 +213,7 @@ $('log-refresh').addEventListener('click',refreshLog);
 async function refreshLanguageStatus(){
  try{
   const s=await api('/api/v1/languages');
-  const locale=await refreshLocalization();
+  const activeLocale=document.documentElement.dataset.locale||'ru-RU';
   $('language-install-state').textContent=tr('web.language.state.'+s.state,s.state);
   const installed=s.installed||[];
   $('language-installed').textContent=installed.length?installed.map(p=>p.displayName+' · '+p.locale+' · '+p.version).join(' | '):tr('web.no.packs','Пакеты не установлены');
@@ -192,19 +224,39 @@ async function refreshLanguageStatus(){
   options.forEach(p=>{
    const compact=document.createElement('option');compact.value=p.locale;compact.textContent=shortLabel(p.locale);compact.title=p.displayName;headerSelect.append(compact);
   });
-  const selected=options.some(o=>o.locale===locale.locale)?locale.locale:(options.some(o=>o.locale===previous)?previous:'ru-RU');
+  const selected=options.some(o=>o.locale===activeLocale)?activeLocale:(options.some(o=>o.locale===previous)?previous:'ru-RU');
   headerSelect.value=selected;
+  const deleteButton=$('language-delete');
+  if(deleteButton)deleteButton.disabled=activeLocale==='ru-RU'||!installed.some(p=>p.locale===activeLocale);
   if(s.state==='failed'&&s.message){$('language-message').textContent=s.message;$('language-message').className='message error';$('language-message').style.display='block'}
   else if(s.state==='installed'){$('language-message').textContent=tr('web.language.installed','Language package installed successfully.');$('language-message').className='message';$('language-message').style.display='block'}
   else{$('language-message').style.display='none'}
   return s;
  }catch(e){$('language-install-state').textContent=tr('web.no.connection','Нет связи');$('language-message').textContent=e.message;$('language-message').className='message error';$('language-message').style.display='block';return null}
 }
-$('header-locale').addEventListener('change',async()=>{
- const select=$('header-locale');select.disabled=true;
+$('language-delete').addEventListener('click',async()=>{
+ const locale=document.documentElement.dataset.locale||'ru-RU';
+ if(locale==='ru-RU')return;
+ if(!confirm(tr('web.language.delete.confirm','Remove the selected language pack?')))return;
+ const button=$('language-delete');button.disabled=true;
  try{
-  await api('/api/v1/languages/select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({locale:select.value})});
-  await refreshLocalization();
+  const result=await api('/api/v1/languages?locale='+encodeURIComponent(locale),{method:'DELETE'});
+  applyLocalization(result.localization);
+  await refreshLanguageStatus();
+  $('locale-message').textContent=tr('web.language.delete.done','Language package removed. The built-in Russian language is active.');
+  $('locale-message').className='message';$('locale-message').style.display='block';
+ }catch(e){
+  $('locale-message').textContent=tr('web.language.delete.error','Could not remove the language package: ')+e.message;
+  $('locale-message').className='message error';$('locale-message').style.display='block';
+  await refreshLanguageStatus();
+ }
+});
+$('header-locale').addEventListener('change',async()=>{
+ const select=$('header-locale'),requestedLocale=select.value;select.disabled=true;
+ try{
+  const localization=await api('/api/v1/languages/select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({locale:requestedLocale})});
+  applyLocalization(localization);
+  await Promise.all([refreshStatus(),refreshLog()]);
   $('locale-message').textContent=tr('web.language.changed','Язык интерфейса и экрана изменён.');
   $('locale-message').className='message';$('locale-message').style.display='block';
  }catch(e){
@@ -329,7 +381,7 @@ let volumeTimer=null;let volumeRequest=Promise.resolve();
 function sendVolume(save=false){const value=$('volume').value;volumeRequest=volumeRequest.then(()=>api('/api/v1/volume',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({value,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
 $('volume').addEventListener('input',()=>{$('volume-value').textContent=(Number($('volume').value)*4)+'%';clearTimeout(volumeTimer);volumeTimer=setTimeout(()=>sendVolume(false),70)});
 $('volume').addEventListener('change',()=>{clearTimeout(volumeTimer);sendVolume(true)});
-refreshLanguageStatus();refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('diagnostics').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('languages').classList.contains('hidden'))refreshLanguageStatus()},2000);
+refreshLocalization();refreshLanguageStatus();refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('diagnostics').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('languages').classList.contains('hidden'))refreshLanguageStatus()},2000);
 </script>
 </body></html>
 )INTERRADIO_HTML";

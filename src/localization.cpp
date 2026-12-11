@@ -21,6 +21,9 @@ struct Glyph {
 
 Glyph activeGlyphs[MAX_GLYPHS];
 size_t activeGlyphCount = 0;
+Glyph builtinGlyphs[MAX_GLYPHS];
+size_t builtinGlyphCount = 0;
+bool builtinFontReady = false;
 JsonDocument activeStrings;
 String currentLocale = "ru-RU";
 String currentDisplayName = "Русский";
@@ -242,14 +245,8 @@ bool loadPackage(const String& locale, Glyph* output, size_t& glyphCount,
         error = "Не удалось загрузить OLED-шрифт языкового пакета.";
         return false;
     }
-    if (locale.startsWith("en")) {
-        for (uint32_t cp = 0x20; cp <= 0x7E; ++cp) {
-            if (!hasGlyph(output, glyphCount, cp)) {
-                error = "Шрифт пакета не содержит полный набор Basic Latin.";
-                return false;
-            }
-        }
-    }
+    // Basic Latin is rendered by the built-in U8g2 font in oled_display.h.
+    // Language packages only need to provide glyphs absent from that font.
     return true;
 }
 
@@ -265,14 +262,14 @@ const char* builtinText(const char* key) {
 }  // namespace
 
 void begin(Preferences& preferences) {
-    static Glyph candidate[MAX_GLYPHS];
-    size_t count = 0;
-    if (!loadBuiltin(candidate, count)) {
+    builtinGlyphCount = 0;
+    builtinFontReady = loadBuiltin(builtinGlyphs, builtinGlyphCount);
+    if (!builtinFontReady) {
         loadError = "Встроенный шрифт ru-RU не прошёл проверку.";
         return;
     }
-    memcpy(activeGlyphs, candidate, count * sizeof(Glyph));
-    activeGlyphCount = count;
+    memcpy(activeGlyphs, builtinGlyphs, builtinGlyphCount * sizeof(Glyph));
+    activeGlyphCount = builtinGlyphCount;
     activeStrings.clear();
 
     const String requested = preferences.getString("locale", "ru-RU");
@@ -290,8 +287,8 @@ void begin(Preferences& preferences) {
         currentDisplayName = "Русский";
         currentVersion = "builtin";
         activeStrings.clear();
-        memcpy(activeGlyphs, candidate, count * sizeof(Glyph));
-        activeGlyphCount = count;
+        memcpy(activeGlyphs, builtinGlyphs, builtinGlyphCount * sizeof(Glyph));
+        activeGlyphCount = builtinGlyphCount;
         loadError = String("Сохранённая локаль недоступна; включён ru-RU: ") + error;
         preferences.putString("locale", "ru-RU");
     }
@@ -303,9 +300,7 @@ bool selectLocale(const String& locale, Preferences& preferences, String& error)
         return false;
     }
     if (locale == "ru-RU") {
-        static Glyph candidate[MAX_GLYPHS];
-        size_t count = 0;
-        if (!loadBuiltin(candidate, count)) {
+        if (!builtinFontReady || builtinGlyphCount == 0) {
             error = "Встроенный русский шрифт недоступен.";
             return false;
         }
@@ -314,8 +309,8 @@ bool selectLocale(const String& locale, Preferences& preferences, String& error)
             return false;
         }
         activeStrings.clear();
-        memcpy(activeGlyphs, candidate, count * sizeof(Glyph));
-        activeGlyphCount = count;
+        memcpy(activeGlyphs, builtinGlyphs, builtinGlyphCount * sizeof(Glyph));
+        activeGlyphCount = builtinGlyphCount;
         currentLocale = "ru-RU";
         currentDisplayName = "Русский";
         currentVersion = "builtin";

@@ -133,6 +133,39 @@ void removeStagingFiles() {
     LittleFS.rmdir(STAGING_PATH);
 }
 
+bool removeDirectoryTree(const String& path) {
+    File directory = LittleFS.open(path, FILE_READ);
+    if (!directory || !directory.isDirectory()) return false;
+
+    // Collect paths first. Removing entries while iterating a LittleFS
+    // directory can invalidate the iterator and leave older versions behind.
+    String entries[8];
+    bool directories[8] = {};
+    size_t count = 0;
+    File entry = directory.openNextFile();
+    while (entry && count < 8) {
+        String entryPath = entry.name();
+        if (!entryPath.startsWith("/")) entryPath = path + "/" + entryPath;
+        entries[count] = entryPath;
+        directories[count] = entry.isDirectory();
+        ++count;
+        entry.close();
+        entry = directory.openNextFile();
+    }
+    const bool overflow = static_cast<bool>(entry);
+    if (entry) entry.close();
+    directory.close();
+    if (overflow) return false;
+
+    for (size_t i = 0; i < count; ++i) {
+        const bool removed = directories[i]
+            ? removeDirectoryTree(entries[i])
+            : LittleFS.remove(entries[i]);
+        if (!removed) return false;
+    }
+    return LittleFS.rmdir(path);
+}
+
 void closeArchive() {
     if (currentFileOpened) {
         zipReader.closeCurrentFile();
@@ -544,12 +577,41 @@ bool validateAndInstall() {
         return false;
     }
 
+    // Keep only the newly installed version for this locale.
+    String obsoletePaths[32];
+    size_t obsoleteCount = 0;
+    {
+        File localeDirectory = LittleFS.open(localePath, FILE_READ);
+        if (localeDirectory && localeDirectory.isDirectory()) {
+            File packageDirectory = localeDirectory.openNextFile();
+            while (packageDirectory && obsoleteCount < 32) {
+                if (packageDirectory.isDirectory()) {
+                    String packagePath = packageDirectory.name();
+                    if (!packagePath.startsWith("/")) packagePath = localePath + "/" + packagePath;
+                    if (packagePath != destination) obsoletePaths[obsoleteCount++] = packagePath;
+                }
+                packageDirectory.close();
+                packageDirectory = localeDirectory.openNextFile();
+            }
+            if (packageDirectory) packageDirectory.close();
+            localeDirectory.close();
+        }
+    }
+
+    bool obsoleteRemovalFailed = false;
+    for (size_t i = 0; i < obsoleteCount; ++i) {
+        if (!removeDirectoryTree(obsoletePaths[i])) obsoleteRemovalFailed = true;
+    }
+
     LittleFS.remove(ARCHIVE_PATH);
     lastLocale = locale;
     lastVersion = version;
     lastDisplayName = displayName;
     lastMessage = String("Пакет ") + displayName + " (" + locale + "), версия " +
                   version + ", успешно проверен и установлен.";
+    if (obsoleteRemovalFailed) {
+        lastMessage += " Внимание: не все старые версии удалось удалить.";
+    }
     state = InstallState::Installed;
     return true;
 }
@@ -741,6 +803,34 @@ void uploadAbort() {
         state = InstallState::Failed;
         lastMessage = "Загрузка языкового пакета прервана.";
     }
+}
+
+bool removeLocale(const String& locale, String& error) {
+    if (!validLocale(locale) || locale == "ru-RU") {
+        error = "Нельзя удалить встроенный язык или некорректную локаль.";
+        return false;
+    }
+    if (state == InstallState::Receiving || state == InstallState::Processing) {
+        error = "Нельзя удалять языковой пакет во время установки.";
+        return false;
+    }
+
+    const String path = String("/languages/") + locale;
+    if (!LittleFS.exists(path)) {
+        error = "Установленный пакет для этой локали не найден.";
+        return false;
+    }
+    if (!removeDirectoryTree(path)) {
+        error = "Не удалось полностью удалить каталог языкового пакета.";
+        return false;
+    }
+
+    lastLocale = "";
+    lastVersion = "";
+    lastDisplayName = "";
+    lastMessage = String("Языковой пакет ") + locale + " удалён.";
+    state = InstallState::Idle;
+    return true;
 }
 
 void service() {
