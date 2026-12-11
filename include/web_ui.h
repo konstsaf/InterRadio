@@ -548,7 +548,7 @@ function sendEqualizer(save=false){const values={bass:$('eq-bass').value,mid:$('
 function sendVolume(save=false){const value=$('volume').value;volumeRequest=volumeRequest.then(()=>api('/api/v1/volume',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({value,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
 $('volume').addEventListener('input',()=>{$('volume-value').textContent=(Number($('volume').value)*4)+'%';clearTimeout(volumeTimer);volumeTimer=setTimeout(()=>sendVolume(false),70)});
 $('volume').addEventListener('change',()=>{clearTimeout(volumeTimer);sendVolume(true)});
-refreshLocalization();refreshLanguageStatus();refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('settings').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('languages').classList.contains('hidden'))refreshLanguageStatus()},2000);
+refreshLocalization();refreshLanguageStatus();refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('settings').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('updates').classList.contains('hidden'))refreshLanguageStatus()},2000);
 </script>
 </body></html>
 )INTERRADIO_HTML";
