@@ -22,7 +22,7 @@ Git и пересоздаётся при каждой сборке.
 
 Подготавливаются три начертания:
 - Small — Noto Sans Display Regular, 7 px.
-- Large — Noto Sans Display Regular, 12 px.
+- Large — Noto Sans Display Regular, 11 px.
 - Bold — Noto Sans Display Bold, 7 px.
 
 Генератор проверяет, что fontconfig нашёл именно Noto Sans Display. Если шрифт
