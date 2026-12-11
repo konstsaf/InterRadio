@@ -21,7 +21,6 @@
   "web.firmware.wait": "Keep the device powered on while the firmware is being written.",
   "web.firmware.warning": "Do not disconnect power or close this page during the update.",
   "web.firmware.where": "Where can I get firmware?",
-  "web.footer": "InterRadio | local device interface | no cloud service required",
   "web.fs.available": "Available",
   "web.fs.unavailable": "Unavailable",
   "web.hidden.network": "Hidden network",
@@ -218,5 +217,6 @@
   "web.unit.db": "dB",
   "web.track.wait.start": "Wi-Fi connected. Starting radio stream...",
   "web.footer.repository": "Repository",
-  "web.checking": "Checking..."
+  "web.checking": "Checking...",
+  "oled.network.offline": "NO NETWORK"
 }
