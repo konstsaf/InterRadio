@@ -123,7 +123,6 @@ inline void drawWifi(int16_t x, int16_t y, int8_t rssi, bool connected) {
     for (uint8_t i = 0; i < 4; ++i) {
         const int16_t barX = x + static_cast<int16_t>(i) * 3;
         const int16_t barY = y + 10 - heights[i];
-        display.drawFrame(barX, barY, 2, heights[i]);
         if (i < bars) display.drawBox(barX, barY, 2, heights[i]);
     }
 }
@@ -142,7 +141,6 @@ inline void render(const String& address, const String& clockText,
 
     drawWifi(2, 2, rssi, wifiConnected);
 
-    display.setFont(u8g2_font_5x7_tf);
     String shownAddress = address;
     display.setFont(u8g2_font_5x7_tf);
     constexpr int16_t ADDRESS_X = 16;
