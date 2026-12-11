@@ -195,12 +195,23 @@ function tr(key,fallback=''){return activeTranslations[key]||fallback}
 function setLocalizedContent(el,value){
  const template=document.createElement('template');
  template.innerHTML=value;
- const allowedTags=new Set(['B','STRONG','EM','CODE','BR']);
+ const allowedTags=new Set(['B','STRONG','EM','CODE','BR','A']);
  const sanitize=node=>{
   Array.from(node.childNodes).forEach(child=>{
    if(child.nodeType===Node.ELEMENT_NODE){
     if(!allowedTags.has(child.tagName)){
      child.replaceWith(document.createTextNode(child.textContent));
+    }else if(child.tagName==='A'){
+     const href=child.getAttribute('href')||'';
+     if(!href.startsWith('https://github.com/konstsaf/InterRadio')){
+      child.replaceWith(document.createTextNode(child.textContent));
+     }else{
+      Array.from(child.attributes).forEach(attribute=>child.removeAttribute(attribute.name));
+      child.setAttribute('href',href);
+      child.setAttribute('target','_blank');
+      child.setAttribute('rel','noopener noreferrer');
+      sanitize(child);
+     }
     }else{
      Array.from(child.attributes).forEach(attribute=>child.removeAttribute(attribute.name));
      sanitize(child);
