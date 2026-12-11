@@ -225,6 +225,11 @@ function applyLocalization(data){
   const value=activeTranslations[el.dataset.i18n];
   setLocalizedContent(el,value!==undefined?value:localizationDefaults.get(el));
  });
+ document.querySelectorAll('[data-i18n-aria-label]').forEach(el=>{
+  if(!ariaLabelDefaults.has(el))ariaLabelDefaults.set(el,el.getAttribute('aria-label')||'');
+  const value=activeTranslations[el.dataset.i18nAriaLabel];
+  el.setAttribute('aria-label',value!==undefined?value:ariaLabelDefaults.get(el));
+ });
  document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{
   if(!placeholderDefaults.has(el))placeholderDefaults.set(el,el.placeholder);
   const value=activeTranslations[el.dataset.i18nPlaceholder];
