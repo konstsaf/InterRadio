@@ -214,5 +214,7 @@
   "web.firmware.upload.error": "Firmware upload failed (HTTP ",
   "web.firmware.upload.error.suffix": ").",
   "web.catalog.folder.move.id": "Enter destination folder ID:\n",
-  "web.catalog.folder.delete.prompt": "Action for stations:\n1 — move to an existing folder\n2 — create a folder and move them\n3 — delete stations with the folder"
+  "web.catalog.folder.delete.prompt": "Action for stations:\n1 — move to an existing folder\n2 — create a folder and move them\n3 — delete stations with the folder",
+  "web.unit.db": "dB",
+  "web.track.wait.start": "Wi-Fi connected. Starting radio stream..."
 }
