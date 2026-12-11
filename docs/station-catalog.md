@@ -8,8 +8,8 @@
 The station catalog is a persistent, user-editable collection with exactly one
 folder level. A folder contains stations; nested folders are not supported.
 The first stage established the schema, validation and LittleFS persistence.
-The second stage adds browser-based catalog management; OLED/encoder playback
-integration remains a subsequent stage.
+The second stage added browser-based catalog management. The third stage
+connects catalog navigation to the OLED and rotary encoder.
 
 ## Data model
 
@@ -68,9 +68,11 @@ user-visible quotas.
   URLs must use HTTP or HTTPS. Empty station names are allowed.
 
 The web interface provides folder creation/rename/delete, station add/edit/
-delete/move, and up/down ordering. The management API changes only the
-catalog; playback selection and stream switching are connected in the
-subsequent OLED/encoder integration stage.
+delete/move, and up/down ordering. Encoder navigation now uses the persistent
+catalog: station selection is limited to the current folder, folder order
+follows the catalog, and confirming a station persists its ID and switches
+the stream. An empty folder displays an empty-state menu without changing the
+playing station.
 
 ## Interaction contract
 
@@ -80,9 +82,17 @@ subsequent OLED/encoder integration stage.
   station list.
 - Long press in folder selection cancels and returns to station selection in
   the previously current folder.
-- Selection inactivity timeout returns to playback of the currently playing
-  station without changing the current folder or station.
-- Long press during playback remains reserved for Bluetooth mode.
+- Selection inactivity timeout is 10 seconds and returns to playback without
+  changing the playing station. Browsing a folder does not change the current
+  folder; confirming a folder does.
+- A folder preview is temporary. Long press cancels it and returns to the
+  station list for the previously current folder.
+- OLED selection menus show up to five entries at a time and scroll the
+  visible window as the selection moves.
+- Long press during playback is reserved for Bluetooth mode. The current
+  ESP32-S3 firmware does not yet contain a Bluetooth audio mode; conventional
+  A2DP speaker mode also requires Bluetooth Classic, which the ESP32-S3 does
+  not support.
 - Folder and station ordering are explicitly user-controlled.
 
 ## Implementation sequence
