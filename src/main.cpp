@@ -1394,7 +1394,7 @@ void renderCatalogMenu() {
         count = stationCatalog.folderCount();
         selected = folderPosition(previewFolderId);
         title = "Папки";
-        footer = "Коротк.: выбор  Длит.: назад";
+        footer = "Кор.: выбор / Длит.: назад";
         size_t start = selected >= 5 ? selected - 4 : 0;
         if (start + 5 > count && count > 5) start = count - 5;
         for (uint8_t row = 0; row < 5 && start + row < count; ++row) {
@@ -1408,8 +1408,8 @@ void renderCatalogMenu() {
         count = stationCountInFolder(folderId);
         selected = stationPosition(previewStationId, folderId);
         title = String("Станции: ") + (folder != nullptr ? folder->name : "");
-        footer = count == 0 ? "Папка пуста  Длит.: папки"
-                            : "Коротк.: играть  Длит.: папки";
+        footer = count == 0 ? "Папка пуста / Длит.: папки"
+                            : "Кор.: выбор / Длит.: папки";
         size_t start = selected >= 5 ? selected - 4 : 0;
         if (start + 5 > count && count > 5) start = count - 5;
         for (uint8_t row = 0; row < 5 && start + row < count; ++row) {
