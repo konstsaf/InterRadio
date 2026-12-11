@@ -182,4 +182,48 @@ inline void render(const String& address, const String& clockText,
     display.sendBuffer();
 }
 
+
+inline void renderSystemMenu(const String& title, const String* items,
+                             uint8_t itemCount, uint8_t selected,
+                             const String& footer = "") {
+    if (!ready) return;
+    display.clearBuffer();
+    display.setDrawColor(1);
+    drawLine(title, 9, WIDTH - 2, false, true);
+    display.drawHLine(0, 12, WIDTH);
+    for (uint8_t i = 0; i < itemCount; ++i) {
+        const int16_t top = 14 + static_cast<int16_t>(i) * 9;
+        const int16_t baseline = top + 7;
+        if (i == selected) {
+            display.drawBox(0, top, WIDTH, 9);
+            display.setDrawColor(0);
+        } else {
+            display.setDrawColor(1);
+        }
+        drawLine(items[i], baseline, WIDTH - 2, false, false);
+        display.setDrawColor(1);
+    }
+    if (footer.length() > 0) {
+        display.drawHLine(0, 60, WIDTH);
+        drawLine(footer, 63, WIDTH - 2, false, false);
+    }
+    display.sendBuffer();
+}
+
+inline void renderSystemConfirmation(const String& title,
+                                     const String& question,
+                                     bool yesSelected) {
+    if (!ready) return;
+    display.clearBuffer();
+    display.setDrawColor(1);
+    drawLine(title, 10, WIDTH - 2, false, true);
+    display.drawHLine(0, 14, WIDTH);
+    drawLine(question, 29, WIDTH - 2, false, false);
+    const String noText = yesSelected ? "  Нет  " : "> Нет <";
+    const String yesText = yesSelected ? "> Да <" : "  Да  ";
+    drawLine(noText + "       " + yesText, 48, WIDTH - 2, false, true);
+    drawLine("Нажмите: выбор", 62, WIDTH - 2, false, false);
+    display.sendBuffer();
+}
+
 }  // namespace InterRadioDisplay
