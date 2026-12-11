@@ -1304,6 +1304,7 @@ void serviceEncoderControls() {
             if (selected != nullptr && stationCatalog.setCurrentStation(selected->id)) {
                 encoderMode = EncoderMode::Playback;
                 stationSelectionDeadline = 0;
+                nextDisplayUpdateAt = 0;
                 Serial.printf("[CONTROL] Station selected: %s\n",
                               stationDisplayName(selected).c_str());
                 if (selected->id != previousStationId && audioEngine != nullptr) {
@@ -1365,6 +1366,7 @@ void serviceEncoderControls() {
         static_cast<int32_t>(now - stationSelectionDeadline) >= 0) {
         encoderMode = EncoderMode::Playback;
         catalogMenuDirty = false;
+        nextDisplayUpdateAt = 0;
         previewStationId = stationCatalog.currentStationId();
         previewFolderId = stationCatalog.currentFolderId();
         stationSelectionDeadline = 0;
