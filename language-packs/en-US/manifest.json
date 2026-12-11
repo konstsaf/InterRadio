@@ -1,0 +1,9 @@
+{
+  "format": "interradio-language-pack",
+  "format_version": 1,
+  "locale": "en-US",
+  "display_name": "English",
+  "package_version": "1.0.2",
+  "translation_schema": 1,
+  "oled_font_format": 1
+}
