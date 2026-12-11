@@ -68,11 +68,30 @@ def codepoints():
         yield from range(first, last + 1)
 
 
+def supported_codepoints(path: Path) -> set[int]:
+    result = subprocess.run(
+        ["fc-query", "--format=%{charset}", str(path)],
+        check=True, capture_output=True, text=True,
+    )
+    supported = set()
+    for token in result.stdout.split():
+        bounds = token.split("-", 1)
+        first = int(bounds[0], 16)
+        last = int(bounds[1], 16) if len(bounds) == 2 else first
+        supported.update(range(first, last + 1))
+    return supported
+
+
 def build_face(path: Path, size: int):
     font = ImageFont.truetype(str(path), size)
+    supported = supported_codepoints(path)
     glyphs = []
     bitmap = bytearray()
     for cp in codepoints():
+        # Pillow renders .notdef for missing characters; use the actual font
+        # cmap from fontconfig to avoid baking replacement boxes into the UI.
+        if cp not in supported:
+            continue
         char = chr(cp)
         try:
             mask, offset = font.getmask2(char, mode="1", anchor="ls")
