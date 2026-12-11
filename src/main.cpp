@@ -1695,8 +1695,8 @@ void renderCatalogMenu() {
     if (encoderMode == EncoderMode::Folders) {
         count = stationCatalog.folderCount();
         selected = folderPosition(previewFolderId);
-        title = "Папки";
-        footer = "Кор.: выбор / Длит.: назад";
+        title = InterRadioLocalization::text("oled.catalog.folders");
+        footer = InterRadioLocalization::text("oled.catalog.folder.hint");
         size_t start = selected >= VISIBLE_ROWS
                            ? selected - (VISIBLE_ROWS - 1)
                            : 0;
@@ -1714,9 +1714,10 @@ void renderCatalogMenu() {
         const auto* folder = currentFolder();
         count = stationCountInFolder(folderId);
         selected = stationPosition(previewStationId, folderId);
-        title = String("Станции: ") + (folder != nullptr ? folder->name : "");
-        footer = count == 0 ? "Папка пуста / Длит.: папки"
-                            : "Кор.: выбор / Длит.: папки";
+        title = String(InterRadioLocalization::text("oled.catalog.stations")) + ": " + (folder != nullptr ? folder->name : "");
+        footer = count == 0
+                     ? InterRadioLocalization::text("oled.catalog.folder.empty")
+                     : InterRadioLocalization::text("oled.catalog.station.hint");
         size_t start = selected >= VISIBLE_ROWS
                            ? selected - (VISIBLE_ROWS - 1)
                            : 0;
@@ -1749,9 +1750,10 @@ void serviceDisplay() {
             const size_t count =
                 stationCountInFolder(stationCatalog.currentFolderId());
             const String footer = encoderMode == EncoderMode::Folders
-                ? "Кор.: выбор / Длит.: назад"
-                : (count == 0 ? "Папка пуста / Длит.: папки"
-                              : "Кор.: выбор / Длит.: папки");
+                ? InterRadioLocalization::text("oled.catalog.folder.hint")
+                : (count == 0
+                       ? InterRadioLocalization::text("oled.catalog.folder.empty")
+                       : InterRadioLocalization::text("oled.catalog.station.hint"));
             InterRadioDisplay::renderScrollingMenuFooter(footer, now);
         }
         return;
