@@ -1631,21 +1631,27 @@ void serviceEncoderControls() {
 }
 
 void renderCatalogMenu() {
-    String rows[5];
+    String rows[4];
     uint8_t selectedRow = 0;
     size_t count = 0;
     size_t selected = 0;
     String title;
     String footer;
 
+    constexpr size_t VISIBLE_ROWS = 4;
     if (encoderMode == EncoderMode::Folders) {
         count = stationCatalog.folderCount();
         selected = folderPosition(previewFolderId);
         title = "Папки";
         footer = "Кор.: выбор / Длит.: назад";
-        size_t start = selected >= 5 ? selected - 4 : 0;
-        if (start + 5 > count && count > 5) start = count - 5;
-        for (uint8_t row = 0; row < 5 && start + row < count; ++row) {
+        size_t start = selected >= VISIBLE_ROWS
+                           ? selected - (VISIBLE_ROWS - 1)
+                           : 0;
+        if (start + VISIBLE_ROWS > count && count > VISIBLE_ROWS) {
+            start = count - VISIBLE_ROWS;
+        }
+        for (uint8_t row = 0;
+             row < VISIBLE_ROWS && start + row < count; ++row) {
             const auto* folder = stationCatalog.folderAt(start + row);
             rows[row] = folder != nullptr ? folder->name : "";
         }
@@ -1658,15 +1664,21 @@ void renderCatalogMenu() {
         title = String("Станции: ") + (folder != nullptr ? folder->name : "");
         footer = count == 0 ? "Папка пуста / Длит.: папки"
                             : "Кор.: выбор / Длит.: папки";
-        size_t start = selected >= 5 ? selected - 4 : 0;
-        if (start + 5 > count && count > 5) start = count - 5;
-        for (uint8_t row = 0; row < 5 && start + row < count; ++row) {
+        size_t start = selected >= VISIBLE_ROWS
+                           ? selected - (VISIBLE_ROWS - 1)
+                           : 0;
+        if (start + VISIBLE_ROWS > count && count > VISIBLE_ROWS) {
+            start = count - VISIBLE_ROWS;
+        }
+        for (uint8_t row = 0;
+             row < VISIBLE_ROWS && start + row < count; ++row) {
             const auto* station = stationInFolderAt(folderId, start + row);
             rows[row] = stationDisplayName(station);
         }
         selectedRow = count > 0 ? static_cast<uint8_t>(selected - start) : 0;
     }
-    InterRadioDisplay::renderSystemMenu(title, rows, 5, selectedRow, footer);
+    InterRadioDisplay::renderSystemMenu(
+        title, rows, VISIBLE_ROWS, selectedRow, footer);
 }
 
 void serviceDisplay() {
