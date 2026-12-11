@@ -1,5 +1,8 @@
 # Station catalog — data model and storage
 
+Русская версия: [docs/ru/station-catalog.md](ru/station-catalog.md).
+
+
 ## Scope
 
 The station catalog is a persistent, user-editable collection with exactly one
