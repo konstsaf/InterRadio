@@ -32,3 +32,5 @@ Git и пересоздаётся при каждой сборке.
 Noto Sans Display распространяется по лицензии SIL Open Font License 1.1.
 Метаданные и текст лицензии находятся в
 [официальном каталоге шрифта](https://github.com/google/fonts/tree/main/ofl/notosansdisplay).
+
+Полный текст лицензии включён в `licenses/Noto-Sans-Display-OFL.txt`.
