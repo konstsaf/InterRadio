@@ -97,13 +97,15 @@ inline void drawLine(const String& text, int16_t baseline,
             // the Latin or Cyrillic glyphs.
             const int16_t scale = large ? 2 : 1;
             const int16_t glyphWidth = 5 * scale;
-            const int16_t glyphHeight = 8 * scale;
+            const int16_t glyphHeight = 7 * scale;
             const int16_t top = baseline - glyphHeight;
             for (uint8_t row = 0; row < 8; ++row) {
                 for (uint8_t column = 0; column < 5; ++column) {
                     if ((rows[row] & (0x80 >> column)) == 0) continue;
                     const int16_t px = x + column * scale;
-                    const int16_t py = top + row * scale;
+                    const int16_t py = row == 0
+                        ? top - (large ? 2 : 1)
+                        : top + (row - 1) * scale;
                     display.drawBox(px, py, scale, scale);
                     if (bold) display.drawBox(px + scale, py, 1, scale);
                 }
