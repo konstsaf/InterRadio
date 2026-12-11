@@ -31,7 +31,7 @@ inline void drawMenu(uint8_t selected) {
         "Restart"
     };
     InterRadioDisplay::renderSystemMenu(
-        "СИСТЕМНОЕ МЕНЮ", items, 5, selected, "Вращать / нажать");
+        "СИСТЕМНОЕ МЕНЮ", items, 5, selected, "Вращай и нажимай");
 }
 
 inline bool confirm(InterRadioEncoder::Input& encoder,
