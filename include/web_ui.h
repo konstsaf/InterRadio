@@ -183,7 +183,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 </section>
 
 
-<div class="footer" data-i18n="web.footer">InterRadio · локальный интерфейс устройства · не требует облачного сервиса</div>
+<div class="footer">InterRadio · <a href="https://github.com/konstsaf/InterRadio/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GNU GPL v3.0</a> · <a href="https://github.com/konstsaf/InterRadio" target="_blank" rel="noopener noreferrer">Репозиторий</a></div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
