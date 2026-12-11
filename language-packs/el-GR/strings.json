@@ -25,7 +25,6 @@
   "web.firmware.wait": "Μην απενεργοποιήσετε τη συσκευή όσο γράφεται το firmware.",
   "web.firmware.warning": "Μην αποσυνδέσετε την τροφοδοσία και μην κλείσετε αυτή τη σελίδα κατά την ενημέρωση.",
   "web.firmware.where": "Πού θα βρω το αρχείο firmware;",
-  "web.footer": "InterRadio | τοπική διεπαφή συσκευής | δεν απαιτείται υπηρεσία cloud",
   "web.fs.available": "Διαθέσιμο",
   "web.fs.unavailable": "Μη διαθέσιμο",
   "web.hidden.network": "Κρυφό δίκτυο",
@@ -218,5 +217,6 @@
   "web.unit.db": "dB",
   "web.track.wait.start": "Το Wi‑Fi συνδέθηκε. Εκκίνηση της ραδιοφωνικής ροής…",
   "web.footer.repository": "Αποθετήριο",
-  "web.checking": "Έλεγχος…"
+  "web.checking": "Έλεγχος…",
+  "oled.network.offline": "ΧΩΡΙΣ ΔΙΚΤΥΟ"
 }
