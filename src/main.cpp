@@ -274,11 +274,111 @@ bool initializeFilesystem() {
     return true;
 }
 
+// ESP32-audioI2S currently normalizes legacy metadata bytes as ISO-8859-1.
+// Some Greek broadcasters send ISO-8859-7; their bytes then appear as
+// Latin-1 characters (for example ÓÔÁ instead of ΣΤΑ). Detect that specific
+// mojibake pattern and convert only when the result is convincingly Greek.
+uint32_t readUtf8Codepoint(const char*& cursor, bool& valid) {
+    const uint8_t first = static_cast<uint8_t>(*cursor++);
+    if (first < 0x80) return first;
+    uint8_t continuationCount = 0;
+    uint32_t codepoint = 0;
+    if ((first & 0xE0) == 0xC0) {
+        continuationCount = 1;
+        codepoint = first & 0x1F;
+    } else if ((first & 0xF0) == 0xE0) {
+        continuationCount = 2;
+        codepoint = first & 0x0F;
+    } else if ((first & 0xF8) == 0xF0) {
+        continuationCount = 3;
+        codepoint = first & 0x07;
+    } else {
+        valid = false;
+        return 0;
+    }
+    for (uint8_t i = 0; i < continuationCount; ++i) {
+        const uint8_t next = static_cast<uint8_t>(*cursor);
+        if (next == 0 || (next & 0xC0) != 0x80) {
+            valid = false;
+            return 0;
+        }
+        ++cursor;
+        codepoint = (codepoint << 6) | (next & 0x3F);
+    }
+    if ((continuationCount == 1 && codepoint < 0x80) ||
+        (continuationCount == 2 && codepoint < 0x800) ||
+        (continuationCount == 3 && codepoint < 0x10000) ||
+        codepoint > 0x10FFFF ||
+        (codepoint >= 0xD800 && codepoint <= 0xDFFF)) {
+        valid = false;
+    }
+    return codepoint;
+}
+
+void appendUtf8(String& output, uint32_t codepoint) {
+    if (codepoint < 0x80) {
+        output += static_cast<char>(codepoint);
+    } else if (codepoint < 0x800) {
+        output += static_cast<char>(0xC0 | (codepoint >> 6));
+        output += static_cast<char>(0x80 | (codepoint & 0x3F));
+    } else {
+        output += static_cast<char>(0xE0 | (codepoint >> 12));
+        output += static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
+        output += static_cast<char>(0x80 | (codepoint & 0x3F));
+    }
+}
+
+String normalizeGreekStreamTitle(const char* input) {
+    if (input == nullptr || *input == '\0') return String();
+
+    static constexpr uint16_t ISO_8859_7[96] = {
+        0x00A0, 0x2018, 0x2019, 0x00A3, 0x20AC, 0x20AF, 0x00A6, 0x00A7,
+        0x00A8, 0x00A9, 0x037A, 0x00AB, 0x00AC, 0x00AD, 0xFFFD, 0x2015,
+        0x00B0, 0x00B1, 0x00B2, 0x00B3, 0x0384, 0x0385, 0x0386, 0x00B7,
+        0x0388, 0x0389, 0x038A, 0x00BB, 0x038C, 0x00BD, 0x038E, 0x038F,
+        0x0390, 0x0391, 0x0392, 0x0393, 0x0394, 0x0395, 0x0396, 0x0397,
+        0x0398, 0x0399, 0x039A, 0x039B, 0x039C, 0x039D, 0x039E, 0x039F,
+        0x03A0, 0x03A1, 0xFFFD, 0x03A3, 0x03A4, 0x03A5, 0x03A6, 0x03A7,
+        0x03A8, 0x03A9, 0x03AA, 0x03AB, 0x03AC, 0x03AD, 0x03AE, 0x03AF,
+        0x03B0, 0x03B1, 0x03B2, 0x03B3, 0x03B4, 0x03B5, 0x03B6, 0x03B7,
+        0x03B8, 0x03B9, 0x03BA, 0x03BB, 0x03BC, 0x03BD, 0x03BE, 0x03BF,
+        0x03C0, 0x03C1, 0x03C2, 0x03C3, 0x03C4, 0x03C5, 0x03C6, 0x03C7,
+        0x03C8, 0x03C9, 0x03CA, 0x03CB, 0x03CC, 0x03CD, 0x03CE, 0xFFFD
+    };
+
+    String converted;
+    uint16_t legacyByteCount = 0;
+    uint16_t greekLetterCount = 0;
+    const char* cursor = input;
+    bool validUtf8 = true;
+    while (*cursor != '\0') {
+        const uint32_t cp = readUtf8Codepoint(cursor, validUtf8);
+        if (!validUtf8 || cp > 0xFF) return String(input);
+        uint32_t mapped = cp;
+        if (cp >= 0xA0) {
+            ++legacyByteCount;
+            mapped = ISO_8859_7[cp - 0xA0];
+            if (mapped >= 0x0391 && mapped <= 0x03C9) ++greekLetterCount;
+            else if (mapped >= 0x0386 && mapped <= 0x038F) ++greekLetterCount;
+        }
+        if (mapped == 0xFFFD) return String(input);
+        appendUtf8(converted, mapped);
+    }
+
+    // Avoid changing ordinary Western European metadata by mistake.
+    if (greekLetterCount < 3 ||
+        greekLetterCount * 100U < legacyByteCount * 55U) {
+        return String(input);
+    }
+    return converted;
+}
+
 void onAudioInfo(Audio::msg_t message) {
     const char* category = message.s != nullptr ? message.s : "audio";
     const char* detail = message.msg != nullptr ? message.msg : "";
     if (strcmp(category, "streamtitle") == 0) {
-        currentStreamTitle = detail;
+        currentStreamTitle = normalizeGreekStreamTitle(detail);
+        detail = currentStreamTitle.c_str();
     } else if (strcmp(category, "station_name") == 0) {
         currentStreamStationName = detail;
     } else if (strcmp(category, "info") == 0 &&
