@@ -597,6 +597,7 @@ void handleStationCatalogAction() {
     }
 
     const String action = webServer.arg("action");
+    const uint32_t playbackStationId = stationCatalog.currentStationId();
     uint32_t id = 0, folderId = 0, targetFolderId = 0, createdId = 0;
     bool ok = false;
 
@@ -698,6 +699,30 @@ void handleStationCatalogAction() {
     } else {
         logEvent("CATALOG", String("Catalog action: ") + action);
     }
+
+    // Keep the live stream consistent with edits made through the web UI.
+    const bool playingStationRemoved =
+        playbackStationId != 0 &&
+        stationCatalog.findStation(playbackStationId) == nullptr;
+    const bool playingStationEdited =
+        action == "updateStation" && id == playbackStationId;
+    if (playingStationRemoved || playingStationEdited) {
+        if (audioEngine != nullptr && streamRequested) audioEngine->stopSong();
+        streamRequested = false;
+        radioStreamReady = false;
+        currentStreamTitle = "";
+        currentStreamStationName = "";
+        digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
+        if (playingStationRemoved) {
+            const auto* replacement =
+                stationInFolderAt(stationCatalog.currentFolderId(), 0);
+            if (replacement != nullptr) {
+                stationCatalog.setCurrentStation(replacement->id);
+            }
+        }
+        nextStreamAttemptAt = millis();
+    }
+    if (encoderMode != EncoderMode::Playback) catalogMenuDirty = true;
     sendStationCatalog();
 }
 
