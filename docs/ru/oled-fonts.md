@@ -21,9 +21,9 @@ sudo apt install fonts-noto-core fontconfig python3-pil
 Git и пересоздаётся при каждой сборке.
 
 Подготавливаются три начертания:
-- Small — Noto Sans Display Regular, 9 px.
+- Small — Noto Sans Display Regular, 7 px.
 - Large — Noto Sans Display Regular, 12 px.
-- Bold — Noto Sans Display Bold, 9 px.
+- Bold — Noto Sans Display Bold, 7 px.
 
 Генератор проверяет, что fontconfig нашёл именно Noto Sans Display. Если шрифт
 не установлен, сборка останавливается с подсказкой, а другой шрифт молча не
