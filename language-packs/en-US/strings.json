@@ -216,5 +216,6 @@
   "web.catalog.folder.move.id": "Enter destination folder ID:\n",
   "web.catalog.folder.delete.prompt": "Action for stations:\n1 — move to an existing folder\n2 — create a folder and move them\n3 — delete stations with the folder",
   "web.unit.db": "dB",
-  "web.track.wait.start": "Wi-Fi connected. Starting radio stream..."
+  "web.track.wait.start": "Wi-Fi connected. Starting radio stream...",
+  "web.footer.repository": "Repository"
 }
