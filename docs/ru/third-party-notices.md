@@ -13,7 +13,7 @@
 | unzipLIB | Git commit 594a95216d70cb16404c767922cd8aa55e382f66 | Apache-2.0 (upstream) | https://github.com/bitbank2/unzipLIB |
 | ArduinoJson | 7.4.2 | MIT | https://github.com/bblanchet/ArduinoJson |
 
-Arduino framework поставляется через PlatformIO Espressif32. Версия платформы не закреплена в platformio.ini; для точной сборки учитывайте уведомления upstream-пакетов.
+Arduino framework поставляется через PlatformIO Espressif32. Версия платформы не закреплена в platformio.ini; для точной сборки учитывайте уведомления upstream-пакетов. Код U8g2 распространяется по BSD-2-Clause, однако данные встроенных шрифтов могут иметь отдельные условия для каждой группы. InterRadio использует u8g2_font_5x7_tf для стартовой заставки; перед распространением бинарной прошивки необходимо проверить и сохранить уведомление именно для этого шрифта.
 
 ## Шрифты на основе Nokia 3310
 

@@ -7,7 +7,7 @@ InterRadio is an ESP32-S3-N16R8 internet radio with an SSD1306 OLED, rotary enco
 ## Current firmware features
 
 - Internet radio playback through I2S and a MAX98357A amplifier.
-- Encoder and browser volume control: 25 steps, 0–100%.
+- Encoder and browser volume control: 26 positions (25 intervals), 0–100%.
 - Persistent Bass / Mid / Treble equalizer: −12 to +12 dB.
 - LittleFS station catalog with folders, CRUD, move/reorder and JSON import/export.
 - 128×64 OLED: Wi-Fi, IP/AP address, clock, estimated battery level, station, stream metadata and volume.

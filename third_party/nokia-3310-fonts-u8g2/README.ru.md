@@ -2,7 +2,7 @@
 
 [English version](README.md)
 
-Файлы src/n3310_small.c, src/n3310_small_bold.c и src/n3310_big.c содержат три пропорциональных размера шрифта InterRadio.
+Файлы репозитория ../../src/n3310_small.c, ../../src/n3310_small_bold.c и ../../src/n3310_big.c содержат три пропорциональных размера шрифта InterRadio.
 
 Массивы латиницы и кириллицы основаны на GidroByte/nokia-3310-fonts-u8g2 автора GidroByte, распространяемом по MIT; см. соседний LICENSE. Исходные массивы сохранены, а Arduino header заменён стандартным заголовком целочисленных типов C для сборки PlatformIO.
 

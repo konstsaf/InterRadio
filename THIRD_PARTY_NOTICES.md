@@ -13,7 +13,7 @@ This inventory reflects direct dependencies in platformio.ini and font assets cu
 | unzipLIB | Git commit 594a95216d70cb16404c767922cd8aa55e382f66 | Apache-2.0 (upstream) | https://github.com/bitbank2/unzipLIB |
 | ArduinoJson | 7.4.2 | MIT | https://github.com/bblanchet/ArduinoJson |
 
-The Arduino framework is supplied through PlatformIO Espressif32. Its platform version is not pinned in platformio.ini; consult upstream package notices for the exact resolved build.
+The Arduino framework is supplied through PlatformIO Espressif32. Its platform version is not pinned in platformio.ini; consult upstream package notices for the exact resolved build. U8g2 code is BSD-2-Clause, but upstream font data can carry separate terms by font group. InterRadio uses u8g2_font_5x7_tf for the startup splash; confirm and preserve that font's specific notice when preparing a binary distribution.
 
 ## Nokia 3310-derived fonts
 
