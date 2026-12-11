@@ -22,9 +22,9 @@ sudo apt install fonts-noto-core fontconfig python3-pil
 Git и пересоздаётся при каждой сборке.
 
 Подготавливаются три начертания:
-- Small — Noto Sans Display Regular, 7 px.
-- Large — Noto Sans Display Regular, 11 px.
-- Bold — Noto Sans Display Bold, 7 px.
+- Small — Noto Sans Display Bold, 8 px.
+- Large — Noto Sans Display Bold, 13 px.
+- Bold — Noto Sans Display Bold, 8 px.
 
 Генератор проверяет, что fontconfig нашёл именно Noto Sans Display. Если шрифт
 не установлен, сборка останавливается с подсказкой, а другой шрифт молча не
@@ -35,3 +35,5 @@ Noto Sans Display распространяется по лицензии SIL Ope
 [официальном каталоге шрифта](https://github.com/google/fonts/tree/main/ofl/notosansdisplay).
 
 Полный текст лицензии включён в `licenses/Noto-Sans-Display-OFL.txt`.
+
+Греческие StreamTitle в ISO-8859-7 нормализуются в UTF-8 до записи в журнал и передачи на OLED; уже корректный UTF-8 не перекодируется.
