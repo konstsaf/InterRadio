@@ -26,7 +26,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:15px 0 7px}input{wi
 button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;font-weight:750;padding:12px 17px;border-radius:10px;cursor:pointer}.secondary{background:var(--panel2);border:1px solid #3a506d;color:var(--text);padding:9px 13px;border-radius:10px;cursor:pointer}.primary:disabled,.secondary:disabled{opacity:.5;cursor:wait}
 .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}.hint{font-size:13px;margin-top:12px}.message{margin-top:14px;padding:11px 13px;border-radius:10px;background:#102b29;color:#aaf0dc;font-size:14px;display:none}.message.error{background:#351d29;color:#ffc0c5}
 .network-list{margin-top:12px;display:grid;gap:8px}.network{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:#101a2a;color:var(--text);cursor:pointer}.network:hover{border-color:#6686a8}.network small{color:var(--muted)}
-.volume{display:flex;align-items:center;gap:14px;margin-top:22px}.volume input{padding:0;accent-color:var(--accent)}.volume strong{min-width:48px;text-align:right}
+.volume{display:flex;align-items:center;gap:14px;margin-top:22px}.volume input{padding:0;accent-color:var(--accent)}.volume strong{min-width:48px;text-align:right}.equalizer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}.eq-control label{margin:0 0 8px}.eq-control input{padding:0;accent-color:var(--accent)}.eq-control output{display:block;text-align:center;color:var(--muted);font-size:12px;margin-top:4px}
 .logbox{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto;background:#08111f;border:1px solid var(--line);border-radius:10px;padding:14px;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c8d7e9}.hidden{display:none!important}.full{grid-column:1/-1}.footer{margin-top:20px;text-align:center;font-size:12px;color:#74869f}
 @media(max-width:720px){header{padding:16px}.grid{grid-template-columns:1fr}.card{padding:19px}main{margin-top:18px}.full{grid-column:auto}}
 </style>
@@ -34,12 +34,12 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <body>
 <header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><select id="header-locale" class="header-language" aria-label="Язык интерфейса"><option value="ru-RU">РУС</option></select></header>
 <main>
-<div class="tabs"><button class="tab active" data-tab="radio" data-i18n="web.tab.radio">Радио</button><button class="tab" data-tab="stations">Станции</button><button class="tab" data-tab="network" data-i18n="web.tab.network">Wi-Fi и сеть</button><button class="tab" data-tab="firmware" data-i18n="web.tab.firmware">Обновление</button><button class="tab" data-tab="diagnostics" data-i18n="web.tab.diagnostics">Диагностика</button><button class="tab" data-tab="languages" data-i18n="web.tab.languages">Языки</button></div>
+<div class="tabs"><button class="tab active" data-tab="radio" data-i18n="web.tab.radio">Радио</button><button class="tab" data-tab="stations">Станции</button><button class="tab" data-tab="settings" data-i18n="web.tab.settings">Настройки</button><button class="tab" data-tab="updates" data-i18n="web.tab.updates">Обновления</button></div>
 <section id="radio" class="grid">
 <div class="card">
 <div class="eyebrow" data-i18n="web.now">Сейчас</div><h1 id="station">InterRadio</h1><p id="track">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
-<div class="volume"><label for="volume" style="margin:0" data-i18n="web.volume">Громкость</label><input id="volume" type="range" min="0" max="25" step="1" value="12"><strong id="volume-value">48%</strong></div>
-<div class="hint" data-i18n="web.radio.hint">Управление каталогом радиостанций доступно на вкладке «Станции». Выбор станции на устройстве будет подключён следующим этапом.</div>
+<div class="volume"><label for="volume" style="margin:0" data-i18n="web.volume">Громкость</label><input id="volume" type="range" min="0" max="25" step="1" value="12"><strong id="volume-value">48%</strong></div><div class="eyebrow" style="margin:20px 0 0" data-i18n="web.equalizer">Эквалайзер</div><div class="equalizer"><div class="eq-control"><label for="eq-bass" data-i18n="web.equalizer.bass">Низкие</label><input id="eq-bass" type="range" min="-12" max="12" step="1" value="0"><output id="eq-bass-value">0 дБ</output></div><div class="eq-control"><label for="eq-mid" data-i18n="web.equalizer.mid">Средние</label><input id="eq-mid" type="range" min="-12" max="12" step="1" value="0"><output id="eq-mid-value">0 дБ</output></div><div class="eq-control"><label for="eq-treble" data-i18n="web.equalizer.treble">Высокие</label><input id="eq-treble" type="range" min="-12" max="12" step="1" value="0"><output id="eq-treble-value">0 дБ</output></div></div>
+<div class="hint" data-i18n="web.radio.hint">Управление каталогом радиостанций доступно на вкладке «Станции».</div>
 </div>
 <div class="card"><h2 data-i18n="web.device.state">Состояние устройства</h2>
 <div class="statrow"><span data-i18n="web.wifi">Wi-Fi</span><span class="value" id="wifi-state">Проверка…</span></div>
@@ -47,7 +47,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div class="statrow"><span data-i18n="web.ip">IP-адрес</span><span class="value" id="wifi-ip">—</span></div>
 <div class="statrow"><span data-i18n="web.signal">Уровень сигнала</span><span class="value" id="wifi-rssi">—</span></div>
 <div class="statrow"><span data-i18n="web.access.point">Точка настройки</span><span class="value" id="ap-state">—</span></div>
-<button class="secondary" style="margin-top:15px" onclick="showTab('network')" data-i18n="web.configure.wifi">Настроить Wi-Fi</button>
+<button class="secondary" style="margin-top:15px" onclick="showTab('settings')" data-i18n="web.configure.wifi">Настроить Wi-Fi</button>
 </div>
 </section>
 <section id="stations" class="grid hidden">
@@ -93,7 +93,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div id="catalog-stations" class="network-list"><p>Загрузка каталога…</p></div>
 </div>
 </section>
-<section id="network" class="grid hidden">
+<section id="settings" class="grid hidden">
 <div class="card">
 <div class="eyebrow" data-i18n="web.network.connect">Подключение к сети</div><h1 data-i18n="web.wifi.setup">Настройка Wi-Fi</h1><p data-i18n="web.wifi.instructions">Выберите домашнюю сеть и введите пароль. После успешного подключения параметры сохранятся в памяти устройства.</p>
 <div class="actions"><button class="secondary" id="scan" onclick="scanNetworks()" data-i18n="web.scan">Найти сети</button><span class="hint" id="scan-state" data-i18n="web.scan.waiting">Список сетей ещё не загружен.</span></div>
@@ -136,8 +136,15 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div id="timezone-message" class="message" role="status"></div>
 </form>
 </div>
+<div class="card full">
+<div class="eyebrow" data-i18n="web.service">Сервис устройства</div><h1 data-i18n="web.diagnostics.title">Журнал диагностики</h1>
+<p data-i18n="web.diagnostics.instructions">Последние события с момента включения устройства. Журнал хранится в оперативной памяти и доступен без USB/Serial. Обновление выполняется автоматически.</p>
+<div class="statrow"><span data-i18n="web.filesystem">LittleFS</span><span class="value" id="fs-state">Проверка…</span></div>
+<div class="actions"><button class="secondary" id="log-refresh" type="button" data-i18n="web.refresh">Обновить</button><label style="display:flex;align-items:center;gap:8px;margin:0"><input id="log-auto" type="checkbox" checked style="width:auto"> <span data-i18n="web.auto.refresh">Автообновление</span></label></div>
+<pre id="diagnostic-log" class="logbox" aria-live="polite" data-i18n="web.log.waiting">Ожидание журнала…</pre>
+</div>
 </section>
-<section id="firmware" class="grid hidden">
+<section id="updates" class="grid hidden">
 <div class="card full">
 <div class="eyebrow" data-i18n="web.maintenance">Обслуживание устройства</div><h1 data-i18n="web.firmware.update">Обновление прошивки</h1>
 <p data-i18n="web.firmware.instructions">Выберите готовый бинарный файл <b>firmware.bin</b>, собранный PlatformIO для InterRadio / ESP32-S3-N16R8. Повторная компиляция не требуется: устройство запишет переданный файл в неактивный OTA-раздел и перезагрузится.</p>
@@ -154,17 +161,6 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <h2 data-i18n="web.firmware.where">Где найти файл</h2>
 <p data-i18n="web.firmware.path">После успешной сборки PlatformIO файл находится в проекте: <code>.pio/build/esp32s3_devkitc1/firmware.bin</code>. Сохраните его на компьютере — этот же файл можно устанавливать повторно без новой сборки.</p>
 </div>
-</section>
-<section id="diagnostics" class="grid hidden">
-<div class="card full">
-<div class="eyebrow" data-i18n="web.service">Сервис устройства</div><h1 data-i18n="web.diagnostics.title">Журнал диагностики</h1>
-<p data-i18n="web.diagnostics.instructions">Последние события с момента включения устройства. Журнал хранится в оперативной памяти и доступен без USB/Serial. Обновление выполняется автоматически.</p>
-<div class="statrow"><span data-i18n="web.filesystem">LittleFS</span><span class="value" id="fs-state">Проверка…</span></div>
-<div class="actions"><button class="secondary" id="log-refresh" type="button" data-i18n="web.refresh">Обновить</button><label style="display:flex;align-items:center;gap:8px;margin:0"><input id="log-auto" type="checkbox" checked style="width:auto"> <span data-i18n="web.auto.refresh">Автообновление</span></label></div>
-<pre id="diagnostic-log" class="logbox" aria-live="polite" data-i18n="web.log.waiting">Ожидание журнала…</pre>
-</div>
-</section>
-<section id="languages" class="grid hidden">
 <div class="card full">
 <div class="eyebrow" data-i18n="web.localization">Локализация</div><h1 data-i18n="web.languages.title">Языковые пакеты</h1>
 <p data-i18n="web.languages.instructions">Установите ZIP-пакет языка с компьютера. Установка работает локально, без интернета, и не прерывает воспроизведение радио.</p>
@@ -185,11 +181,13 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div class="statrow"><span data-i18n="web.state">Состояние</span><span class="value" id="language-install-state">Ожидание</span></div>
 </div>
 </section>
+
+
 <div class="footer" data-i18n="web.footer">InterRadio · локальный интерфейс устройства · не требует облачного сервиса</div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['radio','stations','network','firmware','diagnostics','languages'].forEach(id=>$(id).classList.toggle('hidden',name!==id));if(name==='stations')refreshCatalog();if(name==='network')refreshStatus();if(name==='diagnostics')refreshLog();if(name==='languages')refreshLanguageStatus()}
+function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['radio','stations','settings','updates'].forEach(id=>$(id).classList.toggle('hidden',name!==id));if(name==='stations')refreshCatalog();if(name==='settings'){refreshStatus();refreshLog()}if(name==='updates')refreshLanguageStatus()}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
 function message(text,error=false){const el=$('wifi-message');el.textContent=text;el.className='message'+(error?' error':'');el.style.display='block'}
 let activeTranslations={};
@@ -466,7 +464,9 @@ async function refreshStatus(){
   const s=await api('/api/v1/status'),connected=s.connected;
   if(document.activeElement!==$('volume')){$('volume').value=s.volume;$('volume-value').textContent=(s.volume*4)+'%'}
   $('station').textContent=s.station||'InterRadio';
-  $('track').textContent=s.folderSelection?'Выбор папки: вращайте энкодер, короткое нажатие откроет её станции.':(s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?tr('web.track.playing','Запрос радиопотока отправлен. Ожидаем аудиоданные.'):tr('web.track.starting','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.')));
+  const eq=s.equalizer||{bass:0,mid:0,treble:0};
+  [['bass','eq-bass'],['mid','eq-mid'],['treble','eq-treble']].forEach(([key,id])=>{if(document.activeElement!==$(id))$(id).value=eq[key]||0;$(id+'-value').textContent=(Number($(id).value)>0?'+':'')+$(id).value+' дБ'});
+  $('track').textContent=s.folderSelection?'Выбор папки: вращайте энкодер, короткое нажатие откроет её станции.':(s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?(s.streamReady?(s.streamTitle||tr('web.track.no.title','Название композиции не передаётся')):tr('web.track.starting','Ожидаем начало воспроизведения…')):tr('web.track.starting','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.')));
   const state=connected?tr('web.connected','Подключено'):tr('web.not.connected','Нет подключения');
   $('wifi-state').innerHTML='<span class="statusdot '+(connected?'ok':'warn')+'"></span>'+state;
   $('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';
@@ -542,10 +542,13 @@ $('firmware-form').addEventListener('submit',e=>{
  xhr.send(form);
 });
 let volumeTimer=null;let volumeRequest=Promise.resolve();
+let equalizerTimer=null;let equalizerRequest=Promise.resolve();
+function sendEqualizer(save=false){const values={bass:$('eq-bass').value,mid:$('eq-mid').value,treble:$('eq-treble').value};equalizerRequest=equalizerRequest.then(()=>api('/api/v1/equalizer',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...values,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
+['bass','mid','treble'].forEach(key=>{const input=$('eq-'+key);input.addEventListener('input',()=>{$('eq-'+key+'-value').textContent=(Number(input.value)>0?'+':'')+input.value+' дБ';clearTimeout(equalizerTimer);equalizerTimer=setTimeout(()=>sendEqualizer(false),100)});input.addEventListener('change',()=>{clearTimeout(equalizerTimer);sendEqualizer(true)})});
 function sendVolume(save=false){const value=$('volume').value;volumeRequest=volumeRequest.then(()=>api('/api/v1/volume',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({value,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
 $('volume').addEventListener('input',()=>{$('volume-value').textContent=(Number($('volume').value)*4)+'%';clearTimeout(volumeTimer);volumeTimer=setTimeout(()=>sendVolume(false),70)});
 $('volume').addEventListener('change',()=>{clearTimeout(volumeTimer);sendVolume(true)});
-refreshLocalization();refreshLanguageStatus();refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('diagnostics').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('languages').classList.contains('hidden'))refreshLanguageStatus()},2000);
+refreshLocalization();refreshLanguageStatus();refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('settings').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('languages').classList.contains('hidden'))refreshLanguageStatus()},2000);
 </script>
 </body></html>
 )INTERRADIO_HTML";

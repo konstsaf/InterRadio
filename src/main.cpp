@@ -111,6 +111,9 @@ constexpr size_t MAX_CATALOG_UPLOAD_BYTES = 96 * 1024;
 constexpr char CATALOG_IMPORT_PATH[] = "/stations.import.tmp";
 
 uint8_t currentVolume = DEFAULT_VOLUME;  // User-facing 0..25 scale
+int8_t equalizerBass = 0;
+int8_t equalizerMid = 0;
+int8_t equalizerTreble = 0;
 enum class EncoderMode : uint8_t { Playback, Stations, Folders };
 EncoderMode encoderMode = EncoderMode::Playback;
 bool catalogMenuDirty = true;
@@ -618,6 +621,12 @@ void handleStatus() {
     json += ",\"apIp\":\"" +
             (setupAPActive ? WiFi.softAPIP().toString() : String("")) + "\"";
     json += ",\"volume\":" + String(static_cast<unsigned int>(currentVolume));
+    json += ",\"streamReady\":";
+    json += radioStreamReady ? "true" : "false";
+    json += ",\"streamTitle\":\"" + jsonEscape(currentStreamTitle) + "\"";
+    json += ",\"equalizer\":{\"bass\":" + String(static_cast<int>(equalizerBass)) +
+            ",\"mid\":" + String(static_cast<int>(equalizerMid)) +
+            ",\"treble\":" + String(static_cast<int>(equalizerTreble)) + "}";
     json += ",\"station\":\"" + jsonEscape(stationDisplayName(currentStation())) + "\"";
     json += ",\"stationSelection\":";
     json += encoderMode != EncoderMode::Playback ? "true" : "false";
@@ -1128,6 +1137,49 @@ void handleVolume() {
                      String(static_cast<unsigned int>(currentVolume)) + "}");
 }
 
+void handleEqualizer() {
+    if (audioEngine == nullptr ||
+        !webServer.hasArg("bass") || !webServer.hasArg("mid") ||
+        !webServer.hasArg("treble")) {
+        sendJsonError(400, "Не заданы все три полосы эквалайзера.");
+        return;
+    }
+
+    auto parseGain = [](const String& value, int& result) -> bool {
+        if (value.length() == 0) return false;
+        size_t start = (value[0] == '-' || value[0] == '+') ? 1 : 0;
+        if (start == value.length()) return false;
+        for (size_t i = start; i < value.length(); ++i) {
+            if (value[i] < '0' || value[i] > '9') return false;
+        }
+        result = value.toInt();
+        return result >= -12 && result <= 12;
+    };
+
+    int bass = 0, mid = 0, treble = 0;
+    if (!parseGain(webServer.arg("bass"), bass) ||
+        !parseGain(webServer.arg("mid"), mid) ||
+        !parseGain(webServer.arg("treble"), treble)) {
+        sendJsonError(400, "Уровень каждой полосы должен быть от -12 до +12 дБ.");
+        return;
+    }
+
+    equalizerBass = static_cast<int8_t>(bass);
+    equalizerMid = static_cast<int8_t>(mid);
+    equalizerTreble = static_cast<int8_t>(treble);
+    audioEngine->setTone(static_cast<float>(equalizerBass),
+                         static_cast<float>(equalizerMid),
+                         static_cast<float>(equalizerTreble));
+    if (webServer.hasArg("save") && webServer.arg("save") == "1") {
+        preferences.putInt("eqBass", bass);
+        preferences.putInt("eqMid", mid);
+        preferences.putInt("eqTreble", treble);
+    }
+    sendJson(200, String("{\"bass\":") + String(bass) +
+                      ",\"mid\":" + String(mid) +
+                      ",\"treble\":" + String(treble) + "}");
+}
+
 void handleFirmwareUploadStream() {
     HTTPUpload& upload = webServer.upload();
 
@@ -1388,6 +1440,7 @@ void configureWebServer() {
     webServer.on("/api/v1/networks", HTTP_GET, handleNetworkScan);
     webServer.on("/api/v1/wifi", HTTP_POST, handleWiFiConnect);
     webServer.on("/api/v1/volume", HTTP_POST, handleVolume);
+    webServer.on("/api/v1/equalizer", HTTP_POST, handleEqualizer);
     webServer.on("/api/v1/timezone", HTTP_POST, handleTimezoneUpdate);
     webServer.on("/api/v1/update", HTTP_POST, handleFirmwareUploadComplete,
                   handleFirmwareUploadStream);
@@ -1889,6 +1942,15 @@ void setup() {
         currentVolume = DEFAULT_VOLUME;
     }
     audioEngine->setVolume(currentVolume);
+    const int storedBass = preferences.getInt("eqBass", 0);
+    const int storedMid = preferences.getInt("eqMid", 0);
+    const int storedTreble = preferences.getInt("eqTreble", 0);
+    equalizerBass = static_cast<int8_t>(storedBass >= -12 && storedBass <= 12 ? storedBass : 0);
+    equalizerMid = static_cast<int8_t>(storedMid >= -12 && storedMid <= 12 ? storedMid : 0);
+    equalizerTreble = static_cast<int8_t>(storedTreble >= -12 && storedTreble <= 12 ? storedTreble : 0);
+    audioEngine->setTone(static_cast<float>(equalizerBass),
+                         static_cast<float>(equalizerMid),
+                         static_cast<float>(equalizerTreble));
     Serial.printf("[AUDIO] Initial volume: %u/25 steps (linear dB curve)\n",
                   currentVolume);
 
