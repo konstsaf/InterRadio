@@ -41,7 +41,7 @@ FACES = (
 def font_path(style: str) -> Path:
     pattern = f"Noto Sans Display:style={style}"
     result = subprocess.run(
-        ["fc-match", "-f", "%{file}\\n", pattern],
+        ["fc-match", "-f", "%{file}", pattern],
         check=True, capture_output=True, text=True,
     ).stdout.splitlines()
     if not result:
