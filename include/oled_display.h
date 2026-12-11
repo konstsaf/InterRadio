@@ -92,15 +92,26 @@ inline void drawLine(const String& text, int16_t baseline,
 
         uint8_t rows[8] = {};
         if (InterRadioLocalization::glyph(cp, rows)) {
+            // Greek glyphs use a hand-drawn 5x7 Nokia-style bitmap.
+            // Match the native small/big Nokia font heights without scaling
+            // the Latin or Cyrillic glyphs.
+            const int16_t scale = large ? 2 : 1;
+            const int16_t glyphWidth = 5 * scale;
+            const int16_t glyphHeight = 7 * scale;
+            const int16_t top = baseline - glyphHeight;
             for (uint8_t row = 0; row < 8; ++row) {
-                for (uint8_t column = 0; column < 6; ++column) {
-                    if ((rows[row] & (0x80 >> column)) != 0) {
-                        display.drawPixel(x + column, baseline - 7 + row);
-                    }
+                for (uint8_t column = 0; column < 5; ++column) {
+                    if ((rows[row] & (0x80 >> column)) == 0) continue;
+                    const int16_t px = x + column * scale;
+                    const int16_t py = top + row * scale;
+                    display.drawBox(px, py, scale, scale);
+                    if (bold) display.drawBox(px + scale, py, 1, scale);
                 }
             }
+            x += glyphWidth + LETTER_SPACING;
+        } else {
+            x += 5 + LETTER_SPACING;
         }
-        x += 6 + LETTER_SPACING;
     }
 }
 
