@@ -434,7 +434,7 @@ async function refreshStatus(){
   const s=await api('/api/v1/status'),connected=s.connected;
   if(document.activeElement!==$('volume')){$('volume').value=s.volume;$('volume-value').textContent=(s.volume*4)+'%'}
   $('station').textContent=s.station||'InterRadio';
-  $('track').textContent=s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?tr('web.track.playing','Запрос радиопотока отправлен. Ожидаем аудиоданные.'):tr('web.track.starting','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.'));
+  $('track').textContent=s.folderSelection?'Выбор папки: вращайте энкодер, короткое нажатие откроет её станции.':(s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?tr('web.track.playing','Запрос радиопотока отправлен. Ожидаем аудиоданные.'):tr('web.track.starting','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.')));
   const state=connected?tr('web.connected','Подключено'):tr('web.not.connected','Нет подключения');
   $('wifi-state').innerHTML='<span class="statusdot '+(connected?'ok':'warn')+'"></span>'+state;
   $('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';
