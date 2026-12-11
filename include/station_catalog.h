@@ -422,7 +422,8 @@ class Catalog {
                 !item["name"].is<const char*>()) return false;
             const uint32_t id = item["id"].as<uint32_t>();
             const String name = item["name"].as<const char*>();
-            if (id == 0 || name.length() == 0 || name.length() > 48 ||\n                hasControlCharacters(name)) return false;
+            if (id == 0 || name.length() == 0 || name.length() > 48 ||
+                hasControlCharacters(name)) return false;
             if (id > maxFolderId) maxFolderId = id;
             for (size_t j = 0; j < i; ++j) {
                 if (folderArray[j]["id"].as<uint32_t>() == id) return false;
