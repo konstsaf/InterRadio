@@ -327,7 +327,7 @@ bool hasDuplicateStringKeys(const String& source) {
 
     while (position < source.length()) {
         String key;
-        if (!readJsonStringToken(source, position, key) || keyCount >= 128) return true;
+        if (!readJsonStringToken(source, position, key) || keyCount >= 256) return true;
         for (size_t i = 0; i < keyCount; ++i) {
             if (keys[i] == key) return true;
         }
