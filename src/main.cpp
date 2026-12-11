@@ -44,25 +44,12 @@ constexpr uint8_t WEB_VOLUME_MAX = 25;
 constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 25000;
 constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 30000;
 constexpr uint32_t STREAM_RETRY_INTERVAL_MS = 15000;
-constexpr uint32_t STATION_SELECTION_TIMEOUT_MS = 5000;
+constexpr uint32_t STATION_SELECTION_TIMEOUT_MS = 10000;
 constexpr uint32_t VOLUME_SAVE_DELAY_MS = 1000;
 constexpr uint16_t HTTP_PORT = 80;
 constexpr char SETTINGS_NAMESPACE[] = "interradio";
 constexpr char NASHE_RADIO_URL[] =
     "https://nashe1.hostingradio.ru:80/nashe-128.mp3";
-
-struct RadioStation {
-    const char* name;
-    const char* url;
-};
-
-// Initial catalog entry. Additional stations will be added through the
-// station-catalog feature; do not infer or invent stream URLs.
-constexpr RadioStation RADIO_STATIONS[] = {
-    {"Наше Радио", NASHE_RADIO_URL},
-};
-constexpr size_t RADIO_STATION_COUNT =
-    sizeof(RADIO_STATIONS) / sizeof(RADIO_STATIONS[0]);
 
 Audio* audioEngine = nullptr;
 InterRadioEncoder::Input encoderInput;
@@ -121,19 +108,88 @@ bool languageUploadAccepted = false;
 String languageUploadError;
 
 uint8_t currentVolume = DEFAULT_VOLUME;  // User-facing 0..25 scale
-size_t currentStationIndex = 0;
-size_t previewStationIndex = 0;
-bool stationSelectionMode = false;
+enum class EncoderMode : uint8_t { Playback, Stations, Folders };
+EncoderMode encoderMode = EncoderMode::Playback;
+uint32_t previewStationId = 0;
+uint32_t previewFolderId = 0;
 uint32_t stationSelectionDeadline = 0;
 uint32_t volumeSaveDeadline = 0;
 bool volumeNeedsSave = false;
 
-const RadioStation& currentStation() {
-    return RADIO_STATIONS[currentStationIndex];
+const InterRadioStations::Station* currentStation() {
+    return stationCatalog.findStation(stationCatalog.currentStationId());
 }
 
-const RadioStation& previewStation() {
-    return RADIO_STATIONS[previewStationIndex];
+const InterRadioStations::Station* previewStation() {
+    return stationCatalog.findStation(previewStationId);
+}
+
+const InterRadioStations::Folder* currentFolder() {
+    return stationCatalog.findFolder(stationCatalog.currentFolderId());
+}
+
+const InterRadioStations::Folder* previewFolder() {
+    return stationCatalog.findFolder(previewFolderId);
+}
+
+const InterRadioStations::Station* stationInFolderAt(uint32_t folderId,
+                                                      size_t position) {
+    size_t found = 0;
+    for (size_t i = 0; i < stationCatalog.stationCount(); ++i) {
+        const auto* station = stationCatalog.stationAt(i);
+        if (station != nullptr && station->folderId == folderId) {
+            if (found++ == position) return station;
+        }
+    }
+    return nullptr;
+}
+
+size_t stationCountInFolder(uint32_t folderId) {
+    size_t count = 0;
+    for (size_t i = 0; i < stationCatalog.stationCount(); ++i) {
+        const auto* station = stationCatalog.stationAt(i);
+        if (station != nullptr && station->folderId == folderId) ++count;
+    }
+    return count;
+}
+
+size_t folderPosition(uint32_t folderId) {
+    for (size_t i = 0; i < stationCatalog.folderCount(); ++i) {
+        const auto* folder = stationCatalog.folderAt(i);
+        if (folder != nullptr && folder->id == folderId) return i;
+    }
+    return 0;
+}
+
+size_t stationPosition(uint32_t stationId, uint32_t folderId) {
+    size_t position = 0;
+    for (size_t i = 0; i < stationCatalog.stationCount(); ++i) {
+        const auto* station = stationCatalog.stationAt(i);
+        if (station == nullptr || station->folderId != folderId) continue;
+        if (station->id == stationId) return position;
+        ++position;
+    }
+    return 0;
+}
+
+String stationDisplayName(const InterRadioStations::Station* station,
+                          bool includeStreamMetadata = false) {
+    if (station == nullptr) return "Нет станций";
+    return InterRadioStations::displayName(
+        *station, includeStreamMetadata ? currentStreamStationName : String());
+}
+
+void initializeCatalogPlayback() {
+    if (!stationCatalog.ready()) return;
+    const auto* saved = currentStation();
+    if (saved != nullptr) return;
+    const auto* first = stationInFolderAt(stationCatalog.currentFolderId(), 0);
+    if (first == nullptr && stationCatalog.stationCount() > 0) {
+        first = stationCatalog.stationAt(0);
+    }
+    if (first != nullptr && !stationCatalog.setCurrentStation(first->id)) {
+        logEvent("ERROR", "Could not persist initial playback station");
+    }
 }
 
 uint32_t nextWiFiAttemptAt = 0;
@@ -459,9 +515,11 @@ void handleStatus() {
     json += ",\"apIp\":\"" +
             (setupAPActive ? WiFi.softAPIP().toString() : String("")) + "\"";
     json += ",\"volume\":" + String(static_cast<unsigned int>(currentVolume));
-    json += ",\"station\":\"" + jsonEscape(currentStation().name) + "\"";
+    json += ",\"station\":\"" + jsonEscape(stationDisplayName(currentStation(), true)) + "\"";
     json += ",\"stationSelection\":";
-    json += stationSelectionMode ? "true" : "false";
+    json += encoderMode != EncoderMode::Playback ? "true" : "false";
+    json += ",\"folderSelection\":";
+    json += encoderMode == EncoderMode::Folders ? "true" : "false";
     json += ",\"radioRequested\":";
     json += streamRequested ? "true" : "false";
     json += ",\"error\":\"" + jsonEscape(lastWiFiError) + "\"";
@@ -1135,37 +1193,53 @@ void serviceNetwork() {
 void serviceEncoderControls() {
     const uint32_t now = millis();
     const InterRadioEncoder::Event event = encoderInput.service();
+    const bool selecting = encoderMode != EncoderMode::Playback;
 
     if (event == InterRadioEncoder::Event::RotateCW ||
         event == InterRadioEncoder::Event::RotateCCW) {
         const int direction =
             event == InterRadioEncoder::Event::RotateCW ? 1 : -1;
 
-        if (stationSelectionMode) {
-            if (RADIO_STATION_COUNT > 1) {
-                const int count = static_cast<int>(RADIO_STATION_COUNT);
-                int next = static_cast<int>(previewStationIndex) + direction;
-                if (next < 0) {
-                    next = count - 1;
-                } else if (next >= count) {
-                    next = 0;
+        if (encoderMode == EncoderMode::Stations) {
+            const uint32_t folderId = stationCatalog.currentFolderId();
+            const size_t count = stationCountInFolder(folderId);
+            if (count > 0) {
+                size_t position = stationPosition(previewStationId, folderId);
+                if (stationCatalog.findStation(previewStationId) == nullptr ||
+                    stationCatalog.findStation(previewStationId)->folderId != folderId) {
+                    position = 0;
                 }
-                previewStationIndex = static_cast<size_t>(next);
+                const int next = (static_cast<int>(position) + direction +
+                                  static_cast<int>(count)) %
+                                 static_cast<int>(count);
+                const auto* item = stationInFolderAt(
+                    folderId, static_cast<size_t>(next));
+                previewStationId = item != nullptr ? item->id : 0;
+                Serial.printf("[CONTROL] Station preview: %s (%u/%u)\n",
+                              stationDisplayName(previewStation()).c_str(),
+                              static_cast<unsigned int>(next + 1),
+                              static_cast<unsigned int>(count));
             }
             stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
-            Serial.printf("[CONTROL] Station preview: %s (%u/%u)\n",
-                          previewStation().name,
-                          static_cast<unsigned int>(previewStationIndex + 1),
-                          static_cast<unsigned int>(RADIO_STATION_COUNT));
+        } else if (encoderMode == EncoderMode::Folders) {
+            const size_t count = stationCatalog.folderCount();
+            if (count > 0) {
+                size_t position = folderPosition(previewFolderId);
+                const int next = (static_cast<int>(position) + direction +
+                                  static_cast<int>(count)) %
+                                 static_cast<int>(count);
+                const auto* item = stationCatalog.folderAt(
+                    static_cast<size_t>(next));
+                previewFolderId = item != nullptr ? item->id : 0;
+            }
+            stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
         } else {
             const int next = static_cast<int>(currentVolume) + direction;
             const int bounded = next < 0 ? 0 :
                                 next > WEB_VOLUME_MAX ? WEB_VOLUME_MAX : next;
             if (bounded != currentVolume) {
                 currentVolume = static_cast<uint8_t>(bounded);
-                if (audioEngine != nullptr) {
-                    audioEngine->setVolume(currentVolume);
-                }
+                if (audioEngine != nullptr) audioEngine->setVolume(currentVolume);
                 volumeNeedsSave = true;
                 volumeSaveDeadline = now + VOLUME_SAVE_DELAY_MS;
                 Serial.printf("[CONTROL] Volume: %u/25 (%u%%)\n",
@@ -1174,37 +1248,88 @@ void serviceEncoderControls() {
             }
         }
     } else if (event == InterRadioEncoder::Event::ButtonShort) {
-        if (!stationSelectionMode) {
-            stationSelectionMode = true;
-            previewStationIndex = currentStationIndex;
+        if (encoderMode == EncoderMode::Playback) {
+            encoderMode = EncoderMode::Stations;
+            const auto* playing = currentStation();
+            const uint32_t folderId = stationCatalog.currentFolderId();
+            if (playing != nullptr && playing->folderId == folderId) {
+                previewStationId = playing->id;
+            } else {
+                const auto* first = stationInFolderAt(folderId, 0);
+                previewStationId = first != nullptr ? first->id : 0;
+            }
             stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
-            Serial.printf("[CONTROL] Station selection: %s\n",
-                          previewStation().name);
+            Serial.println("[CONTROL] Station selection opened");
+        } else if (encoderMode == EncoderMode::Stations) {
+            const auto* selected = previewStation();
+            if (selected != nullptr && stationCatalog.setCurrentStation(selected->id)) {
+                encoderMode = EncoderMode::Playback;
+                stationSelectionDeadline = 0;
+                Serial.printf("[CONTROL] Station selected: %s\n",
+                              stationDisplayName(selected).c_str());
+                if (audioEngine != nullptr) {
+                    audioEngine->stopSong();
+                    streamRequested = false;
+                    radioStreamReady = false;
+                    currentStreamTitle = "";
+                    currentStreamStationName = "";
+                    digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
+                    nextStreamAttemptAt = now;
+                }
+            } else {
+                stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+            }
         } else {
-            const bool stationChanged =
-                previewStationIndex != currentStationIndex;
-            currentStationIndex = previewStationIndex;
-            stationSelectionMode = false;
-            stationSelectionDeadline = 0;
-            Serial.printf("[CONTROL] Station selected: %s\n",
-                          currentStation().name);
-            if (stationChanged && audioEngine != nullptr) {
-                audioEngine->stopSong();
-                streamRequested = false;
-                digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
-                nextStreamAttemptAt = now;
+            const auto* selectedFolder = previewFolder();
+            if (selectedFolder != nullptr &&
+                stationCatalog.setCurrentFolder(selectedFolder->id)) {
+                const auto* playing = currentStation();
+                if (playing != nullptr && playing->folderId == selectedFolder->id) {
+                    previewStationId = playing->id;
+                } else {
+                    const auto* first = stationInFolderAt(selectedFolder->id, 0);
+                    previewStationId = first != nullptr ? first->id : 0;
+                }
+                encoderMode = EncoderMode::Stations;
+                stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+                Serial.printf("[CONTROL] Folder selected: %s\n",
+                              selectedFolder->name.c_str());
             }
         }
     } else if (event == InterRadioEncoder::Event::ButtonLong) {
-        Serial.println("[CONTROL] Long press: no action assigned");
+        if (encoderMode == EncoderMode::Stations) {
+            encoderMode = EncoderMode::Folders;
+            previewFolderId = stationCatalog.currentFolderId();
+            stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+            Serial.println("[CONTROL] Folder selection opened");
+        } else if (encoderMode == EncoderMode::Folders) {
+            // Cancel folder preview; the persisted current folder is unchanged.
+            encoderMode = EncoderMode::Stations;
+            previewStationId = currentStation() != nullptr &&
+                               currentStation()->folderId == stationCatalog.currentFolderId()
+                                   ? currentStation()->id
+                                   : (stationInFolderAt(stationCatalog.currentFolderId(), 0) != nullptr
+                                          ? stationInFolderAt(stationCatalog.currentFolderId(), 0)->id
+                                          : 0);
+            stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+            Serial.println("[CONTROL] Folder selection cancelled");
+        } else {
+            // The current firmware has no Bluetooth audio implementation yet.
+            Serial.println("[CONTROL] Playback long-press reserved for Bluetooth mode");
+        }
     }
 
-    if (stationSelectionMode &&
+    if (selecting && event != InterRadioEncoder::Event::None) {
+        stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+    }
+
+    if (encoderMode != EncoderMode::Playback &&
         static_cast<int32_t>(now - stationSelectionDeadline) >= 0) {
-        stationSelectionMode = false;
-        previewStationIndex = currentStationIndex;
-        Serial.printf("[CONTROL] Station selection timeout; keeping %s\n",
-                      currentStation().name);
+        encoderMode = EncoderMode::Playback;
+        previewStationId = stationCatalog.currentStationId();
+        previewFolderId = stationCatalog.currentFolderId();
+        stationSelectionDeadline = 0;
+        Serial.println("[CONTROL] Catalog selection timeout; playback unchanged");
     }
 
     if (volumeNeedsSave &&
@@ -1216,18 +1341,58 @@ void serviceEncoderControls() {
     }
 }
 
+void renderCatalogMenu() {
+    String rows[5];
+    uint8_t selectedRow = 0;
+    size_t count = 0;
+    size_t selected = 0;
+    String title;
+    String footer;
+
+    if (encoderMode == EncoderMode::Folders) {
+        count = stationCatalog.folderCount();
+        selected = folderPosition(previewFolderId);
+        title = "Папки";
+        footer = "Коротк.: выбор  Длит.: назад";
+        size_t start = selected >= 5 ? selected - 4 : 0;
+        if (start + 5 > count && count > 5) start = count - 5;
+        for (uint8_t row = 0; row < 5 && start + row < count; ++row) {
+            const auto* folder = stationCatalog.folderAt(start + row);
+            rows[row] = folder != nullptr ? folder->name : "";
+        }
+        selectedRow = static_cast<uint8_t>(selected - start);
+    } else {
+        const uint32_t folderId = stationCatalog.currentFolderId();
+        const auto* folder = currentFolder();
+        count = stationCountInFolder(folderId);
+        selected = stationPosition(previewStationId, folderId);
+        title = String("Станции: ") + (folder != nullptr ? folder->name : "");
+        footer = count == 0 ? "Папка пуста  Длит.: папки"
+                            : "Коротк.: играть  Длит.: папки";
+        size_t start = selected >= 5 ? selected - 4 : 0;
+        if (start + 5 > count && count > 5) start = count - 5;
+        for (uint8_t row = 0; row < 5 && start + row < count; ++row) {
+            const auto* station = stationInFolderAt(folderId, start + row);
+            rows[row] = stationDisplayName(station);
+        }
+        selectedRow = count > 0 ? static_cast<uint8_t>(selected - start) : 0;
+    }
+    InterRadioDisplay::renderSystemMenu(title, rows, 5, selectedRow, footer);
+}
+
 void serviceDisplay() {
     if (!InterRadioDisplay::ready) return;
 
     const uint32_t now = millis();
-    const char* catalogName = currentStation().name;
-    const String stationName =
-        (catalogName != nullptr && catalogName[0] != '\0')
-            ? String(catalogName)
-            : currentStreamStationName;
-    const String stationLine = stationSelectionMode
-                                   ? String("> ") + previewStation().name
-                                   : stationName;
+    if (encoderMode != EncoderMode::Playback) {
+        if (static_cast<int32_t>(now - nextDisplayUpdateAt) >= 0) {
+            nextDisplayUpdateAt = now + 200;
+            renderCatalogMenu();
+        }
+        return;
+    }
+
+    const String stationLine = stationDisplayName(currentStation(), true);
     const String trackLine = currentStreamTitle;
 
     // Partial text-band refresh: 200 ms cadence, without retransmitting the
@@ -1255,7 +1420,9 @@ void serviceDisplay() {
 }
 
 void startRadioStream() {
-    if (audioEngine == nullptr || WiFi.status() != WL_CONNECTED) {
+    const auto* station = currentStation();
+    if (audioEngine == nullptr || WiFi.status() != WL_CONNECTED ||
+        station == nullptr) {
         return;
     }
 
@@ -1263,10 +1430,10 @@ void startRadioStream() {
     currentStreamTitle = "";
     currentStreamStationName = "";
     Serial.printf("[RADIO] Connecting to %s (%s)\n",
-                  currentStation().name, currentStation().url);
+                  stationDisplayName(station).c_str(), station->url.c_str());
     digitalWrite(AMPLIFIER_ENABLE_PIN, HIGH);
 
-    if (audioEngine->connecttohost(currentStation().url)) {
+    if (audioEngine->connecttohost(station->url.c_str())) {
         streamRequested = true;
         Serial.println("[RADIO] Stream request accepted by audio library");
     } else {
@@ -1293,7 +1460,7 @@ void serviceRadio() {
         return;
     }
 
-    if (!streamRequested &&
+    if (!streamRequested && currentStation() != nullptr &&
         static_cast<int32_t>(now - nextStreamAttemptAt) >= 0) {
         startRadioStream();
         if (!streamRequested) {
@@ -1331,11 +1498,13 @@ void setup() {
         if (!stationCatalog.begin(LittleFS)) {
             logEvent("ERROR", "Station catalog could not be loaded; existing catalog left untouched");
         } else {
+            initializeCatalogPlayback();
             logEvent("CATALOG", String("Loaded ") +
                                  String(stationCatalog.folderCount()) +
                                  " folders and " +
                                  String(stationCatalog.stationCount()) +
-                                 " stations");
+                                 " stations; playback station ID=" +
+                                 String(stationCatalog.currentStationId()));
         }
         InterRadioLanguagePacks::begin();
     } else {
