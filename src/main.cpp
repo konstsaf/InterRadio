@@ -724,7 +724,21 @@ void handleStationCatalogAction() {
         }
         nextStreamAttemptAt = millis();
     }
-    if (encoderMode != EncoderMode::Playback) catalogMenuDirty = true;
+    if (encoderMode == EncoderMode::Stations) {
+        const auto* preview = previewStation();
+        if (preview == nullptr ||
+            preview->folderId != stationCatalog.currentFolderId()) {
+            const auto* first =
+                stationInFolderAt(stationCatalog.currentFolderId(), 0);
+            previewStationId = first != nullptr ? first->id : 0;
+        }
+        catalogMenuDirty = true;
+    } else if (encoderMode == EncoderMode::Folders) {
+        if (previewFolder() == nullptr) {
+            previewFolderId = stationCatalog.currentFolderId();
+        }
+        catalogMenuDirty = true;
+    }
     sendStationCatalog();
 }
 
