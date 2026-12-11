@@ -1041,10 +1041,26 @@ void serviceDisplay() {
     if (!InterRadioDisplay::ready) return;
 
     const uint32_t now = millis();
+    const char* catalogName = currentStation().name;
+    const String stationName =
+        (catalogName != nullptr && catalogName[0] != '\0')
+            ? String(catalogName)
+            : currentStreamStationName;
+    const String stationLine = stationSelectionMode
+                                   ? String("> ") + previewStation().name
+                                   : stationName;
+    const String trackLine = currentStreamTitle;
+
+    // Partial text-band refresh: 200 ms cadence, without retransmitting the
+    // status row, clock, volume percentage or volume bar.
+    static uint32_t nextScrollUpdateAt = 0;
+    if (static_cast<int32_t>(now - nextScrollUpdateAt) >= 0) {
+        nextScrollUpdateAt = now + 200;
+        InterRadioDisplay::renderScrollingLines(stationLine, trackLine, now);
+    }
+
     if (static_cast<int32_t>(now - nextDisplayUpdateAt) < 0) return;
-    // Keep OLED refresh infrequent to avoid starving audio playback.
-    // Scroll position remains time-based; only the visible step is coarser.
-    nextDisplayUpdateAt = now + 500;
+    nextDisplayUpdateAt = now + 1000;
 
     const bool connected = WiFi.status() == WL_CONNECTED;
     const String address = setupAPActive
@@ -1054,17 +1070,8 @@ void serviceDisplay() {
     const int8_t rssi = connected ? static_cast<int8_t>(WiFi.RSSI()) : -100;
     const uint8_t batteryPercent = readBatteryPercent();
 
-    const char* catalogName = currentStation().name;
-    const String stationName =
-        (catalogName != nullptr && catalogName[0] != '\0')
-            ? String(catalogName)
-            : currentStreamStationName;
-    const String stationLine = stationSelectionMode
-                                   ? String("> ") + previewStation().name
-                                   : stationName;
-
     InterRadioDisplay::render(address, currentClockText(), batteryPercent,
-                              rssi, connected, stationLine, currentStreamTitle,
+                              rssi, connected, stationLine, trackLine,
                               currentVolume);
 }
 
