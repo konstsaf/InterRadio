@@ -103,6 +103,12 @@ size_t firmwareUploadBytesReceived = 0;
 String firmwareUploadError;
 bool languageUploadAccepted = false;
 String languageUploadError;
+bool catalogUploadAccepted = false;
+String catalogUploadError;
+size_t catalogUploadBytes = 0;
+File catalogUploadFile;
+constexpr size_t MAX_CATALOG_UPLOAD_BYTES = 96 * 1024;
+constexpr char CATALOG_IMPORT_PATH[] = "/stations.import.tmp";
 
 uint8_t currentVolume = DEFAULT_VOLUME;  // User-facing 0..25 scale
 enum class EncoderMode : uint8_t { Playback, Stations, Folders };
@@ -575,6 +581,145 @@ void sendStationCatalog() {
     response.reserve(4096);
     serializeJson(document, response);
     sendJson(200, response);
+}
+
+
+void handleStationCatalogExport() {
+    if (!filesystemReady || !stationCatalog.ready() ||
+        !LittleFS.exists(InterRadioStations::CATALOG_PATH)) {
+        sendJsonError(503, "Каталог радиостанций недоступен.");
+        return;
+    }
+    File file = LittleFS.open(InterRadioStations::CATALOG_PATH, "r");
+    if (!file) {
+        sendJsonError(500, "Не удалось открыть файл каталога.");
+        return;
+    }
+    webServer.sendHeader("Content-Disposition",
+                         "attachment; filename=stations.json");
+    webServer.sendHeader("Cache-Control", "no-store");
+    webServer.streamFile(file, "application/json; charset=utf-8");
+    file.close();
+}
+
+void handleStationCatalogImportStream() {
+    HTTPUpload& upload = webServer.upload();
+    if (upload.status == UPLOAD_FILE_START) {
+        catalogUploadAccepted = false;
+        catalogUploadError = "";
+        catalogUploadBytes = 0;
+        if (!filesystemReady || !stationCatalog.ready()) {
+            catalogUploadError = "Каталог радиостанций недоступен.";
+            return;
+        }
+        LittleFS.remove(CATALOG_IMPORT_PATH);
+        catalogUploadFile = LittleFS.open(CATALOG_IMPORT_PATH, "w");
+        if (!catalogUploadFile) {
+            catalogUploadError = "Не удалось создать временный файл импорта.";
+            return;
+        }
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_WRITE) {
+        if (catalogUploadError.length() > 0) return;
+        if (catalogUploadBytes + upload.currentSize > MAX_CATALOG_UPLOAD_BYTES) {
+            catalogUploadError = "Файл каталога слишком большой (максимум 96 КБ).";
+            catalogUploadFile.close();
+            LittleFS.remove(CATALOG_IMPORT_PATH);
+            return;
+        }
+        const size_t written =
+            catalogUploadFile.write(upload.buf, upload.currentSize);
+        if (written != upload.currentSize) {
+            catalogUploadError = "Ошибка записи временного файла каталога.";
+            catalogUploadFile.close();
+            LittleFS.remove(CATALOG_IMPORT_PATH);
+            return;
+        }
+        catalogUploadBytes += written;
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_END) {
+        if (catalogUploadError.length() > 0) return;
+        catalogUploadFile.flush();
+        catalogUploadFile.close();
+
+        const uint32_t previousStationId = stationCatalog.currentStationId();
+        String previousStationUrl;
+        const auto* previousStation = stationCatalog.findStation(previousStationId);
+        if (previousStation != nullptr) previousStationUrl = previousStation->url;
+
+        if (!stationCatalog.importFromFile(LittleFS, CATALOG_IMPORT_PATH)) {
+            catalogUploadError =
+                "Файл отклонён: JSON повреждён, версия схемы или данные каталога недопустимы. Текущий каталог не изменён.";
+            LittleFS.remove(CATALOG_IMPORT_PATH);
+            logEvent("WARN", "Station catalog import rejected");
+            return;
+        }
+        LittleFS.remove(CATALOG_IMPORT_PATH);
+
+        // Keep the currently playing station if its stable ID still exists.
+        const auto* retainedStation = stationCatalog.findStation(previousStationId);
+        if (previousStationId != 0 && retainedStation != nullptr) {
+            stationCatalog.setCurrentStation(previousStationId);
+        } else {
+            initializeCatalogPlayback();
+        }
+
+        const auto* selectedStation = stationCatalog.findStation(
+            stationCatalog.currentStationId());
+        const bool playbackChanged =
+            selectedStation == nullptr ||
+            selectedStation->id != previousStationId ||
+            selectedStation->url != previousStationUrl;
+        if (playbackChanged) {
+            if (audioEngine != nullptr && streamRequested) audioEngine->stopSong();
+            streamRequested = false;
+            radioStreamReady = false;
+            currentStreamTitle = "";
+            currentStreamStationName = "";
+            digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
+            nextStreamAttemptAt = millis();
+        }
+
+        if (encoderMode == EncoderMode::Stations) {
+            const auto* first = stationInFolderAt(
+                stationCatalog.currentFolderId(), 0);
+            previewStationId = first != nullptr ? first->id : 0;
+            catalogMenuDirty = true;
+        } else if (encoderMode == EncoderMode::Folders) {
+            previewFolderId = stationCatalog.currentFolderId();
+            catalogMenuDirty = true;
+        }
+
+        catalogUploadAccepted = true;
+        logEvent("CATALOG", String("Imported ") +
+                 String(stationCatalog.folderCount()) + " folders and " +
+                 String(stationCatalog.stationCount()) + " stations");
+        return;
+    }
+
+    if (upload.status == UPLOAD_FILE_ABORTED) {
+        catalogUploadFile.close();
+        LittleFS.remove(CATALOG_IMPORT_PATH);
+        catalogUploadAccepted = false;
+        catalogUploadError = "Загрузка файла каталога прервана.";
+        logEvent("WARN", "Station catalog upload aborted");
+    }
+}
+
+void handleStationCatalogImportComplete() {
+    if (!catalogUploadAccepted) {
+        const String reason = catalogUploadError.length() > 0
+                                  ? catalogUploadError
+                                  : String("Не удалось импортировать каталог.");
+        sendJsonError(400, reason);
+        return;
+    }
+    catalogUploadAccepted = false;
+    sendStationCatalog();
 }
 
 void handleStationCatalog() {
@@ -1129,6 +1274,9 @@ void configureWebServer() {
     webServer.on("/", HTTP_GET, handleRoot);
     webServer.on("/api/v1/status", HTTP_GET, handleStatus);
     webServer.on("/api/v1/catalog", HTTP_GET, handleStationCatalog);
+    webServer.on("/api/v1/catalog/export", HTTP_GET, handleStationCatalogExport);
+    webServer.on("/api/v1/catalog/import", HTTP_POST,
+                  handleStationCatalogImportComplete, handleStationCatalogImportStream);
     webServer.on("/api/v1/catalog/action", HTTP_POST, handleStationCatalogAction);
     webServer.on("/api/v1/log", HTTP_GET, handleDiagnosticLog);
     webServer.on("/api/v1/languages", HTTP_GET, handleLanguagePacks);
