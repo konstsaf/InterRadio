@@ -130,10 +130,12 @@ struct ScrollState {
 
 static ScrollState stationScroll;
 static ScrollState trackScroll;
+static ScrollState menuFooterScroll;
 
 inline int16_t scrollOffset(const String& text, uint16_t viewportWidth,
-                            uint32_t now, ScrollState& state) {
-    const uint16_t textWidth = measureLineWidth(text, true);
+                            uint32_t now, ScrollState& state,
+                            bool large = true, bool bold = false) {
+    const uint16_t textWidth = measureLineWidth(text, large, bold);
     if (text != state.previousText) {
         state.previousText = text;
         state.startedAt = now;
@@ -161,14 +163,16 @@ inline int16_t scrollOffset(const String& text, uint16_t viewportWidth,
 }
 
 inline void drawScrollingLine(const String& text, int16_t baseline,
-                              uint32_t now, ScrollState& state) {
+                              uint32_t now, ScrollState& state,
+                              bool large = true, bool bold = false) {
     constexpr int16_t VIEW_LEFT = 2;
     constexpr int16_t VIEW_RIGHT = WIDTH - 2;
     constexpr uint16_t VIEW_WIDTH = VIEW_RIGHT - VIEW_LEFT;
-    const int16_t offset = scrollOffset(text, VIEW_WIDTH, now, state);
+    const int16_t offset =
+        scrollOffset(text, VIEW_WIDTH, now, state, large, bold);
     // Clip horizontally only; font ascent can exceed 10 pixels.
     display.setClipWindow(VIEW_LEFT, 0, VIEW_RIGHT - 1, HEIGHT - 1);
-    drawLine(text, baseline, WIDTH - 2, true, false, offset);
+    drawLine(text, baseline, WIDTH - 2, large, bold, offset);
     display.setMaxClipWindow();
 }
 
@@ -294,6 +298,19 @@ inline void renderScrollingLines(const String& station, const String& track,
     display.updateDisplayArea(0, 4, 16, 2);
 }
 
+inline void renderScrollingMenuFooter(const String& footer,
+                                      uint32_t now) {
+    constexpr int16_t VIEW_LEFT = 2;
+    constexpr int16_t VIEW_RIGHT = WIDTH - 2;
+    display.setDrawColor(0);
+    display.drawBox(0, 55, WIDTH, 9);
+    display.setDrawColor(1);
+    display.setClipWindow(VIEW_LEFT, 55, VIEW_RIGHT - 1, 63);
+    drawScrollingLine(footer, 63, now, menuFooterScroll, false, true);
+    display.setMaxClipWindow();
+    display.updateDisplayArea(0, 6, 16, 1);
+}
+
 inline void renderSystemMenu(const String& title, const String* items,
                              uint8_t itemCount, uint8_t selected,
                              const String& footer = "") {
@@ -318,7 +335,7 @@ inline void renderSystemMenu(const String& title, const String* items,
     if (footer.length() > 0) {
         display.drawBox(0, 55, WIDTH, 9);
         display.setDrawColor(0);
-        drawLine(footer, 63, WIDTH - 2, false, true);
+        drawScrollingMenuFooter(footer, millis());
         display.setDrawColor(1);
     }
     display.sendBuffer();
