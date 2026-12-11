@@ -110,6 +110,7 @@ String languageUploadError;
 uint8_t currentVolume = DEFAULT_VOLUME;  // User-facing 0..25 scale
 enum class EncoderMode : uint8_t { Playback, Stations, Folders };
 EncoderMode encoderMode = EncoderMode::Playback;
+bool catalogMenuDirty = true;
 uint32_t previewStationId = 0;
 uint32_t previewFolderId = 0;
 uint32_t stationSelectionDeadline = 0;
@@ -1221,6 +1222,7 @@ void serviceEncoderControls() {
                               static_cast<unsigned int>(count));
             }
             stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+            catalogMenuDirty = true;
         } else if (encoderMode == EncoderMode::Folders) {
             const size_t count = stationCatalog.folderCount();
             if (count > 0) {
@@ -1233,6 +1235,7 @@ void serviceEncoderControls() {
                 previewFolderId = item != nullptr ? item->id : 0;
             }
             stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+            catalogMenuDirty = true;
         } else {
             const int next = static_cast<int>(currentVolume) + direction;
             const int bounded = next < 0 ? 0 :
@@ -1259,15 +1262,17 @@ void serviceEncoderControls() {
                 previewStationId = first != nullptr ? first->id : 0;
             }
             stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+            catalogMenuDirty = true;
             Serial.println("[CONTROL] Station selection opened");
         } else if (encoderMode == EncoderMode::Stations) {
             const auto* selected = previewStation();
+            const uint32_t previousStationId = stationCatalog.currentStationId();
             if (selected != nullptr && stationCatalog.setCurrentStation(selected->id)) {
                 encoderMode = EncoderMode::Playback;
                 stationSelectionDeadline = 0;
                 Serial.printf("[CONTROL] Station selected: %s\n",
                               stationDisplayName(selected).c_str());
-                if (audioEngine != nullptr) {
+                if (selected->id != previousStationId && audioEngine != nullptr) {
                     audioEngine->stopSong();
                     streamRequested = false;
                     radioStreamReady = false;
@@ -1292,6 +1297,7 @@ void serviceEncoderControls() {
                 }
                 encoderMode = EncoderMode::Stations;
                 stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+                catalogMenuDirty = true;
                 Serial.printf("[CONTROL] Folder selected: %s\n",
                               selectedFolder->name.c_str());
             }
@@ -1301,6 +1307,7 @@ void serviceEncoderControls() {
             encoderMode = EncoderMode::Folders;
             previewFolderId = stationCatalog.currentFolderId();
             stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+            catalogMenuDirty = true;
             Serial.println("[CONTROL] Folder selection opened");
         } else if (encoderMode == EncoderMode::Folders) {
             // Cancel folder preview; the persisted current folder is unchanged.
@@ -1312,6 +1319,7 @@ void serviceEncoderControls() {
                                           ? stationInFolderAt(stationCatalog.currentFolderId(), 0)->id
                                           : 0);
             stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
+            catalogMenuDirty = true;
             Serial.println("[CONTROL] Folder selection cancelled");
         } else {
             // The current firmware has no Bluetooth audio implementation yet.
@@ -1326,6 +1334,7 @@ void serviceEncoderControls() {
     if (encoderMode != EncoderMode::Playback &&
         static_cast<int32_t>(now - stationSelectionDeadline) >= 0) {
         encoderMode = EncoderMode::Playback;
+        catalogMenuDirty = false;
         previewStationId = stationCatalog.currentStationId();
         previewFolderId = stationCatalog.currentFolderId();
         stationSelectionDeadline = 0;
@@ -1385,9 +1394,9 @@ void serviceDisplay() {
 
     const uint32_t now = millis();
     if (encoderMode != EncoderMode::Playback) {
-        if (static_cast<int32_t>(now - nextDisplayUpdateAt) >= 0) {
-            nextDisplayUpdateAt = now + 200;
+        if (catalogMenuDirty) {
             renderCatalogMenu();
+            catalogMenuDirty = false;
         }
         return;
     }
