@@ -173,11 +173,13 @@ size_t stationPosition(uint32_t stationId, uint32_t folderId) {
     return 0;
 }
 
-String stationDisplayName(const InterRadioStations::Station* station,
-                          bool includeStreamMetadata = false) {
+String stationDisplayName(const InterRadioStations::Station* station) {
     if (station == nullptr) return "Нет станций";
-    return InterRadioStations::displayName(
-        *station, includeStreamMetadata ? currentStreamStationName : String());
+    const String metadata =
+        station->id == stationCatalog.currentStationId()
+            ? currentStreamStationName
+            : String();
+    return InterRadioStations::displayName(*station, metadata);
 }
 
 void initializeCatalogPlayback() {
@@ -513,7 +515,7 @@ void handleStatus() {
     json += ",\"apIp\":\"" +
             (setupAPActive ? WiFi.softAPIP().toString() : String("")) + "\"";
     json += ",\"volume\":" + String(static_cast<unsigned int>(currentVolume));
-    json += ",\"station\":\"" + jsonEscape(stationDisplayName(currentStation(), true)) + "\"";
+    json += ",\"station\":\"" + jsonEscape(stationDisplayName(currentStation())) + "\"";
     json += ",\"stationSelection\":";
     json += encoderMode != EncoderMode::Playback ? "true" : "false";
     json += ",\"folderSelection\":";
@@ -1418,7 +1420,7 @@ void serviceDisplay() {
         return;
     }
 
-    const String stationLine = stationDisplayName(currentStation(), true);
+    const String stationLine = stationDisplayName(currentStation());
     const String trackLine = currentStreamTitle;
 
     // Partial text-band refresh: 200 ms cadence, without retransmitting the
