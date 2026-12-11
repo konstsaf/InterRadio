@@ -77,7 +77,7 @@ def validate_pack(pack_dir: Path) -> tuple[str, str, bytes]:
         fail("manifest.json: package_version must be semantic version, e.g. 1.0.0")
 
     strings = read_json(pack_dir / "strings.json")
-    if not 1 <= len(strings) <= 128:
+    if not 1 <= len(strings) <= 256:
         fail("strings.json must contain 1..128 translations")
     for key, value in strings.items():
         if not isinstance(key, str) or not key or not isinstance(value, str):
