@@ -251,10 +251,32 @@ bool loadPackage(const String& locale, Glyph* output, size_t& glyphCount,
 }
 
 const char* builtinText(const char* key) {
+    if (strcmp(key, "oled.network.offline") == 0) return "НЕТ СЕТИ";
     if (strcmp(key, "oled.volume") == 0) return "ГРОМ";
     if (strcmp(key, "oled.connecting") == 0) return "ПОДКЛ.";
     if (strcmp(key, "oled.ap") == 0) return "AP";
     if (strcmp(key, "oled.password") == 0) return "PW";
+    if (strcmp(key, "oled.menu.title") == 0) return "СИСТЕМНОЕ МЕНЮ";
+    if (strcmp(key, "oled.menu.continue") == 0) return "Продолжить";
+    if (strcmp(key, "oled.menu.wifi") == 0) return "Сброс Wi-Fi";
+    if (strcmp(key, "oled.menu.audio") == 0) return "Настройки звука";
+    if (strcmp(key, "oled.menu.factory") == 0) return "Сброс настроек";
+    if (strcmp(key, "oled.menu.restart") == 0) return "Перезагрузка";
+    if (strcmp(key, "oled.menu.hint") == 0) return "Вращай и нажимай";
+    if (strcmp(key, "oled.confirm.wifi") == 0) return "Сбросить Wi-Fi?";
+    if (strcmp(key, "oled.confirm.factory") == 0) return "Сбросить всё?";
+    if (strcmp(key, "oled.confirm.no") == 0) return "Нет";
+    if (strcmp(key, "oled.confirm.yes") == 0) return "Да";
+    if (strcmp(key, "oled.confirm.hint") == 0) return "Нажмите: выбор";
+    if (strcmp(key, "oled.message.rebooting") == 0) return "Перезагрузка...";
+    if (strcmp(key, "oled.message.wifi.cleared") == 0) return "Wi-Fi очищен";
+    if (strcmp(key, "oled.message.audio.reset") == 0) return "Настройки сброшены";
+    if (strcmp(key, "oled.message.factory.reset") == 0) return "Сброс выполнен";
+    if (strcmp(key, "oled.catalog.folders") == 0) return "Папки";
+    if (strcmp(key, "oled.catalog.stations") == 0) return "Станции";
+    if (strcmp(key, "oled.catalog.folder.empty") == 0) return "Папка пуста / Длит.: папки";
+    if (strcmp(key, "oled.catalog.folder.hint") == 0) return "Кор.: выбор / Длит.: назад";
+    if (strcmp(key, "oled.catalog.station.hint") == 0) return "Кор.: выбор / Длит.: папки";
     if (strcmp(key, "language.russian") == 0) return "Русский";
     return key;
 }

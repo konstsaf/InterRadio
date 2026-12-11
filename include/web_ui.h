@@ -26,74 +26,74 @@ label{display:block;font-size:13px;color:var(--muted);margin:15px 0 7px}input{wi
 button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;font-weight:750;padding:12px 17px;border-radius:10px;cursor:pointer}.secondary{background:var(--panel2);border:1px solid #3a506d;color:var(--text);padding:9px 13px;border-radius:10px;cursor:pointer}.primary:disabled,.secondary:disabled{opacity:.5;cursor:wait}
 .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}.hint{font-size:13px;margin-top:12px}.message{margin-top:14px;padding:11px 13px;border-radius:10px;background:#102b29;color:#aaf0dc;font-size:14px;display:none}.message.error{background:#351d29;color:#ffc0c5}
 .network-list{margin-top:12px;display:grid;gap:8px}.network{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:#101a2a;color:var(--text);cursor:pointer}.network:hover{border-color:#6686a8}.network small{color:var(--muted)}
-.volume{display:flex;align-items:center;gap:14px;margin-top:22px}.volume input{padding:0;accent-color:var(--accent)}.volume strong{min-width:48px;text-align:right}
+.volume{display:flex;align-items:center;gap:14px;margin-top:22px}.volume input{padding:0;accent-color:var(--accent)}.volume strong{min-width:48px;text-align:right}.equalizer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}.eq-control label{margin:0 0 8px}.eq-control input{padding:0;accent-color:var(--accent)}.eq-control output{display:block;text-align:center;color:var(--muted);font-size:12px;margin-top:4px}
 .logbox{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto;background:#08111f;border:1px solid var(--line);border-radius:10px;padding:14px;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c8d7e9}.hidden{display:none!important}.full{grid-column:1/-1}.footer{margin-top:20px;text-align:center;font-size:12px;color:#74869f}
 @media(max-width:720px){header{padding:16px}.grid{grid-template-columns:1fr}.card{padding:19px}main{margin-top:18px}.full{grid-column:auto}}
 </style>
 </head>
 <body>
-<header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><select id="header-locale" class="header-language" aria-label="Язык интерфейса"><option value="ru-RU">РУС</option></select></header>
+<header><div class="brand"><div class="logo">♫</div><span>InterRadio</span></div><select id="header-locale" class="header-language" aria-label="Язык интерфейса" data-i18n-aria-label="web.language.select"><option value="ru-RU">РУС</option></select></header>
 <main>
-<div class="tabs"><button class="tab active" data-tab="radio" data-i18n="web.tab.radio">Радио</button><button class="tab" data-tab="stations">Станции</button><button class="tab" data-tab="network" data-i18n="web.tab.network">Wi-Fi и сеть</button><button class="tab" data-tab="firmware" data-i18n="web.tab.firmware">Обновление</button><button class="tab" data-tab="diagnostics" data-i18n="web.tab.diagnostics">Диагностика</button><button class="tab" data-tab="languages" data-i18n="web.tab.languages">Языки</button></div>
+<div class="tabs"><button class="tab active" data-tab="radio" data-i18n="web.tab.radio">Радио</button><button class="tab" data-tab="stations" data-i18n="web.tab.stations">Станции</button><button class="tab" data-tab="settings" data-i18n="web.tab.settings">Настройки</button><button class="tab" data-tab="updates" data-i18n="web.tab.updates">Обновления</button></div>
 <section id="radio" class="grid">
 <div class="card">
-<div class="eyebrow" data-i18n="web.now">Сейчас</div><h1 id="station">InterRadio</h1><p id="track">Подключите устройство к Wi-Fi, чтобы начать воспроизведение.</p>
-<div class="volume"><label for="volume" style="margin:0" data-i18n="web.volume">Громкость</label><input id="volume" type="range" min="0" max="25" step="1" value="12"><strong id="volume-value">48%</strong></div>
-<div class="hint" data-i18n="web.radio.hint">Управление каталогом радиостанций доступно на вкладке «Станции». Выбор станции на устройстве будет подключён следующим этапом.</div>
+<div class="eyebrow" data-i18n="web.now">Сейчас</div><h1 id="station">InterRadio</h1><p id="track" data-i18n="web.track.starting">Ожидаем начало воспроизведения…</p>
+<div class="volume"><label for="volume" style="margin:0" data-i18n="web.volume">Громкость</label><input id="volume" type="range" min="0" max="25" step="1" value="12"><strong id="volume-value">48%</strong></div><div class="eyebrow" style="margin:20px 0 0" data-i18n="web.equalizer">Эквалайзер</div><div class="equalizer"><div class="eq-control"><label for="eq-bass" data-i18n="web.equalizer.bass">Низкие</label><input id="eq-bass" type="range" min="-12" max="12" step="1" value="0"><output id="eq-bass-value">0 дБ</output></div><div class="eq-control"><label for="eq-mid" data-i18n="web.equalizer.mid">Средние</label><input id="eq-mid" type="range" min="-12" max="12" step="1" value="0"><output id="eq-mid-value">0 дБ</output></div><div class="eq-control"><label for="eq-treble" data-i18n="web.equalizer.treble">Высокие</label><input id="eq-treble" type="range" min="-12" max="12" step="1" value="0"><output id="eq-treble-value">0 дБ</output></div></div>
+<div class="hint" data-i18n="web.radio.hint">Управление каталогом радиостанций доступно на вкладке «Станции».</div>
 </div>
 <div class="card"><h2 data-i18n="web.device.state">Состояние устройства</h2>
-<div class="statrow"><span data-i18n="web.wifi">Wi-Fi</span><span class="value" id="wifi-state">Проверка…</span></div>
+<div class="statrow"><span data-i18n="web.wifi">Wi-Fi</span><span class="value" id="wifi-state" data-i18n="web.checking">Проверка…</span></div>
 <div class="statrow"><span data-i18n="web.network">Сеть</span><span class="value" id="wifi-ssid">—</span></div>
 <div class="statrow"><span data-i18n="web.ip">IP-адрес</span><span class="value" id="wifi-ip">—</span></div>
 <div class="statrow"><span data-i18n="web.signal">Уровень сигнала</span><span class="value" id="wifi-rssi">—</span></div>
 <div class="statrow"><span data-i18n="web.access.point">Точка настройки</span><span class="value" id="ap-state">—</span></div>
-<button class="secondary" style="margin-top:15px" onclick="showTab('network')" data-i18n="web.configure.wifi">Настроить Wi-Fi</button>
+<button class="secondary" style="margin-top:15px" onclick="showTab('settings')" data-i18n="web.configure.wifi">Настроить Wi-Fi</button>
 </div>
 </section>
 <section id="stations" class="grid hidden">
 <div class="card full">
-<div class="eyebrow">Библиотека</div><h1>Каталог радиостанций</h1>
-<p>Создавайте папки, добавляйте станции и задавайте порядок воспроизведения. Пустое название станции автоматически заменяется названием из потока, а при его отсутствии — URL.</p>
+<div class="eyebrow" data-i18n="web.catalog.library">Библиотека</div><h1 data-i18n="web.catalog.title">Каталог радиостанций</h1>
+<p data-i18n="web.catalog.intro">Создавайте папки, добавляйте станции и задавайте порядок воспроизведения. Пустое название станции автоматически заменяется названием из потока, а при его отсутствии — URL.</p>
 <div class="card" style="margin:16px 0;background:var(--panel2)">
-<h2>Файл каталога</h2>
-<p class="hint">Сохраните весь список в JSON, отредактируйте его на компьютере и загрузите обратно. Импорт полностью заменяет каталог только после проверки файла.</p>
+<h2 data-i18n="web.catalog.file">Файл каталога</h2>
+<p class="hint" data-i18n="web.catalog.file.hint">Сохраните весь список в JSON, отредактируйте его на компьютере и загрузите обратно. Импорт полностью заменяет каталог только после проверки файла.</p>
 <div class="actions">
-<a class="button secondary" href="/api/v1/catalog/export" style="display:inline-flex;align-items:center;text-decoration:none">Скачать stations.json</a>
+<a class="button secondary" href="/api/v1/catalog/export" style="display:inline-flex;align-items:center;text-decoration:none" data-i18n="web.catalog.export">Скачать stations.json</a>
 <form id="catalog-import-form" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <input id="catalog-import-file" type="file" accept=".json,application/json" required style="max-width:260px">
-<button class="primary" type="submit" id="catalog-import-button">Загрузить каталог</button>
+<button class="primary" type="submit" id="catalog-import-button" data-i18n="web.catalog.import">Загрузить каталог</button>
 </form>
 </div>
 <div id="catalog-import-message" class="message" role="status"></div>
 </div>
 <div class="grid" style="margin-top:18px">
 <div>
-<h2>Папки</h2>
+<h2 data-i18n="web.catalog.folders">Папки</h2>
 <form id="catalog-folder-form">
-<label for="catalog-folder-name">Новая папка</label>
-<input id="catalog-folder-name" maxlength="48" required placeholder="Например, Джаз">
-<div class="actions"><button class="primary" type="submit" id="catalog-folder-add">Создать папку</button></div>
+<label for="catalog-folder-name" data-i18n="web.catalog.folder.new">Новая папка</label>
+<input id="catalog-folder-name" maxlength="48" required placeholder="Например, Джаз" data-i18n-placeholder="web.catalog.folder.placeholder">
+<div class="actions"><button class="primary" type="submit" id="catalog-folder-add" data-i18n="web.catalog.folder.create">Создать папку</button></div>
 </form>
 <div id="catalog-folders" class="network-list"></div>
 </div>
 <div>
-<h2>Добавить станцию</h2>
+<h2 data-i18n="web.catalog.station.add.title">Добавить станцию</h2>
 <form id="catalog-station-form">
-<label for="catalog-station-folder">Папка</label><select id="catalog-station-folder" required></select>
-<label for="catalog-station-name">Название (необязательно)</label><input id="catalog-station-name" maxlength="96" placeholder="Из метаданных потока">
-<label for="catalog-station-url">URL потока</label><input id="catalog-station-url" type="url" maxlength="512" required placeholder="https://example.com/radio.mp3">
-<div class="actions"><button class="primary" type="submit" id="catalog-station-add">Добавить станцию</button></div>
+<label for="catalog-station-folder" data-i18n="web.catalog.folder">Папка</label><select id="catalog-station-folder" required></select>
+<label for="catalog-station-name" data-i18n="web.catalog.station.name">Название (необязательно)</label><input id="catalog-station-name" maxlength="96" placeholder="Из метаданных потока" data-i18n-placeholder="web.catalog.station.name.placeholder">
+<label for="catalog-station-url" data-i18n="web.catalog.station.url">URL потока</label><input id="catalog-station-url" type="url" maxlength="512" required placeholder="https://example.com/radio.mp3">
+<div class="actions"><button class="primary" type="submit" id="catalog-station-add" data-i18n="web.catalog.station.add">Добавить станцию</button></div>
 </form>
 </div>
 </div>
 <div id="catalog-message" class="message" role="status"></div>
 </div>
 <div class="card full">
-<h2>Станции по папкам</h2>
-<div id="catalog-stations" class="network-list"><p>Загрузка каталога…</p></div>
+<h2 data-i18n="web.catalog.station.list">Станции по папкам</h2>
+<div id="catalog-stations" class="network-list"><p data-i18n="web.catalog.loading">Загрузка каталога…</p></div>
 </div>
 </section>
-<section id="network" class="grid hidden">
+<section id="settings" class="grid hidden">
 <div class="card">
 <div class="eyebrow" data-i18n="web.network.connect">Подключение к сети</div><h1 data-i18n="web.wifi.setup">Настройка Wi-Fi</h1><p data-i18n="web.wifi.instructions">Выберите домашнюю сеть и введите пароль. После успешного подключения параметры сохранятся в памяти устройства.</p>
 <div class="actions"><button class="secondary" id="scan" onclick="scanNetworks()" data-i18n="web.scan">Найти сети</button><span class="hint" id="scan-state" data-i18n="web.scan.waiting">Список сетей ещё не загружен.</span></div>
@@ -113,31 +113,38 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <p class="hint" data-i18n="web.ap.hint">Если домашняя сеть недоступна, InterRadio поднимает собственную точку доступа. Подключитесь к ней и откройте адрес <b>192.168.4.1</b>. Интерфейс предназначен для локальной сети: не публикуйте его в интернете и не настраивайте перенаправление порта 80.</p>
 </div>
 <div class="card full">
-<h2>Часы и часовой пояс</h2>
-<p>Время синхронизируется через NTP при подключении к Wi-Fi. Укажите часовой пояс в формате POSIX TZ; настройка сохраняется в памяти устройства.</p>
+<h2 data-i18n="web.time.title">Часы и часовой пояс</h2>
+<p data-i18n="web.time.intro">Время синхронизируется через NTP при подключении к Wi-Fi. Укажите часовой пояс в формате POSIX TZ; настройка сохраняется в памяти устройства.</p>
 <form id="timezone-form">
-<label for="timezone-preset">Выберите часовой пояс</label>
-<select id="timezone-preset" aria-label="Предустановленный часовой пояс">
-<option value="UTC0">UTC</option>
-<option value="EST5EDT,M3.2.0/2,M11.1.0/2">Торонто / Нью-Йорк</option>
-<option value="CST6CDT,M3.2.0/2,M11.1.0/2">Чикаго</option>
-<option value="MST7MDT,M3.2.0/2,M11.1.0/2">Денвер</option>
-<option value="PST8PDT,M3.2.0/2,M11.1.0/2">Ванкувер / Лос-Анджелес</option>
-<option value="GMT0BST,M3.5.0/1,M10.5.0/2">Лондон</option>
-<option value="CET-1CEST,M3.5.0,M10.5.0/3">Берлин / Центральная Европа</option>
-<option value="MSK-3">Москва</option>
-<option value="JST-9">Токио</option>
-<option value="custom">Другой (POSIX TZ)</option>
+<label for="timezone-preset" data-i18n="web.time.preset">Выберите часовой пояс</label>
+<select id="timezone-preset" aria-label="Предустановленный часовой пояс" data-i18n-aria-label="web.time.preset">
+<option value="UTC0" data-i18n="web.time.utc">UTC</option>
+<option value="EST5EDT,M3.2.0/2,M11.1.0/2" data-i18n="web.time.toronto">Торонто / Нью-Йорк</option>
+<option value="CST6CDT,M3.2.0/2,M11.1.0/2" data-i18n="web.time.chicago">Чикаго</option>
+<option value="MST7MDT,M3.2.0/2,M11.1.0/2" data-i18n="web.time.denver">Денвер</option>
+<option value="PST8PDT,M3.2.0/2,M11.1.0/2" data-i18n="web.time.vancouver">Ванкувер / Лос-Анджелес</option>
+<option value="GMT0BST,M3.5.0/1,M10.5.0/2" data-i18n="web.time.london">Лондон</option>
+<option value="CET-1CEST,M3.5.0,M10.5.0/3" data-i18n="web.time.berlin">Берлин / Центральная Европа</option>
+<option value="MSK-3" data-i18n="web.time.moscow">Москва</option>
+<option value="JST-9" data-i18n="web.time.tokyo">Токио</option>
+<option value="custom" data-i18n="web.time.custom">Другой (POSIX TZ)</option>
 </select>
-<label for="timezone">Правило часового пояса (для режима «Другой»)</label>
+<label for="timezone" data-i18n="web.time.rule">Правило часового пояса (для режима «Другой»)</label>
 <input id="timezone" name="timezone" maxlength="48" required value="UTC0" autocomplete="off" spellcheck="false" placeholder="EST5EDT,M3.2.0/2,M11.1.0/2">
-<p class="hint">Примеры: UTC — <code>UTC0</code>; Торонто — <code>EST5EDT,M3.2.0/2,M11.1.0/2</code>; Москва — <code>MSK-3</code>; Лондон — <code>GMT0BST,M3.5.0/1,M10.5.0/2</code>.</p>
-<div class="actions"><button class="primary" id="timezone-save" type="submit">Сохранить часовой пояс</button><span class="hint" id="timezone-state">Текущее значение загружается…</span></div>
+<p class="hint" data-i18n="web.time.examples">Примеры: UTC — <code>UTC0</code>; Торонто — <code>EST5EDT,M3.2.0/2,M11.1.0/2</code>; Москва — <code>MSK-3</code>; Лондон — <code>GMT0BST,M3.5.0/1,M10.5.0/2</code>.</p>
+<div class="actions"><button class="primary" id="timezone-save" type="submit" data-i18n="web.time.save">Сохранить часовой пояс</button><span class="hint" id="timezone-state" data-i18n="web.time.loading">Текущее значение загружается…</span></div>
 <div id="timezone-message" class="message" role="status"></div>
 </form>
 </div>
+<div class="card full">
+<div class="eyebrow" data-i18n="web.service">Сервис устройства</div><h1 data-i18n="web.diagnostics.title">Журнал диагностики</h1>
+<p data-i18n="web.diagnostics.instructions">Последние события с момента включения устройства. Журнал хранится в оперативной памяти и доступен без USB/Serial. Обновление выполняется автоматически.</p>
+<div class="statrow"><span data-i18n="web.filesystem">LittleFS</span><span class="value" id="fs-state" data-i18n="web.checking">Проверка…</span></div>
+<div class="actions"><button class="secondary" id="log-refresh" type="button" data-i18n="web.refresh">Обновить</button><label style="display:flex;align-items:center;gap:8px;margin:0"><input id="log-auto" type="checkbox" checked style="width:auto"> <span data-i18n="web.auto.refresh">Автообновление</span></label></div>
+<pre id="diagnostic-log" class="logbox" aria-live="polite" data-i18n="web.log.waiting">Ожидание журнала…</pre>
+</div>
 </section>
-<section id="firmware" class="grid hidden">
+<section id="updates" class="grid hidden">
 <div class="card full">
 <div class="eyebrow" data-i18n="web.maintenance">Обслуживание устройства</div><h1 data-i18n="web.firmware.update">Обновление прошивки</h1>
 <p data-i18n="web.firmware.instructions">Выберите готовый бинарный файл <b>firmware.bin</b>, собранный PlatformIO для InterRadio / ESP32-S3-N16R8. Повторная компиляция не требуется: устройство запишет переданный файл в неактивный OTA-раздел и перезагрузится.</p>
@@ -152,19 +159,8 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 </div>
 <div class="card full">
 <h2 data-i18n="web.firmware.where">Где найти файл</h2>
-<p data-i18n="web.firmware.path">После успешной сборки PlatformIO файл находится в проекте: <code>.pio/build/esp32s3_devkitc1/firmware.bin</code>. Сохраните его на компьютере — этот же файл можно устанавливать повторно без новой сборки.</p>
+<p data-i18n="web.firmware.path">Исходный код проекта и инструкции доступны в <a href="https://github.com/konstsaf/InterRadio" target="_blank" rel="noopener noreferrer">репозитории InterRadio</a>. После сборки PlatformIO файл прошивки находится в проекте: <code>.pio/build/esp32s3_devkitc1/firmware.bin</code>.</p>
 </div>
-</section>
-<section id="diagnostics" class="grid hidden">
-<div class="card full">
-<div class="eyebrow" data-i18n="web.service">Сервис устройства</div><h1 data-i18n="web.diagnostics.title">Журнал диагностики</h1>
-<p data-i18n="web.diagnostics.instructions">Последние события с момента включения устройства. Журнал хранится в оперативной памяти и доступен без USB/Serial. Обновление выполняется автоматически.</p>
-<div class="statrow"><span data-i18n="web.filesystem">LittleFS</span><span class="value" id="fs-state">Проверка…</span></div>
-<div class="actions"><button class="secondary" id="log-refresh" type="button" data-i18n="web.refresh">Обновить</button><label style="display:flex;align-items:center;gap:8px;margin:0"><input id="log-auto" type="checkbox" checked style="width:auto"> <span data-i18n="web.auto.refresh">Автообновление</span></label></div>
-<pre id="diagnostic-log" class="logbox" aria-live="polite" data-i18n="web.log.waiting">Ожидание журнала…</pre>
-</div>
-</section>
-<section id="languages" class="grid hidden">
 <div class="card full">
 <div class="eyebrow" data-i18n="web.localization">Локализация</div><h1 data-i18n="web.languages.title">Языковые пакеты</h1>
 <p data-i18n="web.languages.instructions">Установите ZIP-пакет языка с компьютера. Установка работает локально, без интернета, и не прерывает воспроизведение радио.</p>
@@ -185,11 +181,13 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div class="statrow"><span data-i18n="web.state">Состояние</span><span class="value" id="language-install-state">Ожидание</span></div>
 </div>
 </section>
-<div class="footer" data-i18n="web.footer">InterRadio · локальный интерфейс устройства · не требует облачного сервиса</div>
+
+
+<div class="footer">InterRadio · <a href="https://github.com/konstsaf/InterRadio/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GNU GPL v3.0</a> · <a href="https://github.com/konstsaf/InterRadio" target="_blank" rel="noopener noreferrer" data-i18n="web.footer.repository">Репозиторий</a></div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['radio','stations','network','firmware','diagnostics','languages'].forEach(id=>$(id).classList.toggle('hidden',name!==id));if(name==='stations')refreshCatalog();if(name==='network')refreshStatus();if(name==='diagnostics')refreshLog();if(name==='languages')refreshLanguageStatus()}
+function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['radio','stations','settings','updates'].forEach(id=>$(id).classList.toggle('hidden',name!==id));if(name==='stations')refreshCatalog();if(name==='settings'){refreshStatus();refreshLog()}if(name==='updates')refreshLanguageStatus()}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
 function message(text,error=false){const el=$('wifi-message');el.textContent=text;el.className='message'+(error?' error':'');el.style.display='block'}
 let activeTranslations={};
@@ -197,12 +195,23 @@ function tr(key,fallback=''){return activeTranslations[key]||fallback}
 function setLocalizedContent(el,value){
  const template=document.createElement('template');
  template.innerHTML=value;
- const allowedTags=new Set(['B','STRONG','EM','CODE','BR']);
+ const allowedTags=new Set(['B','STRONG','EM','CODE','BR','A']);
  const sanitize=node=>{
   Array.from(node.childNodes).forEach(child=>{
    if(child.nodeType===Node.ELEMENT_NODE){
     if(!allowedTags.has(child.tagName)){
      child.replaceWith(document.createTextNode(child.textContent));
+    }else if(child.tagName==='A'){
+     const href=child.getAttribute('href')||'';
+     if(!href.startsWith('https://github.com/konstsaf/InterRadio')){
+      child.replaceWith(document.createTextNode(child.textContent));
+     }else{
+      Array.from(child.attributes).forEach(attribute=>child.removeAttribute(attribute.name));
+      child.setAttribute('href',href);
+      child.setAttribute('target','_blank');
+      child.setAttribute('rel','noopener noreferrer');
+      sanitize(child);
+     }
     }else{
      Array.from(child.attributes).forEach(attribute=>child.removeAttribute(attribute.name));
      sanitize(child);
@@ -217,6 +226,7 @@ function setLocalizedContent(el,value){
 }
 const localizationDefaults=new WeakMap();
 const placeholderDefaults=new WeakMap();
+const ariaLabelDefaults=new WeakMap();
 function applyLocalization(data){
  activeTranslations=data.translations||{};
  document.documentElement.lang=data.locale||'ru-RU';
@@ -227,12 +237,18 @@ function applyLocalization(data){
   const value=activeTranslations[el.dataset.i18n];
   setLocalizedContent(el,value!==undefined?value:localizationDefaults.get(el));
  });
+ document.querySelectorAll('[data-i18n-aria-label]').forEach(el=>{
+  if(!ariaLabelDefaults.has(el))ariaLabelDefaults.set(el,el.getAttribute('aria-label')||'');
+  const value=activeTranslations[el.dataset.i18nAriaLabel];
+  el.setAttribute('aria-label',value!==undefined?value:ariaLabelDefaults.get(el));
+ });
  document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{
   if(!placeholderDefaults.has(el))placeholderDefaults.set(el,el.placeholder);
   const value=activeTranslations[el.dataset.i18nPlaceholder];
   el.placeholder=value!==undefined?value:placeholderDefaults.get(el);
  });
  $('locale-current').textContent=tr('web.language.active.value','Активен: ')+data.displayName;
+ document.querySelectorAll('.eq-control output').forEach(el=>{const id=el.id.replace('-value','');const input=$(id);if(input)el.textContent=input.value+' '+tr('web.unit.db','дБ')});
  const select=$('header-locale');
  if(select&&Array.from(select.options).some(option=>option.value===data.locale))
   select.value=data.locale;
@@ -300,6 +316,7 @@ $('header-locale').addEventListener('change',async()=>{
   const localization=await api('/api/v1/languages/select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({locale:requestedLocale})});
   applyLocalization(localization);
   await Promise.all([refreshStatus(),refreshLog()]);
+  if(!$('stations').classList.contains('hidden'))await refreshCatalog();
   $('locale-message').textContent=tr('web.language.changed','Язык интерфейса и экрана изменён.');
   $('locale-message').className='message';$('locale-message').style.display='block';
  }catch(e){
@@ -315,9 +332,9 @@ $('language-form').addEventListener('submit',e=>{
  const form=new FormData();form.append('language',file,file.name);
  button.disabled=true;progress.style.display='block';progress.value=0;
  output.textContent=tr('web.language.uploading','Передача ZIP-пакета…');output.className='message';output.style.display='block';
- $('language-state').textContent='Загрузка…';
+ $('language-state').textContent=tr('web.language.uploading.status','Загрузка…');
  const xhr=new XMLHttpRequest();xhr.open('POST','/api/v1/languages/upload');xhr.timeout=120000;
- xhr.upload.onprogress=e=>{if(e.lengthComputable){progress.value=Math.round(e.loaded*100/e.total);$('language-state').textContent='Передано '+progress.value+'%'}};
+ xhr.upload.onprogress=e=>{if(e.lengthComputable){progress.value=Math.round(e.loaded*100/e.total);$('language-state').textContent=tr('web.upload.progress','Передано ')+progress.value+'%'}};
  xhr.onload=async()=>{
   let result={};try{result=JSON.parse(xhr.responseText)}catch(_){}
   if(xhr.status===202&&result.accepted){
@@ -328,12 +345,12 @@ $('language-form').addEventListener('submit',e=>{
     attempts++;const s=await refreshLanguageStatus();
     if(s&&(s.state==='installed'||s.state==='failed')){
      clearInterval(timer);button.disabled=false;
-     if(s.state==='installed'){progress.value=100;$('language-state').textContent=tr('web.language.done','Установка завершена');output.className='message'}
+     if(s.state==='installed'){progress.value=100;$('language-state').textContent=tr('web.language.done',tr('web.install.done','Установка завершена'));output.className='message'}
      else{$('language-state').textContent=tr('web.language.rejected','Пакет отклонён');output.className='message error'}
-    }else if(attempts>180){clearInterval(timer);button.disabled=false;$('language-state').textContent='Проверка продолжается или прервана';}
+    }else if(attempts>180){clearInterval(timer);button.disabled=false;$('language-state').textContent=tr('web.language.upload.progress.check','Проверка продолжается или прервана');}
    },700);
   }else{
-   output.textContent=result.error||('Ошибка загрузки (HTTP '+xhr.status+').');output.className='message error';button.disabled=false;$('language-state').textContent=tr('web.retry','Можно повторить попытку');
+   output.textContent=result.error||(tr('web.upload.error','Ошибка загрузки (HTTP ')+xhr.status+tr('web.upload.error.suffix',').'));output.className='message error';button.disabled=false;$('language-state').textContent=tr('web.retry','Можно повторить попытку');
   }
  };
  xhr.onerror=()=>{output.textContent=tr('web.language.connection.error','Соединение прервано. Проверьте состояние устройства и журнал диагностики.');output.className='message error';button.disabled=false};
@@ -364,86 +381,86 @@ function renderCatalog(data){
   const actions=document.createElement('span');actions.className='actions';actions.style.margin='0';
   actions.append(catalogButton('↑',async()=>runCatalogAction({action:'reorderFolder',id:folder.id,direction:'up'})),
                  catalogButton('↓',async()=>runCatalogAction({action:'reorderFolder',id:folder.id,direction:'down'})),
-                 catalogButton('Переименовать',async()=>{
-                   const name=prompt('Новое название папки:',folder.name);if(name===null)return;
+                 catalogButton(tr('web.catalog.rename','Переименовать'),async()=>{
+                   const name=prompt(tr('web.catalog.folder.rename.prompt','Новое название папки:'),folder.name);if(name===null)return;
                    await runCatalogAction({action:'renameFolder',id:folder.id,name});
                  }));
-  actions.append(catalogButton('Удалить',async()=>deleteCatalogFolder(folder), 'secondary'));
+  actions.append(catalogButton(tr('web.delete','Удалить'),async()=>deleteCatalogFolder(folder), 'secondary'));
   row.append(title,actions);folderList.append(row);
   const heading=document.createElement('h3');heading.textContent=folder.name+' ('+folder.stationCount+')';heading.style.margin='18px 0 4px';
   stationList.append(heading);
   const stations=data.stations.filter(item=>item.folderId===folder.id);
-  if(!stations.length){const empty=document.createElement('p');empty.textContent='В этой папке пока нет станций.';stationList.append(empty)}
+  if(!stations.length){const empty=document.createElement('p');empty.textContent=tr('web.catalog.folder.empty','В этой папке пока нет станций.');stationList.append(empty)}
   stations.forEach((station)=>{
    const stationRow=document.createElement('div');stationRow.className='network';stationRow.style.flexWrap='wrap';
    const info=document.createElement('span');info.style.minWidth='180px';info.style.flex='1';
-   const name=document.createElement('strong');name.textContent=station.name||'Название из потока / URL';
+   const name=document.createElement('strong');name.textContent=station.name||tr('web.catalog.station.name.fallback','Название из потока / URL');
    const url=document.createElement('small');url.textContent=station.url;url.style.display='block';url.style.overflowWrap='anywhere';
    info.append(name,url);
    const actions=document.createElement('span');actions.className='actions';actions.style.margin='0';
    actions.append(catalogButton('↑',()=>runCatalogAction({action:'reorderStation',id:station.id,direction:'up'})),
                   catalogButton('↓',()=>runCatalogAction({action:'reorderStation',id:station.id,direction:'down'})),
-                  catalogButton('Изменить',async()=>{
-                    const nameValue=prompt('Название станции (пустое — брать из потока):',station.name);if(nameValue===null)return;
-                    const urlValue=prompt('URL потока:',station.url);if(urlValue===null)return;
+                  catalogButton(tr('web.edit','Изменить'),async()=>{
+                    const nameValue=prompt(tr('web.catalog.station.rename.prompt','Название станции (пустое — брать из потока):'),station.name);if(nameValue===null)return;
+                    const urlValue=prompt(tr('web.catalog.station.url.prompt','URL потока:'),station.url);if(urlValue===null)return;
                     await runCatalogAction({action:'updateStation',id:station.id,name:nameValue,url:urlValue});
                   }));
-   actions.append(catalogButton('Переместить',async()=>{
+   actions.append(catalogButton(tr('web.move','Переместить'),async()=>{
     const choices=data.folders.filter(item=>item.id!==station.folderId).map(item=>item.id+': '+item.name).join('\n');
-    if(!choices){alert('Нет другой папки для перемещения.');return}
-    const target=prompt('Введите ID папки назначения:\n'+choices);if(target===null)return;
+    if(!choices){alert(tr('web.catalog.move.none','Нет другой папки для перемещения.'));return}
+    const target=prompt(tr('web.catalog.folder.move.id','Введите ID папки назначения:\n')+choices);if(target===null)return;
     await runCatalogAction({action:'moveStation',id:station.id,folderId:target});
    }));
-   actions.append(catalogButton('Удалить',async()=>{
-    if(confirm('Удалить станцию «'+(station.name||station.url)+'»?'))await runCatalogAction({action:'deleteStation',id:station.id});
+   actions.append(catalogButton(tr('web.delete','Удалить'),async()=>{
+    if(confirm(tr('web.catalog.station.delete.confirm','Удалить станцию «')+(station.name||station.url)+'»?'))await runCatalogAction({action:'deleteStation',id:station.id});
    }));
    stationRow.append(info,actions);stationList.append(stationRow);
   });
  });
- if(data.folders.length===0){folderList.textContent='Папок нет';select.disabled=true}
+ if(data.folders.length===0){folderList.textContent=tr('web.catalog.folder.none','Папок нет');select.disabled=true}
  else{select.disabled=false}
 }
 async function runCatalogAction(values){
- try{await catalogAction(values);catalogMessage('Каталог сохранён.');return true}
+ try{await catalogAction(values);catalogMessage(tr('web.catalog.saved','Каталог сохранён.'));return true}
  catch(e){catalogMessage(e.message,true);return false}
 }
 async function deleteCatalogFolder(folder){
- if(!confirm('Удалить папку «'+folder.name+'»? Сначала выберите, что сделать с её станциями.'))return;
- const choice=prompt('Действие со станциями:\n1 — перенести в существующую папку\n2 — создать новую папку и перенести\n3 — удалить станции вместе с папкой');
+ if(!confirm(tr('web.catalog.folder.delete.confirm','Удалить папку «')+folder.name+tr('web.catalog.folder.delete.suffix','»? Сначала выберите, что сделать с её станциями.')))return;
+ const choice=prompt(tr('web.catalog.folder.delete.prompt','Действие со станциями:\n1 — перенести в существующую папку\n2 — создать новую папку и перенести\n3 — удалить станции вместе с папкой'));
  if(choice===null)return;
  let values={action:'deleteFolder',id:folder.id};
  if(choice==='1'){
   const choices=stationCatalogData.folders.filter(item=>item.id!==folder.id).map(item=>item.id+': '+item.name).join('\n');
-  const target=prompt('Введите ID папки назначения:\n'+choices);if(target===null)return;
+  const target=prompt(tr('web.catalog.folder.move.id','Введите ID папки назначения:\\n')+choices);if(target===null)return;
   values.disposition='move';values.targetFolderId=target;
  }else if(choice==='2'){
-  const name=prompt('Название новой папки:');if(name===null)return;
+  const name=prompt(tr('web.catalog.folder.new.prompt','Название новой папки:'));if(name===null)return;
   values.disposition='new';values.newFolderName=name;
  }else if(choice==='3'){
-  if(!confirm('Подтвердите удаление всех станций из папки «'+folder.name+'».'))return;
+  if(!confirm(tr('web.catalog.folder.delete.all.confirm','Подтвердите удаление всех станций из папки «')+folder.name+'».'))return;
   values.disposition='delete';
  }else return;
  await runCatalogAction(values);
 }
 async function refreshCatalog(){
  try{renderCatalog(await api('/api/v1/catalog'))}
- catch(e){catalogMessage(e.message,true);$('catalog-stations').textContent='Не удалось загрузить каталог.'}
+ catch(e){catalogMessage(e.message,true);$('catalog-stations').textContent=tr('web.catalog.load.error','Не удалось загрузить каталог.')}
 }
 $('catalog-import-form').addEventListener('submit',async e=>{
  e.preventDefault();
  const file=$('catalog-import-file').files[0];
  if(!file)return;
- if(file.size>96*1024){catalogMessage('Файл слишком большой (максимум 96 КБ).',true);return}
- if(!confirm('Импорт полностью заменит текущий каталог. Продолжить?'))return;
+ if(file.size>96*1024){catalogMessage(tr('web.catalog.import.too.large','Файл слишком большой (максимум 96 КБ).'),true);return}
+ if(!confirm(tr('web.catalog.import.confirm','Импорт полностью заменит текущий каталог. Продолжить?')))return;
  const button=$('catalog-import-button'),status=$('catalog-import-message');
- button.disabled=true;status.textContent='Загрузка и проверка файла…';status.className='message';status.style.display='block';
+ button.disabled=true;status.textContent=tr('web.catalog.import.processing','Загрузка и проверка файла…');status.className='message';status.style.display='block';
  try{
   const form=new FormData();form.append('file',file,file.name);
   const response=await fetch('/api/v1/catalog/import',{method:'POST',body:form,cache:'no-store'});
   const data=await response.json();
-  if(!response.ok)throw new Error(data.error||'Не удалось импортировать каталог.');
+  if(!response.ok)throw new Error(data.error||tr('web.catalog.import.error','Не удалось импортировать каталог.'));
   renderCatalog(data);
-  status.textContent='Каталог загружен: '+data.folders.length+' папок, '+data.stations.length+' станций.';
+  status.textContent=tr('web.catalog.import.done','Каталог загружен: ')+data.folders.length+tr('web.catalog.import.folders',' папок, ')+data.stations.length+tr('web.catalog.import.stations',' станций.');
   $('catalog-import-file').value='';
  }catch(error){
   status.textContent=error.message;status.className='message error';
@@ -456,7 +473,7 @@ $('catalog-folder-form').addEventListener('submit',async e=>{
 $('catalog-station-form').addEventListener('submit',async e=>{
  e.preventDefault();
  const folderId=$('catalog-station-folder').value;
- if(!folderId){catalogMessage('Сначала создайте папку.',true);return}
+ if(!folderId){catalogMessage(tr('web.catalog.folder.create.first','Сначала создайте папку.'),true);return}
  if(await runCatalogAction({action:'addStation',folderId,name:$('catalog-station-name').value,url:$('catalog-station-url').value.trim()})){
   $('catalog-station-name').value='';$('catalog-station-url').value='';
  }
@@ -466,7 +483,9 @@ async function refreshStatus(){
   const s=await api('/api/v1/status'),connected=s.connected;
   if(document.activeElement!==$('volume')){$('volume').value=s.volume;$('volume-value').textContent=(s.volume*4)+'%'}
   $('station').textContent=s.station||'InterRadio';
-  $('track').textContent=s.folderSelection?'Выбор папки: вращайте энкодер, короткое нажатие откроет её станции.':(s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?tr('web.track.playing','Запрос радиопотока отправлен. Ожидаем аудиоданные.'):tr('web.track.starting','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.')));
+  const eq=s.equalizer||{bass:0,mid:0,treble:0};
+  [['bass','eq-bass'],['mid','eq-mid'],['treble','eq-treble']].forEach(([key,id])=>{if(document.activeElement!==$(id))$(id).value=eq[key]||0;$(id+'-value').textContent=(Number($(id).value)>0?'+':'')+$(id).value+' '+tr('web.unit.db','дБ')});
+  $('track').textContent=s.folderSelection?tr('web.track.folder.selection','Выбор папки: вращайте энкодер, короткое нажатие откроет её станции.'):(s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?(s.streamReady?(s.streamTitle||tr('web.track.no.title','Название композиции не передаётся')):tr('web.track.starting','Ожидаем начало воспроизведения…')):tr('web.track.wait.start','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.')));
   const state=connected?tr('web.connected','Подключено'):tr('web.not.connected','Нет подключения');
   $('wifi-state').innerHTML='<span class="statusdot '+(connected?'ok':'warn')+'"></span>'+state;
   $('wifi-ssid').textContent=s.ssid||'—';$('wifi-ip').textContent=s.ip||'—';
@@ -478,7 +497,7 @@ async function refreshStatus(){
    const known=Array.from(preset.options).some(o=>o.value!=='custom'&&o.value===(s.timezone||'UTC0'));
    preset.value=known?(s.timezone||'UTC0'):'custom';
   }
-  $('timezone-state').textContent='Сохранено: '+(s.timezone||'UTC0');
+  $('timezone-state').textContent=tr('web.time.saved','Сохранено: ')+(s.timezone||'UTC0');
   $('net-status').textContent=s.connecting?tr('web.connecting','Подключение…'):state;
   $('net-ssid').textContent=s.ssid||'—';$('net-ip').textContent=s.ip||'—';
   $('net-ap').textContent=s.apActive?s.apSsid+' · '+s.apIp:tr('web.disabled','Выключена');
@@ -497,8 +516,8 @@ $('timezone-form').addEventListener('submit',async e=>{
  try{
   const body=new URLSearchParams({timezone:$('timezone').value.trim()});
   const result=await api('/api/v1/timezone',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
-  $('timezone').value=result.timezone;$('timezone-state').textContent='Сохранено: '+result.timezone;
-  output.textContent='Часовой пояс сохранён. При наличии Wi-Fi запрошена синхронизация времени.';output.className='message';output.style.display='block';
+  $('timezone').value=result.timezone;$('timezone-state').textContent=tr('web.time.saved','Сохранено: ')+result.timezone;
+  output.textContent=tr('web.time.saved.message','Часовой пояс сохранён. При наличии Wi-Fi запрошена синхронизация времени.');output.className='message';output.style.display='block';
  }catch(err){output.textContent=err.message;output.className='message error';output.style.display='block'}
  finally{button.disabled=false}
 });
@@ -516,36 +535,39 @@ async function scanNetworks(){
   });
  }catch(e){$('scan-state').textContent=e.message}finally{b.disabled=false}
 }
-$('wifi-form').addEventListener('submit',async e=>{e.preventDefault();const b=$('connect');b.disabled=true;message('Отправляем параметры сети…');try{const body=new URLSearchParams({ssid:$('ssid').value,password:$('password').value});await api('/api/v1/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});message('Параметры приняты. Ожидаем подключения к Wi-Fi…');$('password').value='';let attempts=0;const timer=setInterval(async()=>{attempts++;await refreshStatus();try{const s=await api('/api/v1/status');if(s.connected){clearInterval(timer);message('Устройство подключено к сети '+s.ssid+'. IP: '+s.ip);b.disabled=false}else if(attempts>30){clearInterval(timer);message('Подключение не подтверждено. Проверьте пароль и доступность сети.',true);b.disabled=false}}catch(_){if(attempts>30){clearInterval(timer);b.disabled=false}}},1000)}catch(err){message(err.message,true);b.disabled=false}});
+$('wifi-form').addEventListener('submit',async e=>{e.preventDefault();const b=$('connect');b.disabled=true;message(tr('web.wifi.sending','Отправляем параметры сети…'));try{const body=new URLSearchParams({ssid:$('ssid').value,password:$('password').value});await api('/api/v1/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});message(tr('web.wifi.accepted','Параметры приняты. Ожидаем подключения к Wi-Fi…'));$('password').value='';let attempts=0;const timer=setInterval(async()=>{attempts++;await refreshStatus();try{const s=await api('/api/v1/status');if(s.connected){clearInterval(timer);message(tr('web.wifi.connected.message','Устройство подключено к сети ')+s.ssid+'. IP: '+s.ip);b.disabled=false}else if(attempts>30){clearInterval(timer);message(tr('web.wifi.connect.failed','Подключение не подтверждено. Проверьте пароль и доступность сети.'),true);b.disabled=false}}catch(_){if(attempts>30){clearInterval(timer);b.disabled=false}}},1000)}catch(err){message(err.message,true);b.disabled=false}});
 $('firmware-form').addEventListener('submit',e=>{
  e.preventDefault();
  const file=$('firmware-file').files[0];
  if(!file){return}
- if(!file.name.toLowerCase().endsWith('.bin')){$('firmware-message').textContent='Выберите файл с расширением .bin';$('firmware-message').className='message error';$('firmware-message').style.display='block';return}
+ if(!file.name.toLowerCase().endsWith('.bin')){$('firmware-message').textContent=tr('web.firmware.file.invalid','Выберите файл с расширением .bin');$('firmware-message').className='message error';$('firmware-message').style.display='block';return}
  const button=$('firmware-upload'), progress=$('firmware-progress'), output=$('firmware-message');
  const form=new FormData();form.append('firmware',file,file.name);
  button.disabled=true;progress.style.display='block';progress.value=0;
- output.textContent='Передача файла на устройство…';output.className='message';output.style.display='block';
+ output.textContent=tr('web.firmware.uploading','Передача файла на устройство…');output.className='message';output.style.display='block';
  const xhr=new XMLHttpRequest();xhr.open('POST','/api/v1/update');xhr.timeout=180000;
- xhr.upload.onprogress=e=>{if(e.lengthComputable){progress.value=Math.round(e.loaded*100/e.total);$('firmware-state').textContent='Передано '+progress.value+'%'}};
+ xhr.upload.onprogress=e=>{if(e.lengthComputable){progress.value=Math.round(e.loaded*100/e.total);$('firmware-state').textContent=tr('web.upload.progress','Передано ')+progress.value+'%'}};
  xhr.onload=()=>{
   let result={};try{result=JSON.parse(xhr.responseText)}catch(_){}
   if(xhr.status>=200&&xhr.status<300&&result.updated){
-   progress.value=100;output.textContent='Прошивка записана и проверена. Устройство перезагружается; подождите, затем обновите страницу.';$('firmware-state').textContent='Установка завершена';
+   progress.value=100;output.textContent=tr('web.firmware.installed','Прошивка записана и проверена. Устройство перезагружается; подождите, затем обновите страницу.');$('firmware-state').textContent=tr('web.install.done','Установка завершена');
    setTimeout(()=>location.reload(),12000);
   }else{
-   output.textContent=result.error||('Ошибка обновления (HTTP '+xhr.status+').');output.className='message error';button.disabled=false;$('firmware-state').textContent='Можно повторить попытку';
+   output.textContent=result.error||(tr('web.firmware.upload.error','Ошибка обновления (HTTP ')+xhr.status+tr('web.firmware.upload.error.suffix',').'));output.className='message error';button.disabled=false;$('firmware-state').textContent=tr('web.retry','Можно повторить попытку');
   }
  };
- xhr.onerror=()=>{output.textContent='Соединение прервано. Проверьте состояние устройства перед повторной загрузкой.';output.className='message error';button.disabled=false};
- xhr.ontimeout=()=>{output.textContent='Истекло время ожидания. Не отключайте питание; проверьте, перезагрузилось ли устройство.';output.className='message error';button.disabled=false};
+ xhr.onerror=()=>{output.textContent=tr('web.connection.interrupted','Соединение прервано. Проверьте состояние устройства перед повторной загрузкой.');output.className='message error';button.disabled=false};
+ xhr.ontimeout=()=>{output.textContent=tr('web.firmware.timeout','Истекло время ожидания. Не отключайте питание; проверьте, перезагрузилось ли устройство.');output.className='message error';button.disabled=false};
  xhr.send(form);
 });
 let volumeTimer=null;let volumeRequest=Promise.resolve();
+let equalizerTimer=null;let equalizerRequest=Promise.resolve();
+function sendEqualizer(save=false){const values={bass:$('eq-bass').value,mid:$('eq-mid').value,treble:$('eq-treble').value};equalizerRequest=equalizerRequest.then(()=>api('/api/v1/equalizer',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...values,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
+['bass','mid','treble'].forEach(key=>{const input=$('eq-'+key);input.addEventListener('input',()=>{$('eq-'+key+'-value').textContent=(Number(input.value)>0?'+':'')+input.value+' '+tr('web.unit.db','дБ');clearTimeout(equalizerTimer);equalizerTimer=setTimeout(()=>sendEqualizer(false),100)});input.addEventListener('change',()=>{clearTimeout(equalizerTimer);sendEqualizer(true)})});
 function sendVolume(save=false){const value=$('volume').value;volumeRequest=volumeRequest.then(()=>api('/api/v1/volume',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({value,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
 $('volume').addEventListener('input',()=>{$('volume-value').textContent=(Number($('volume').value)*4)+'%';clearTimeout(volumeTimer);volumeTimer=setTimeout(()=>sendVolume(false),70)});
 $('volume').addEventListener('change',()=>{clearTimeout(volumeTimer);sendVolume(true)});
-refreshLocalization();refreshLanguageStatus();refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('diagnostics').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('languages').classList.contains('hidden'))refreshLanguageStatus()},2000);
+refreshLocalization();refreshLanguageStatus();refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('settings').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('updates').classList.contains('hidden'))refreshLanguageStatus()},2000);
 </script>
 </body></html>
 )INTERRADIO_HTML";

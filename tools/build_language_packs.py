@@ -77,7 +77,7 @@ def validate_pack(pack_dir: Path) -> tuple[str, str, bytes]:
         fail("manifest.json: package_version must be semantic version, e.g. 1.0.0")
 
     strings = read_json(pack_dir / "strings.json")
-    if not 1 <= len(strings) <= 128:
+    if not 1 <= len(strings) <= 256:
         fail("strings.json must contain 1..128 translations")
     for key, value in strings.items():
         if not isinstance(key, str) or not key or not isinstance(value, str):
@@ -88,7 +88,7 @@ def validate_pack(pack_dir: Path) -> tuple[str, str, bytes]:
     web_ui = ROOT / "include" / "web_ui.h"
     if web_ui.is_file():
         source = web_ui.read_text(encoding="utf-8")
-        required = set(re.findall(r'data-i18n(?:-placeholder)?="([^"]+)"', source))
+        required = set(re.findall(r'data-i18n(?:-placeholder|-aria-label)?="([^"]+)"', source))
         required.update(re.findall(r"tr\('([^']+)'", source))
         required.discard("web.language.state.")
         required.update({
@@ -97,6 +97,30 @@ def validate_pack(pack_dir: Path) -> tuple[str, str, bytes]:
             "web.language.state.processing",
             "web.language.state.installed",
             "web.language.state.failed",
+        })
+        required.update({
+            "oled.network.offline",
+            "oled.menu.title",
+            "oled.menu.continue",
+            "oled.menu.wifi",
+            "oled.menu.audio",
+            "oled.menu.factory",
+            "oled.menu.restart",
+            "oled.menu.hint",
+            "oled.confirm.wifi",
+            "oled.confirm.factory",
+            "oled.confirm.no",
+            "oled.confirm.yes",
+            "oled.confirm.hint",
+            "oled.message.rebooting",
+            "oled.message.wifi.cleared",
+            "oled.message.audio.reset",
+            "oled.message.factory.reset",
+            "oled.catalog.folders",
+            "oled.catalog.stations",
+            "oled.catalog.folder.empty",
+            "oled.catalog.folder.hint",
+            "oled.catalog.station.hint",
         })
         missing = sorted(required.difference(strings))
         if missing:

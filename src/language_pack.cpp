@@ -314,7 +314,7 @@ bool hasDuplicateStringKeys(const String& source) {
                 source[position] == '\r' || source[position] == '\n')) ++position;
     };
 
-    String keys[128];
+    String keys[256];
     size_t keyCount = 0;
     skipWhitespace();
     if (position >= source.length() || source[position++] != '{') return true;
@@ -327,7 +327,7 @@ bool hasDuplicateStringKeys(const String& source) {
 
     while (position < source.length()) {
         String key;
-        if (!readJsonStringToken(source, position, key) || keyCount >= 128) return true;
+        if (!readJsonStringToken(source, position, key) || keyCount >= 256) return true;
         for (size_t i = 0; i < keyCount; ++i) {
             if (keys[i] == key) return true;
         }
@@ -487,7 +487,7 @@ bool validateStrings() {
     if (error || !document.is<JsonObject>()) return false;
 
     JsonObjectConst object = document.as<JsonObjectConst>();
-    if (object.size() == 0 || object.size() > 128) return false;
+    if (object.size() == 0 || object.size() > 256) return false;
     for (JsonPairConst pair : object) {
         const char* key = pair.key().c_str();
         JsonVariantConst value = pair.value();

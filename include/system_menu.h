@@ -24,14 +24,14 @@ inline void waitForBootButtonRelease() {
 
 inline void drawMenu(uint8_t selected) {
     static const String items[] = {
-        "Continue",
-        "WiFi reset",
-        "Audio settings",
-        "Factory reset",
-        "Restart"
+        InterRadioLocalization::text("oled.menu.continue"),
+        InterRadioLocalization::text("oled.menu.wifi"),
+        InterRadioLocalization::text("oled.menu.audio"),
+        InterRadioLocalization::text("oled.menu.factory"),
+        InterRadioLocalization::text("oled.menu.restart")
     };
     InterRadioDisplay::renderSystemMenu(
-        "СИСТЕМНОЕ МЕНЮ", items, 5, selected, "Вращай и нажимай");
+        InterRadioLocalization::text("oled.menu.title"), items, 5, selected, InterRadioLocalization::text("oled.menu.hint"));
 }
 
 inline bool confirm(InterRadioEncoder::Input& encoder,
@@ -56,7 +56,7 @@ inline bool confirm(InterRadioEncoder::Input& encoder,
 
 inline void showMessage(const String& title, const String& message) {
     const String lines[] = {message};
-    InterRadioDisplay::renderSystemMenu(title, lines, 1, 0, "Перезагрузка…");
+    InterRadioDisplay::renderSystemMenu(title, lines, 1, 0, InterRadioLocalization::text("oled.message.rebooting"));
     delay(900);
 }
 
@@ -80,11 +80,11 @@ inline void run(InterRadioEncoder::Input& encoder,
                 case Action::Continue:
                     return;
                 case Action::WiFiReset:
-                    if (confirm(encoder, "WiFi reset",
-                                "Сбросить Wi-Fi?")) {
+                    if (confirm(encoder, InterRadioLocalization::text("oled.menu.wifi"),
+                                InterRadioLocalization::text("oled.confirm.wifi"))) {
                         preferences.remove("ssid");
                         preferences.remove("password");
-                        showMessage("WiFi reset", "Wi-Fi очищен");
+                        showMessage(InterRadioLocalization::text("oled.menu.wifi"), InterRadioLocalization::text("oled.message.wifi.cleared"));
                         ESP.restart();
                     }
                     drawMenu(selected);
@@ -92,22 +92,22 @@ inline void run(InterRadioEncoder::Input& encoder,
                 case Action::AudioSettings:
                     preferences.remove("volume25");
                     preferences.remove("volume");
-                    showMessage("Audio settings", "Настройки сброшены");
+                    showMessage(InterRadioLocalization::text("oled.menu.audio"), InterRadioLocalization::text("oled.message.audio.reset"));
                     ESP.restart();
                     break;
                 case Action::FactoryReset:
-                    if (confirm(encoder, "Factory reset",
-                                "Сбросить всё?")) {
+                    if (confirm(encoder, InterRadioLocalization::text("oled.menu.factory"),
+                                InterRadioLocalization::text("oled.confirm.factory"))) {
                         // Keep LittleFS language packages; clear user settings,
                         // including the selected locale and network credentials.
                         preferences.clear();
-                        showMessage("Factory reset", "Сброс выполнен");
+                        showMessage(InterRadioLocalization::text("oled.menu.factory"), InterRadioLocalization::text("oled.message.factory.reset"));
                         ESP.restart();
                     }
                     drawMenu(selected);
                     break;
                 case Action::Restart:
-                    showMessage("Restart", "Перезагрузка");
+                    showMessage(InterRadioLocalization::text("oled.menu.restart"), InterRadioLocalization::text("oled.menu.restart"));
                     ESP.restart();
                     break;
             }
