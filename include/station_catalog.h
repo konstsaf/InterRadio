@@ -115,6 +115,210 @@ class Catalog {
         return true;
     }
 
+    bool addFolder(const String& name, uint32_t& createdId) {
+        if (folderCount_ >= MAX_FOLDERS || name.length() == 0) return false;
+        Folder item;
+        item.id = nextFolderId_++;
+        item.name = name;
+        folders_[folderCount_++] = item;
+        if (!save()) { --folderCount_; --nextFolderId_; return false; }
+        createdId = item.id;
+        return true;
+    }
+
+    bool renameFolder(uint32_t id, const String& name) {
+        if (name.length() == 0) return false;
+        for (size_t i = 0; i < folderCount_; ++i) {
+            if (folders_[i].id == id) {
+                const String previous = folders_[i].name;
+                folders_[i].name = name;
+                if (!save()) { folders_[i].name = previous; return false; }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool addStation(uint32_t folderId, const String& name,
+                    const String& url, uint32_t& createdId) {
+        if (findFolder(folderId) == nullptr || url.length() == 0 ||
+            stationCount_ >= MAX_STATIONS) return false;
+        Station item;
+        item.id = nextStationId_++;
+        item.folderId = folderId;
+        item.name = name;
+        item.url = url;
+        stations_[stationCount_++] = item;
+        if (!save()) { --stationCount_; --nextStationId_; return false; }
+        createdId = item.id;
+        return true;
+    }
+
+    bool updateStation(uint32_t id, const String& name, const String& url) {
+        if (url.length() == 0) return false;
+        for (size_t i = 0; i < stationCount_; ++i) {
+            if (stations_[i].id == id) {
+                const Station previous = stations_[i];
+                stations_[i].name = name;
+                stations_[i].url = url;
+                if (!save()) { stations_[i] = previous; return false; }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool deleteStation(uint32_t id) {
+        size_t index = stationCount_;
+        for (size_t i = 0; i < stationCount_; ++i)
+            if (stations_[i].id == id) { index = i; break; }
+        if (index == stationCount_) return false;
+        Station previous[MAX_STATIONS];
+        const size_t oldCount = stationCount_;
+        const uint32_t oldCurrent = currentStationId_;
+        for (size_t i = 0; i < oldCount; ++i) previous[i] = stations_[i];
+        for (size_t i = index + 1; i < stationCount_; ++i)
+            stations_[i - 1] = stations_[i];
+        --stationCount_;
+        if (currentStationId_ == id) currentStationId_ = 0;
+        if (!save()) {
+            stationCount_ = oldCount;
+            currentStationId_ = oldCurrent;
+            for (size_t i = 0; i < oldCount; ++i) stations_[i] = previous[i];
+            return false;
+        }
+        return true;
+    }
+
+    bool moveStation(uint32_t stationId, uint32_t folderId) {
+        if (findFolder(folderId) == nullptr) return false;
+        for (size_t i = 0; i < stationCount_; ++i) {
+            if (stations_[i].id == stationId) {
+                const uint32_t previous = stations_[i].folderId;
+                stations_[i].folderId = folderId;
+                if (!save()) { stations_[i].folderId = previous; return false; }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool reorderStation(uint32_t stationId, int direction) {
+        if (direction != -1 && direction != 1) return false;
+        size_t index = stationCount_;
+        for (size_t i = 0; i < stationCount_; ++i)
+            if (stations_[i].id == stationId) { index = i; break; }
+        if (index == stationCount_) return false;
+        const int target = static_cast<int>(index) + direction;
+        if (target < 0 || target >= static_cast<int>(stationCount_) ||
+            stations_[target].folderId != stations_[index].folderId) return false;
+        Station temporary = stations_[index];
+        stations_[index] = stations_[target];
+        stations_[target] = temporary;
+        if (!save()) {
+            temporary = stations_[index];
+            stations_[index] = stations_[target];
+            stations_[target] = temporary;
+            return false;
+        }
+        return true;
+    }
+
+    bool reorderFolder(uint32_t folderId, int direction) {
+        if (direction != -1 && direction != 1) return false;
+        size_t index = folderCount_;
+        for (size_t i = 0; i < folderCount_; ++i)
+            if (folders_[i].id == folderId) { index = i; break; }
+        if (index == folderCount_) return false;
+        const int target = static_cast<int>(index) + direction;
+        if (target < 0 || target >= static_cast<int>(folderCount_)) return false;
+        Folder temporary = folders_[index];
+        folders_[index] = folders_[target];
+        folders_[target] = temporary;
+        if (!save()) {
+            temporary = folders_[index];
+            folders_[index] = folders_[target];
+            folders_[target] = temporary;
+            return false;
+        }
+        return true;
+    }
+
+    // action: "move" transfers stations to targetFolderId;
+    // "new" creates newFolderName and transfers stations there;
+    // "delete" removes the folder and all its stations explicitly.
+    bool deleteFolder(uint32_t folderId, const String& action,
+                      uint32_t targetFolderId, const String& newFolderName) {
+        if (folderCount_ <= 1) return false;
+        size_t folderIndex = folderCount_;
+        for (size_t i = 0; i < folderCount_; ++i)
+            if (folders_[i].id == folderId) { folderIndex = i; break; }
+        if (folderIndex == folderCount_) return false;
+
+        uint32_t destination = 0;
+        bool removeStations = false;
+        if (action == "move") {
+            if (targetFolderId == folderId || findFolder(targetFolderId) == nullptr)
+                return false;
+            destination = targetFolderId;
+        } else if (action == "new") {
+            if (newFolderName.length() == 0 || folderCount_ >= MAX_FOLDERS)
+                return false;
+            destination = nextFolderId_++;
+            folders_[folderCount_].id = destination;
+            folders_[folderCount_].name = newFolderName;
+            ++folderCount_;
+        } else if (action == "delete") {
+            removeStations = true;
+        } else {
+            return false;
+        }
+
+        Folder oldFolders[MAX_FOLDERS];
+        Station oldStations[MAX_STATIONS];
+        const size_t oldFolderCount = folderCount_ -
+            ((action == "new") ? 1U : 0U);
+        const size_t oldStationCount = stationCount_;
+        const uint32_t oldNextFolderId = nextFolderId_ -
+            ((action == "new") ? 1U : 0U);
+        const uint32_t oldCurrentFolder = currentFolderId_;
+        const uint32_t oldCurrentStation = currentStationId_;
+        for (size_t i = 0; i < oldFolderCount; ++i) oldFolders[i] = folders_[i];
+        for (size_t i = 0; i < oldStationCount; ++i) oldStations[i] = stations_[i];
+
+        if (removeStations) {
+            size_t write = 0;
+            for (size_t i = 0; i < stationCount_; ++i) {
+                if (stations_[i].folderId == folderId) continue;
+                if (write != i) stations_[write] = stations_[i];
+                ++write;
+            }
+            stationCount_ = write;
+            if (findStation(currentStationId_) == nullptr) currentStationId_ = 0;
+        } else {
+            for (size_t i = 0; i < stationCount_; ++i)
+                if (stations_[i].folderId == folderId)
+                    stations_[i].folderId = destination;
+        }
+
+        for (size_t i = folderIndex + 1; i < folderCount_; ++i)
+            folders_[i - 1] = folders_[i];
+        --folderCount_;
+        if (currentFolderId_ == folderId) currentFolderId_ = folders_[0].id;
+
+        if (!save()) {
+            folderCount_ = oldFolderCount;
+            stationCount_ = oldStationCount;
+            nextFolderId_ = oldNextFolderId;
+            currentFolderId_ = oldCurrentFolder;
+            currentStationId_ = oldCurrentStation;
+            for (size_t i = 0; i < oldFolderCount; ++i) folders_[i] = oldFolders[i];
+            for (size_t i = 0; i < oldStationCount; ++i) stations_[i] = oldStations[i];
+            return false;
+        }
+        return true;
+    }
+
     // Persist the current in-memory catalog. Mutations added by later stages
     // use this single validated storage path.
     bool save() {
