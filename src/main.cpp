@@ -1430,6 +1430,17 @@ void serviceDisplay() {
             renderCatalogMenu();
             catalogMenuDirty = false;
         }
+        static uint32_t nextMenuFooterUpdateAt = 0;
+        if (static_cast<int32_t>(now - nextMenuFooterUpdateAt) >= 0) {
+            nextMenuFooterUpdateAt = now + 200;
+            const size_t count =
+                stationCountInFolder(stationCatalog.currentFolderId());
+            const String footer = encoderMode == EncoderMode::Folders
+                ? "Кор.: выбор / Длит.: назад"
+                : (count == 0 ? "Папка пуста / Длит.: папки"
+                              : "Кор.: выбор / Длит.: папки");
+            InterRadioDisplay::renderScrollingMenuFooter(footer, now);
+        }
         return;
     }
 
