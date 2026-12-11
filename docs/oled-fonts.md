@@ -32,3 +32,5 @@ silently substituting another typeface.
 Noto Sans Display is distributed under the SIL Open Font License 1.1. See the
 [upstream font directory](https://github.com/google/fonts/tree/main/ofl/notosansdisplay)
 for the font metadata and license.
+
+The full license text is included in `licenses/Noto-Sans-Display-OFL.txt`.
