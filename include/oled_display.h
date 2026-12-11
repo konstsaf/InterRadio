@@ -319,7 +319,7 @@ inline void renderScrollingMenuFooter(const String& footer,
     display.setMaxClipWindow();
 
     // updateDisplayArea() uses 8-pixel tile coordinates: row 7 is y=56..63.
-    display.updateDisplayArea(0, 7, 16, 1);
+    display.updateDisplayArea(0, 6, 16, 2);
 }
 
 inline void renderSystemMenu(const String& title, const String* items,
