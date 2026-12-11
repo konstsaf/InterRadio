@@ -172,18 +172,22 @@ function setLocalizedContent(el,value){
  sanitize(template.content);
  el.replaceChildren(template.content.cloneNode(true));
 }
+const localizationDefaults=new WeakMap();
+const placeholderDefaults=new WeakMap();
 function applyLocalization(data){
  activeTranslations=data.translations||{};
  document.documentElement.lang=data.locale||'ru-RU';
  document.documentElement.dataset.locale=data.locale||'ru-RU';
  document.title=tr('web.title','InterRadio');
  document.querySelectorAll('[data-i18n]').forEach(el=>{
+  if(!localizationDefaults.has(el))localizationDefaults.set(el,el.innerHTML);
   const value=activeTranslations[el.dataset.i18n];
-  if(value!==undefined)setLocalizedContent(el,value);
+  setLocalizedContent(el,value!==undefined?value:localizationDefaults.get(el));
  });
  document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{
+  if(!placeholderDefaults.has(el))placeholderDefaults.set(el,el.placeholder);
   const value=activeTranslations[el.dataset.i18nPlaceholder];
-  if(value!==undefined)el.placeholder=value;
+  el.placeholder=value!==undefined?value:placeholderDefaults.get(el);
  });
  $('locale-current').textContent=tr('web.language.active.value','Активен: ')+data.displayName;
  const select=$('header-locale');
