@@ -430,7 +430,7 @@ bool greekGlyph(uint32_t codepoint, uint8_t rows[8]) {
         case 0x039D: pattern=N; break; case 0x03BD: pattern=n; break;
         case 0x039E: pattern=XI; break; case 0x03BE: pattern=xi; break;
         case 0x039F: pattern=O; break; case 0x03BF: pattern=o; break;
-        case 0x03A0: pattern=TH; break; case 0x03C0: pattern=pi; break;
+        case 0x03A0: pattern=pi; break; case 0x03C0: pattern=pi; break;
         case 0x03A1: pattern=P; break; case 0x03C1: pattern=r; break;
         case 0x03A3: pattern=S; break; case 0x03C3: pattern=s; break;
         case 0x03C2: pattern=sf; break;
