@@ -40,3 +40,4 @@ This is a coherent shared baseline, not per-glyph vertical centering. The varyin
 ## Current decision
 
 Lexis is a promising, legally clear candidate for further testing. It is not yet approved as a replacement. No production font data has been changed.
+The unmodified upstream TTF is vendored at `third_party/lexis/Lexis-Regular.ttf` for local preview and evaluation. Its provenance and CC0 terms are recorded in `third_party/lexis/LICENSE`.
