@@ -359,6 +359,115 @@ const char* text(const char* key) {
     return builtinText(key);
 }
 
+namespace {
+bool greekGlyph(uint32_t codepoint, uint8_t rows[8]) {
+    static const uint8_t A[] = {14, 17, 17, 31, 17, 17, 17};
+    static const uint8_t B[] = {30, 17, 17, 30, 17, 17, 30};
+    static const uint8_t G[] = {31, 1, 1, 1, 1, 1, 1};
+    static const uint8_t D[] = {4, 10, 10, 17, 17, 31, 17};
+    static const uint8_t E[] = {31, 16, 16, 30, 16, 16, 31};
+    static const uint8_t Z[] = {31, 1, 2, 4, 8, 16, 31};
+    static const uint8_t H[] = {17, 17, 17, 31, 17, 17, 17};
+    static const uint8_t TH[] = {14, 17, 17, 31, 17, 17, 14};
+    static const uint8_t I[] = {14, 4, 4, 4, 4, 4, 14};
+    static const uint8_t K[] = {17, 18, 20, 24, 20, 18, 17};
+    static const uint8_t L[] = {4, 10, 10, 17, 17, 17, 17};
+    static const uint8_t M[] = {17, 27, 21, 21, 17, 17, 17};
+    static const uint8_t N[] = {17, 25, 21, 19, 17, 17, 17};
+    static const uint8_t XI[] = {31, 0, 14, 0, 31, 0, 0};
+    static const uint8_t O[] = {14, 17, 17, 17, 17, 17, 14};
+    static const uint8_t P[] = {30, 17, 17, 30, 16, 16, 16};
+    static const uint8_t S[] = {15, 16, 16, 14, 1, 1, 30};
+    static const uint8_t T[] = {31, 4, 4, 4, 4, 4, 4};
+    static const uint8_t U[] = {17, 17, 17, 17, 17, 10, 4};
+    static const uint8_t F[] = {4, 14, 21, 21, 14, 4, 4};
+    static const uint8_t X[] = {17, 17, 10, 4, 10, 17, 17};
+    static const uint8_t PS[] = {17, 17, 17, 21, 21, 14, 4};
+    static const uint8_t W[] = {17, 17, 17, 21, 21, 10, 21};
+    static const uint8_t a[] = {0, 14, 17, 17, 31, 17, 17};
+    static const uint8_t b[] = {16, 16, 30, 17, 17, 30, 16};
+    static const uint8_t g[] = {17, 17, 17, 10, 10, 4, 4};
+    static const uint8_t d[] = {6, 9, 9, 9, 9, 6, 0};
+    static const uint8_t e[] = {0, 14, 16, 30, 16, 14, 0};
+    static const uint8_t z[] = {31, 1, 2, 4, 8, 16, 31};
+    static const uint8_t h[] = {17, 17, 17, 31, 17, 17, 17};
+    static const uint8_t th[] = {14, 17, 17, 31, 17, 17, 14};
+    static const uint8_t i[] = {4, 0, 4, 4, 4, 4, 14};
+    static const uint8_t k[] = {17, 18, 20, 24, 20, 18, 17};
+    static const uint8_t l[] = {4, 10, 10, 17, 17, 17, 17};
+    static const uint8_t m[] = {17, 17, 17, 17, 17, 31, 16};
+    static const uint8_t n[] = {17, 17, 17, 17, 10, 10, 4};
+    static const uint8_t xi[] = {14, 16, 14, 1, 14, 16, 14};
+    static const uint8_t o[] = {14, 17, 17, 17, 17, 14, 0};
+    static const uint8_t p[] = {30, 17, 17, 30, 16, 16, 16};
+    static const uint8_t pi[] = {31, 17, 17, 17, 17, 17, 17};
+    static const uint8_t r[] = {30, 17, 17, 30, 16, 16, 16};
+    static const uint8_t s[] = {14, 17, 16, 16, 17, 14, 0};
+    static const uint8_t sf[] = {14, 16, 16, 14, 1, 14, 0};
+    static const uint8_t t[] = {31, 4, 4, 4, 4, 4, 4};
+    static const uint8_t u[] = {17, 17, 17, 17, 17, 14, 0};
+    static const uint8_t f[] = {4, 14, 21, 21, 14, 4, 4};
+    static const uint8_t x[] = {17, 17, 10, 4, 10, 17, 17};
+    static const uint8_t ps[] = {17, 17, 17, 21, 21, 14, 4};
+    static const uint8_t w[] = {17, 17, 17, 21, 21, 10, 21};
+
+    const uint8_t* pattern = nullptr;
+    bool tonos = false;
+    bool diaeresis = false;
+    switch (codepoint) {
+        case 0x0391: pattern=A; break; case 0x03B1: pattern=a; break;
+        case 0x0392: pattern=B; break; case 0x03B2: pattern=b; break;
+        case 0x0393: pattern=G; break; case 0x03B3: pattern=g; break;
+        case 0x0394: pattern=D; break; case 0x03B4: pattern=d; break;
+        case 0x0395: pattern=E; break; case 0x03B5: pattern=e; break;
+        case 0x0396: pattern=Z; break; case 0x03B6: pattern=z; break;
+        case 0x0397: pattern=H; break; case 0x03B7: pattern=h; break;
+        case 0x0398: pattern=TH; break; case 0x03B8: pattern=th; break;
+        case 0x0399: pattern=I; break; case 0x03B9: pattern=i; break;
+        case 0x039A: pattern=K; break; case 0x03BA: pattern=k; break;
+        case 0x039B: pattern=L; break; case 0x03BB: pattern=l; break;
+        case 0x039C: pattern=M; break; case 0x03BC: pattern=m; break;
+        case 0x039D: pattern=N; break; case 0x03BD: pattern=n; break;
+        case 0x039E: pattern=XI; break; case 0x03BE: pattern=xi; break;
+        case 0x039F: pattern=O; break; case 0x03BF: pattern=o; break;
+        case 0x03A0: pattern=TH; break; case 0x03C0: pattern=pi; break;
+        case 0x03A1: pattern=P; break; case 0x03C1: pattern=r; break;
+        case 0x03A3: pattern=S; break; case 0x03C3: pattern=s; break;
+        case 0x03C2: pattern=sf; break;
+        case 0x03A4: pattern=T; break; case 0x03C4: pattern=t; break;
+        case 0x03A5: pattern=U; break; case 0x03C5: pattern=u; break;
+        case 0x03A6: pattern=F; break; case 0x03C6: pattern=f; break;
+        case 0x03A7: pattern=X; break; case 0x03C7: pattern=x; break;
+        case 0x03A8: pattern=PS; break; case 0x03C8: pattern=ps; break;
+        case 0x03A9: pattern=W; break; case 0x03C9: pattern=w; break;
+        case 0x0386: pattern=A; tonos=true; break;
+        case 0x03AC: pattern=a; tonos=true; break;
+        case 0x0388: pattern=E; tonos=true; break;
+        case 0x03AD: pattern=e; tonos=true; break;
+        case 0x0389: pattern=H; tonos=true; break;
+        case 0x03AE: pattern=h; tonos=true; break;
+        case 0x038A: pattern=I; tonos=true; break;
+        case 0x03AF: pattern=i; tonos=true; break;
+        case 0x038C: pattern=O; tonos=true; break;
+        case 0x03CC: pattern=o; tonos=true; break;
+        case 0x038E: pattern=U; tonos=true; break;
+        case 0x03CD: pattern=u; tonos=true; break;
+        case 0x038F: pattern=W; tonos=true; break;
+        case 0x03CE: pattern=w; tonos=true; break;
+        case 0x03CA: pattern=i; diaeresis=true; break;
+        case 0x03CB: pattern=u; diaeresis=true; break;
+        case 0x0390: pattern=i; tonos=true; diaeresis=true; break;
+        case 0x03B0: pattern=u; tonos=true; diaeresis=true; break;
+        default: return false;
+    }
+    memset(rows, 0, 8);
+    rows[0] = diaeresis ? 0x50 : (tonos ? 0x20 : 0x00);
+    for (uint8_t row = 0; row < 7; ++row)
+        rows[row + 1] = static_cast<uint8_t>(pattern[row] << 3);
+    return true;
+}
+}  // namespace
+
 bool glyph(uint32_t codepoint, uint8_t rows[8]) {
     if (rows == nullptr || activeGlyphCount == 0) return false;
     size_t low = 0, high = activeGlyphCount;
@@ -367,15 +476,19 @@ bool glyph(uint32_t codepoint, uint8_t rows[8]) {
         if (activeGlyphs[middle].codepoint < codepoint) low = middle + 1;
         else high = middle;
     }
-    if (low >= activeGlyphCount || activeGlyphs[low].codepoint != codepoint) {
-        codepoint = '?';
-        low = 0;
-        high = activeGlyphCount;
-        while (low < high) {
-            const size_t middle = low + (high - low) / 2;
-            if (activeGlyphs[middle].codepoint < codepoint) low = middle + 1;
-            else high = middle;
-        }
+    if (low < activeGlyphCount && activeGlyphs[low].codepoint == codepoint) {
+        memcpy(rows, activeGlyphs[low].rows, 8);
+        return true;
+    }
+    if (greekGlyph(codepoint, rows)) return true;
+
+    codepoint = '?';
+    low = 0;
+    high = activeGlyphCount;
+    while (low < high) {
+        const size_t middle = low + (high - low) / 2;
+        if (activeGlyphs[middle].codepoint < codepoint) low = middle + 1;
+        else high = middle;
     }
     if (low >= activeGlyphCount || activeGlyphs[low].codepoint != codepoint)
         return false;
