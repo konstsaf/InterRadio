@@ -55,6 +55,8 @@ user-visible quotas.
 ## Web management API
 
 - `GET /api/v1/catalog` returns ordered folders, stations and current IDs.
+- `GET /api/v1/catalog/export` downloads the complete catalog as `stations.json`.
+- `POST /api/v1/catalog/import` accepts a multipart JSON file and replaces the catalog only after full validation and successful persistence. The upload is limited to 96 KiB; schema version, limits, IDs, references, names and HTTP/HTTPS URLs are checked. Invalid files leave the current catalog unchanged.
 - `POST /api/v1/catalog/action` accepts URL-encoded actions:
   `addFolder`, `renameFolder`, `deleteFolder`, `addStation`,
   `updateStation`, `deleteStation`, `moveStation`, `reorderStation`,
@@ -67,7 +69,7 @@ user-visible quotas.
 - Folder names are limited to 48 characters; station names to 96; URLs to 512.
   URLs must use HTTP or HTTPS. Empty station names are allowed.
 
-The web interface provides folder creation/rename/delete, station add/edit/
+The web interface provides complete JSON catalog download and upload for bulk editing, plus folder creation/rename/delete, station add/edit/
 delete/move, and up/down ordering. Encoder navigation now uses the persistent
 catalog: station selection is limited to the current folder, folder order
 follows the catalog, and confirming a station persists its ID and switches
