@@ -316,6 +316,7 @@ $('header-locale').addEventListener('change',async()=>{
   const localization=await api('/api/v1/languages/select',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({locale:requestedLocale})});
   applyLocalization(localization);
   await Promise.all([refreshStatus(),refreshLog()]);
+  if(!$('stations').classList.contains('hidden'))await refreshCatalog();
   $('locale-message').textContent=tr('web.language.changed','Язык интерфейса и экрана изменён.');
   $('locale-message').className='message';$('locale-message').style.display='block';
  }catch(e){
