@@ -71,7 +71,7 @@ Holding the encoder button during startup opens the localized system menu: Conti
 
 ## Web UI
 
-Four tabs: Radio (station, stream title, volume, EQ); Stations (catalog management and import/export); Settings (Wi-Fi, time zone, diagnostics at the bottom); Updates (local firmware upload and language-pack management).
+Four tabs: Radio (current station, folder selector and station list; selecting a station starts playback; stream title, volume, EQ, Wi-Fi and estimated battery level); Stations (catalog management and import/export); Settings (Wi-Fi, time zone, diagnostics at the bottom); Updates (local firmware upload and language-pack management).
 
 ## OTA implementation boundary
 
