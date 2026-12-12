@@ -15,11 +15,15 @@ This inventory reflects direct dependencies in platformio.ini and font assets cu
 
 The Arduino framework is supplied through PlatformIO Espressif32. Its platform version is not pinned in platformio.ini; consult upstream package notices for the exact resolved build. U8g2 code is BSD-2-Clause, but upstream font data can carry separate terms by font group. InterRadio uses u8g2_font_5x7_tf for the startup splash; confirm and preserve that font's specific notice when preparing a binary distribution.
 
-## Nokia 3310-derived fonts
+## OLED font assets
 
 The Latin/Cyrillic U8g2 font arrays in src/n3310_small.c, src/n3310_small_bold.c and src/n3310_big.c are based on GidroByte/nokia-3310-fonts-u8g2, distributed under MIT. The upstream copyright and MIT license are preserved in third_party/nokia-3310-fonts-u8g2/LICENSE.
 
-Greek bitmap glyph tables were reconstructed for this project from the Nokia 3310 firmware resource 3310_607_ppm_c.fls supplied by the project maintainer and are compiled into all three font sizes. The GidroByte MIT license does not establish a license for Nokia firmware-derived material. The firmware dump is present in this repository, but redistribution rights have not been established. Resolve whether the dump and/or derived glyph data may be distributed before publishing a release.
+Greek OLED glyphs are now generated at build time from the bundled MrPixel TTF by MrPizza. The original font is used as the source for the regular 5×7 glyphs and the two bold/large raster variants; the bold variants are produced by a one-pixel bitmap expansion, not by redrawing individual glyphs.
+
+Thanks to MrPizza for creating MrPixel and making it available for personal and commercial projects. Please see the author's page: https://mrpizzayum.itch.io/mrpixel. The author's published terms request no mandatory credit but appreciate attribution. They do not name a standard license or explicitly describe redistribution of the font file; retain this attribution and verify the applicable download terms before a public source or firmware release.
+
+The Nokia firmware dump and the previous Nokia-derived Greek bitmap assets remain in the repository for now, but are no longer used by the PlatformIO build. Their redistribution status remains unresolved; do not include them in a public release until that is resolved.
 
 ## Not integrated
 
