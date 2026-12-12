@@ -10,7 +10,7 @@ Build from the repository root:
 ~/.platformio/penv/bin/pio run -e esp32s3_devkitc1
 ```
 
-The OTA image is produced at `.pio/build/esp32s3_devkitc1/firmware.bin`. Copy that exact file here using the release version in its filename, for example `InterRadio-<version>-esp32s3_devkitc1.bin`. Do not rename or modify the image contents. Firmware binary is intentionally added only after a successful local PlatformIO build and device test.
+The OTA image is produced at `.pio/build/esp32s3_devkitc1/firmware.bin`. Copy that exact file here using the release version in its filename, for example `InterRadio-<version>-esp32s3_devkitc1.bin`. Do not rename or modify the image contents. The repository ignore rules explicitly allow `.bin` files under `release/`. Firmware binary is intentionally added only after a successful local PlatformIO build and device test.
 
 ## Language packs
 
