@@ -42,7 +42,7 @@ Image source: [ESP32-S3-DevKitC-1 N16R8](https://elektroweb.pl/pl/esp32/1312-mod
 
 **MAX98357A I²S amplifier**
 
-![MAX98357A I2S amplifier breakout](https://cdn-learn.adafruit.com/assets/assets/000/032/???)
+![MAX98357A I2S amplifier breakout](https://cdn-learn.adafruit.com/guides/images/000/001/328/medium800/thump.jpg)
 
 Image and technical reference: [Adafruit MAX98357A I²S Mono Amp](https://learn.adafruit.com/adafruit-max98357-i2s-class-d-mono-amp). MAX98357A accepts I²S, performs conversion and amplification; no separate analog DAC is identified in the confirmed hardware configuration.
 
