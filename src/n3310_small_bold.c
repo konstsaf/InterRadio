@@ -61,5 +61,5 @@ const uint8_t u8g2_font_n3310_small_bold[1853] U8G2_FONT_SECTION("u8g2_font_n331
   "M\13UF\233\211RE\62\1\4N\16X\306\14\321D\345B\221\220&\0\4O\12UF\33\13E"
   "b\21\4Q\15uF\233t\300Dr\20N\0 \254\14f\306\253Q\314BK\232\0\0";
 
-/* Authentic Nokia 3310 Greek glyphs, generated from the extracted PBM files. */
+/* MrPixel Greek glyphs are generated from the bundled TTF at build time. */
 #include "n3310_greek_smallbold.inc"
