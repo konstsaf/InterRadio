@@ -76,7 +76,7 @@ void logEvent(const char* level, const String& message) {
         diagnosticLog[slot] = entry;
         ++diagnosticLogCount;
     }
-    Serial.println(entry);
+    
 }
 
 String timezoneSetting = "UTC0";
@@ -206,18 +206,12 @@ void printMemoryDiagnostics() {
     const uint32_t flashSize = ESP.getFlashChipSize();
     const uint32_t psramSize = ESP.getPsramSize();
 
-    Serial.println("[MEMORY] Runtime diagnostics:");
-    Serial.printf("  Flash: %u bytes (%.2f MiB)\n",
-                  static_cast<unsigned int>(flashSize),
-                  static_cast<double>(flashSize) / (1024.0 * 1024.0));
-    Serial.printf("  PSRAM found: %s\n", psramFound() ? "yes" : "no");
-    Serial.printf("  PSRAM: %u bytes (%.2f MiB)\n",
-                  static_cast<unsigned int>(psramSize),
-                  static_cast<double>(psramSize) / (1024.0 * 1024.0));
-    Serial.printf("  Free PSRAM: %u bytes\n",
-                  static_cast<unsigned int>(ESP.getFreePsram()));
-    Serial.printf("  Free heap: %u bytes\n",
-                  static_cast<unsigned int>(ESP.getFreeHeap()));
+    
+    
+    
+    
+    
+    
 }
 
 bool initializeFilesystem() {
@@ -581,7 +575,7 @@ void startSetupAccessPoint() {
 
     if (!WiFi.softAP(setupSSID.c_str(), setupPassword.c_str())) {
         lastWiFiError = "Не удалось запустить точку доступа настройки.";
-        Serial.println("[WiFi] ERROR: setup AP could not be started");
+        
         nextWiFiAttemptAt = millis() + WIFI_RETRY_INTERVAL_MS;
         return;
     }
@@ -590,11 +584,10 @@ void startSetupAccessPoint() {
     dnsStarted = dnsServer.start(53, "*", WiFi.softAPIP());
     logEvent("WIFI", String("Setup AP started: ") + setupSSID);
 
-    Serial.println("[WiFi] Setup access point is ready");
-    Serial.printf("[WiFi] AP SSID: %s\n", setupSSID.c_str());
-    Serial.printf("[WiFi] AP password: %s\n", setupPassword.c_str());
-    Serial.printf("[WiFi] Open http://%s/\n",
-                  WiFi.softAPIP().toString().c_str());
+    
+    
+    
+    
 }
 
 void beginStationConnection(const String& ssid, const String& password) {
@@ -608,7 +601,7 @@ void beginStationConnection(const String& ssid, const String& password) {
     nextWiFiAttemptAt = millis() + WIFI_CONNECT_TIMEOUT_MS;
     logEvent("WIFI", String("Connecting to network: ") + ssid);
 
-    Serial.printf("[WiFi] Connecting to network '%s'\n", ssid.c_str());
+    
 }
 
 void handleRoot() {
@@ -1235,7 +1228,7 @@ void handleFirmwareUploadStream() {
         if (!filename.endsWith(".bin")) {
             firmwareUploadError = "Выберите бинарный файл прошивки с расширением .bin.";
             logEvent("ERROR", "OTA rejected: filename is not .bin");
-            Serial.println("[OTA] Rejected upload: filename is not .bin");
+            
             return;
         }
 
@@ -1251,13 +1244,13 @@ void handleFirmwareUploadStream() {
             firmwareUploadError = String("Не удалось начать обновление: ") +
                                   Update.errorString();
             logEvent("ERROR", String("OTA begin failed: ") + Update.errorString());
-            Serial.printf("[OTA] Begin failed: %s\n", Update.errorString());
+            
             return;
         }
 
         firmwareUploadActive = true;
         logEvent("OTA", String("Firmware upload started: ") + upload.filename);
-        Serial.printf("[OTA] Receiving firmware: %s\n", upload.filename.c_str());
+        
         return;
     }
 
@@ -1271,7 +1264,7 @@ void handleFirmwareUploadStream() {
             firmwareUploadError = String("Ошибка записи прошивки: ") +
                                   Update.errorString();
             logEvent("ERROR", String("OTA write failed: ") + Update.errorString());
-            Serial.printf("[OTA] Write failed: %s\n", Update.errorString());
+            
         } else {
             firmwareUploadBytesReceived += written;
         }
@@ -1287,10 +1280,7 @@ void handleFirmwareUploadStream() {
                 logEvent("ERROR", String("OTA upload size mismatch; received ") +
                                      String(firmwareUploadBytesReceived) +
                                      ", expected " + String(upload.totalSize));
-                Serial.printf(
-                    "[OTA] Upload size mismatch: received=%lu, expected=%lu\n",
-                    static_cast<unsigned long>(firmwareUploadBytesReceived),
-                    static_cast<unsigned long>(upload.totalSize));
+                
                 Update.abort();
             } else {
                 // Update.progress() excludes its buffered final block until end(true).
@@ -1300,18 +1290,14 @@ void handleFirmwareUploadStream() {
                 if (finalized) {
                     firmwareUploadSucceeded = true;
                     logEvent("OTA", String("Firmware image validated; bytes received: ") + String(bytesReceived));
-                    Serial.printf("[OTA] Firmware accepted: %lu bytes\n",
-                                  static_cast<unsigned long>(bytesReceived));
+                    
                 } else {
                     const int updateError = Update.getError();
                     firmwareUploadError =
                         String("Образ не прошёл проверку: ") + Update.errorString();
                     logEvent("ERROR", String("OTA finalization failed: ") + Update.errorString());
                     logEvent("ERROR", String("OTA finalization failed: ") + Update.errorString());
-                    Serial.printf(
-                        "[OTA] Finalization failed: error=%d (%s), received=%lu\n",
-                        updateError, Update.errorString(),
-                        static_cast<unsigned long>(bytesReceived));
+                    
                 }
             }
         } else if (firmwareUploadActive) {
@@ -1329,7 +1315,7 @@ void handleFirmwareUploadStream() {
         firmwareUploadSucceeded = false;
         firmwareUploadError = "Загрузка файла была прервана.";
         logEvent("WARN", "OTA upload aborted");
-        Serial.println("[OTA] Upload aborted");
+        
     }
 }
 
@@ -1346,7 +1332,7 @@ void handleFirmwareUploadComplete() {
 
     sendJson(200, "{\"updated\":true,\"restarting\":true}");
     logEvent("OTA", "Update complete; restarting device");
-    Serial.println("[OTA] Update complete; restarting device");
+    
     delay(1200);
     ESP.restart();
 }
@@ -1494,7 +1480,7 @@ void configureWebServer() {
     webServer.on("/connecttest.txt", HTTP_GET, handleRoot);
     webServer.on("/ncsi.txt", HTTP_GET, handleRoot);
     webServer.begin();
-    Serial.printf("[WEB] HTTP server listening on port %u\n", HTTP_PORT);
+    
 }
 
 void serviceNetwork() {
@@ -1510,8 +1496,7 @@ void serviceNetwork() {
         if (!reportedWiFiConnection) {
             logEvent("WIFI", String("Connected; IP: ") + WiFi.localIP().toString() +
                                  ", RSSI: " + String(WiFi.RSSI()) + " dBm");
-            Serial.printf("[WiFi] Connected. IP: %s, RSSI: %d dBm\n",
-                          WiFi.localIP().toString().c_str(), WiFi.RSSI());
+            
             reportedWiFiConnection = true;
             applyTimezone(true);
         }
@@ -1527,7 +1512,7 @@ void serviceNetwork() {
             pendingPassword = "";
             pendingWiFiCredentials = false;
             lastWiFiError = "";
-            Serial.println("[WiFi] New network credentials saved to NVS");
+            
         }
         return;
     }
@@ -1549,7 +1534,7 @@ void serviceNetwork() {
         logEvent("ERROR", "Wi-Fi connection attempt timed out");
         logEvent("ERROR", "Wi-Fi connection attempt timed out");
         nextWiFiAttemptAt = now + WIFI_RETRY_INTERVAL_MS;
-        Serial.println("[WiFi] Connection attempt timed out");
+        
     }
 
     if (!setupAPActive && savedSSID.length() == 0 &&
@@ -1592,10 +1577,7 @@ void serviceEncoderControls() {
                 const auto* item = stationInFolderAt(
                     folderId, static_cast<size_t>(next));
                 previewStationId = item != nullptr ? item->id : 0;
-                Serial.printf("[CONTROL] Station preview: %s (%u/%u)\n",
-                              stationDisplayName(previewStation()).c_str(),
-                              static_cast<unsigned int>(next + 1),
-                              static_cast<unsigned int>(count));
+                
             }
             stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
             catalogMenuDirty = true;
@@ -1621,9 +1603,7 @@ void serviceEncoderControls() {
                 if (audioEngine != nullptr) audioEngine->setVolume(currentVolume);
                 volumeNeedsSave = true;
                 volumeSaveDeadline = now + VOLUME_SAVE_DELAY_MS;
-                Serial.printf("[CONTROL] Volume: %u/25 (%u%%)\n",
-                              static_cast<unsigned int>(currentVolume),
-                              static_cast<unsigned int>(currentVolume) * 4);
+                
             }
         }
     } else if (event == InterRadioEncoder::Event::ButtonShort) {
@@ -1639,7 +1619,7 @@ void serviceEncoderControls() {
             }
             stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
             catalogMenuDirty = true;
-            Serial.println("[CONTROL] Station selection opened");
+            
         } else if (encoderMode == EncoderMode::Stations) {
             const auto* selected = previewStation();
             const uint32_t previousStationId = stationCatalog.currentStationId();
@@ -1647,8 +1627,7 @@ void serviceEncoderControls() {
                 encoderMode = EncoderMode::Playback;
                 stationSelectionDeadline = 0;
                 nextDisplayUpdateAt = 0;
-                Serial.printf("[CONTROL] Station selected: %s\n",
-                              stationDisplayName(selected).c_str());
+                
                 if (selected->id != previousStationId && audioEngine != nullptr) {
                     audioEngine->stopSong();
                     streamRequested = false;
@@ -1675,8 +1654,7 @@ void serviceEncoderControls() {
                 encoderMode = EncoderMode::Stations;
                 stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
                 catalogMenuDirty = true;
-                Serial.printf("[CONTROL] Folder selected: %s\n",
-                              selectedFolder->name.c_str());
+                
             }
         }
     } else if (event == InterRadioEncoder::Event::ButtonLong) {
@@ -1685,7 +1663,7 @@ void serviceEncoderControls() {
             previewFolderId = stationCatalog.currentFolderId();
             stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
             catalogMenuDirty = true;
-            Serial.println("[CONTROL] Folder selection opened");
+            
         } else if (encoderMode == EncoderMode::Folders) {
             // Cancel folder preview; the persisted current folder is unchanged.
             encoderMode = EncoderMode::Stations;
@@ -1697,10 +1675,10 @@ void serviceEncoderControls() {
                                           : 0);
             stationSelectionDeadline = now + STATION_SELECTION_TIMEOUT_MS;
             catalogMenuDirty = true;
-            Serial.println("[CONTROL] Folder selection cancelled");
+            
         } else {
             // The current firmware has no Bluetooth audio implementation yet.
-            Serial.println("[CONTROL] Playback long-press reserved for Bluetooth mode");
+            
         }
     }
 
@@ -1712,15 +1690,14 @@ void serviceEncoderControls() {
         previewStationId = stationCatalog.currentStationId();
         previewFolderId = stationCatalog.currentFolderId();
         stationSelectionDeadline = 0;
-        Serial.println("[CONTROL] Catalog selection timeout; playback unchanged");
+        
     }
 
     if (volumeNeedsSave &&
         static_cast<int32_t>(now - volumeSaveDeadline) >= 0) {
         preferences.putUChar("volume25", currentVolume);
         volumeNeedsSave = false;
-        Serial.printf("[SETTINGS] Encoder volume saved: %u/25\n",
-                      static_cast<unsigned int>(currentVolume));
+        
     }
 }
 
@@ -1800,6 +1777,19 @@ void serviceDisplay() {
         return;
     }
 
+    if (setupAPActive) {
+        if (static_cast<int32_t>(now - nextDisplayUpdateAt) >= 0) {
+            nextDisplayUpdateAt = now + 1000;
+            InterRadioDisplay::renderSetupAccessPoint(
+                InterRadioLocalization::text("oled.setup.title"),
+                InterRadioLocalization::text("oled.setup.ssid"), setupSSID,
+                InterRadioLocalization::text("oled.setup.password"), setupPassword,
+                InterRadioLocalization::text("oled.setup.address"),
+                WiFi.softAPIP().toString());
+        }
+        return;
+    }
+
     const String stationLine = stationDisplayName(currentStation());
     const String trackLine = currentStreamTitle;
 
@@ -1837,15 +1827,14 @@ void startRadioStream() {
     radioStreamReady = false;
     currentStreamTitle = "";
     currentStreamStationName = "";
-    Serial.printf("[RADIO] Connecting to %s (%s)\n",
-                  stationDisplayName(station).c_str(), station->url.c_str());
+    
     digitalWrite(AMPLIFIER_ENABLE_PIN, HIGH);
 
     if (audioEngine->connecttohost(station->url.c_str())) {
         streamRequested = true;
-        Serial.println("[RADIO] Stream request accepted by audio library");
+        
     } else {
-        Serial.println("[RADIO] Could not start stream request");
+        
         digitalWrite(AMPLIFIER_ENABLE_PIN, LOW);
         nextStreamAttemptAt = millis() + STREAM_RETRY_INTERVAL_MS;
     }
@@ -1857,7 +1846,7 @@ void serviceRadio() {
 
     if (!wifiConnected) {
         if (streamRequested) {
-            Serial.println("[WiFi] Connection lost; stopping current stream");
+            
             audioEngine->stopSong();
             radioStreamReady = false;
             currentStreamTitle = "";
@@ -1879,25 +1868,22 @@ void serviceRadio() {
 }  // namespace
 
 void setup() {
-    Serial.begin(115200);
+    
     delay(250);
-    Serial.println();
-    Serial.println("InterRadio: Wi-Fi setup portal and radio web interface");
+    
+    
 
     // The onboard RGB LED is an addressable WS2812-style device:
     // send an explicit all-zero frame; pinMode(OUTPUT/LOW) is not sufficient.
     rgbLedWrite(RGB_LED_PIN, 0, 0, 0);
-    Serial.printf("[POWER] Onboard RGB LED forced off on GPIO%u\n", RGB_LED_PIN);
+    
 
     printMemoryDiagnostics();
 
     if (InterRadioDisplay::begin()) {
-        Serial.printf("[OLED] SSD1306 ready: %dx%d, I2C 0x%02X, SDA=%u SCL=%u\n",
-                      InterRadioDisplay::WIDTH, InterRadioDisplay::HEIGHT,
-                      InterRadioDisplay::I2C_ADDRESS,
-                      InterRadioDisplay::SDA_PIN, InterRadioDisplay::SCL_PIN);
+        
     } else {
-        Serial.println("[OLED] WARNING: SSD1306 not detected; continuing without display");
+        
     }
 
     preferences.begin(SETTINGS_NAMESPACE, false);
@@ -1937,12 +1923,12 @@ void setup() {
     Audio::audio_info_callback = onAudioInfo;
     audioEngine = new Audio();
     if (audioEngine == nullptr) {
-        Serial.println("[FATAL] Could not create Audio instance");
+        
         return;
     }
 
     if (!audioEngine->setPinout(I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN)) {
-        Serial.println("[FATAL] Audio I2S pin initialization failed");
+        
         return;
     }
 
@@ -1955,9 +1941,7 @@ void setup() {
         return -60.0f + (60.0f * position);
     });
 
-    Serial.printf("[AUDIO] I2S BCLK=%u LRC=%u DOUT=%u, AMP_EN=%u\n",
-                  I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN,
-                  AMPLIFIER_ENABLE_PIN);
+    
     timezoneSetting = preferences.getString("timezone", "UTC0");
     if (!validTimezone(timezoneSetting)) timezoneSetting = "UTC0";
     applyTimezone(false);
@@ -1994,21 +1978,19 @@ void setup() {
     audioEngine->setTone(static_cast<float>(equalizerBass),
                          static_cast<float>(equalizerMid),
                          static_cast<float>(equalizerTreble));
-    Serial.printf("[AUDIO] Initial volume: %u/25 steps (linear dB curve)\n",
-                  currentVolume);
+    
 
     WiFi.persistent(false);
     WiFi.setSleep(false);
 
     if (savedSSID.length() > 0) {
-        Serial.printf("[WiFi] Connecting to saved network '%s'\n",
-                      savedSSID.c_str());
+        
         WiFi.mode(WIFI_STA);
         WiFi.setAutoReconnect(true);
         WiFi.begin(savedSSID.c_str(), savedPassword.c_str());
         nextWiFiAttemptAt = millis() + WIFI_CONNECT_TIMEOUT_MS;
     } else {
-        Serial.println("[WiFi] No saved network; starting setup access point");
+        
         nextWiFiAttemptAt = millis();
         startSetupAccessPoint();
     }
