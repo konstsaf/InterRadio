@@ -25,7 +25,7 @@ h1{font-size:clamp(24px,4vw,34px);line-height:1.15;margin:0 0 9px}h2{font-size:1
 label{display:block;font-size:13px;color:var(--muted);margin:15px 0 7px}input{width:100%;background:#0d1727;border:1px solid #344761;border-radius:10px;padding:12px 13px;color:var(--text);font:inherit;outline:none}input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #54d6b222}select{width:100%;background:#0d1727;border:1px solid #344761;border-radius:10px;padding:12px 13px;color:var(--text);font:inherit}
 button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;font-weight:750;padding:12px 17px;border-radius:10px;cursor:pointer}.secondary{background:var(--panel2);border:1px solid #3a506d;color:var(--text);padding:9px 13px;border-radius:10px;cursor:pointer}.primary:disabled,.secondary:disabled{opacity:.5;cursor:wait}
 .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px}.hint{font-size:13px;margin-top:12px}.message{margin-top:14px;padding:11px 13px;border-radius:10px;background:#102b29;color:#aaf0dc;font-size:14px;display:none}.message.error{background:#351d29;color:#ffc0c5}
-.network-list{margin-top:12px;display:grid;gap:8px}.network{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:#101a2a;color:var(--text);cursor:pointer}.network:hover{border-color:#6686a8}.network small{color:var(--muted)}
+.network-list{margin-top:12px;display:grid;gap:8px}.network{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:#101a2a;color:var(--text);cursor:pointer}.network:hover{border-color:#6686a8}.network small{color:var(--muted)}.station-choice{width:100%;cursor:pointer}.station-choice.active{border-color:var(--accent);background:#12312d}.station-choice:disabled{opacity:.55;cursor:wait}
 .volume{display:flex;align-items:center;gap:14px;margin-top:22px}.volume input{padding:0;accent-color:var(--accent)}.volume strong{min-width:48px;text-align:right}.equalizer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}.eq-control label{margin:0 0 8px}.eq-control input{padding:0;accent-color:var(--accent)}.eq-control output{display:block;text-align:center;color:var(--muted);font-size:12px;margin-top:4px}
 .logbox{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto;background:#08111f;border:1px solid var(--line);border-radius:10px;padding:14px;font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c8d7e9}.hidden{display:none!important}.full{grid-column:1/-1}.footer{margin-top:20px;text-align:center;font-size:12px;color:#74869f}
 @media(max-width:720px){header{padding:16px}.grid{grid-template-columns:1fr}.card{padding:19px}main{margin-top:18px}.full{grid-column:auto}}
@@ -48,6 +48,13 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 <div class="statrow"><span data-i18n="web.signal">Уровень сигнала</span><span class="value" id="wifi-rssi">—</span></div>
 <div class="statrow"><span data-i18n="web.access.point">Точка настройки</span><span class="value" id="ap-state">—</span></div>
 <button class="secondary" style="margin-top:15px" onclick="showTab('settings')" data-i18n="web.configure.wifi">Настроить Wi-Fi</button>
+</div>
+<div class="card full" id="radio-catalog">
+<div class="eyebrow" data-i18n="web.radio.stations">Радиостанции</div><h2 data-i18n="web.radio.choose">Выбор станции</h2>
+<label for="radio-folder-select" data-i18n="web.radio.folder">Папка</label>
+<select id="radio-folder-select" aria-label="Папка радиостанций" data-i18n-aria-label="web.radio.folder"></select>
+<div id="radio-station-list" class="network-list"><p data-i18n="web.radio.loading">Загрузка списка станций…</p></div>
+<div id="radio-station-message" class="message" role="status"></div>
 </div>
 </section>
 <section id="stations" class="grid hidden">
@@ -187,7 +194,7 @@ button{font:inherit}.primary{background:var(--accent);border:0;color:#08251e;fon
 </main>
 <script>
 const $=id=>document.getElementById(id);
-function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['radio','stations','settings','updates'].forEach(id=>$(id).classList.toggle('hidden',name!==id));if(name==='stations')refreshCatalog();if(name==='settings'){refreshStatus();refreshLog()}if(name==='updates')refreshLanguageStatus()}
+function showTab(name){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['radio','stations','settings','updates'].forEach(id=>$(id).classList.toggle('hidden',name!==id));if(name==='radio')refreshRadioCatalog();if(name==='stations')refreshCatalog();if(name==='settings'){refreshStatus();refreshLog()}if(name==='updates')refreshLanguageStatus()}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
 function message(text,error=false){const el=$('wifi-message');el.textContent=text;el.className='message'+(error?' error':'');el.style.display='block'}
 let activeTranslations={};
@@ -248,6 +255,7 @@ function applyLocalization(data){
   el.placeholder=value!==undefined?value:placeholderDefaults.get(el);
  });
  $('locale-current').textContent=tr('web.language.active.value','Активен: ')+data.displayName;
+ if(radioCatalogData)renderRadioStationList();
  document.querySelectorAll('.eq-control output').forEach(el=>{const id=el.id.replace('-value','');const input=$(id);if(input)el.textContent=input.value+' '+tr('web.unit.db','дБ')});
  const select=$('header-locale');
  if(select&&Array.from(select.options).some(option=>option.value===data.locale))
@@ -358,6 +366,68 @@ $('language-form').addEventListener('submit',e=>{
  xhr.send(form);
 });
 let stationCatalogData=null;
+let radioCatalogData=null;
+function renderRadioStationList(){
+ const list=$('radio-station-list'), select=$('radio-folder-select');
+ if(!radioCatalogData||!select.value){list.textContent=tr('web.radio.empty','В выбранной папке нет станций.');return}
+ const folderId=Number(select.value);
+ const stations=radioCatalogData.stations.filter(item=>item.folderId===folderId);
+ list.replaceChildren();
+ if(!stations.length){const empty=document.createElement('p');empty.textContent=tr('web.radio.empty','В выбранной папке нет станций.');list.append(empty);return}
+ stations.forEach(station=>{
+  const button=document.createElement('button');button.type='button';
+  const playing=Number(station.id)===Number(radioCatalogData.currentStationId);
+  button.className='network station-choice'+(playing?' active':'');
+  button.setAttribute('aria-pressed',playing?'true':'false');
+  const name=document.createElement('strong');name.textContent=station.name||station.url;
+  const state=document.createElement('small');state.textContent=playing?tr('web.radio.playing','Сейчас играет'):'';
+  button.append(name,state);
+  button.addEventListener('click',()=>playRadioStation(station));
+  list.append(button);
+ });
+}
+function renderRadioCatalog(data,resetFolder=false){
+ radioCatalogData=data;
+ const select=$('radio-folder-select');
+ const previous=Number(select.value);
+ select.replaceChildren();
+ data.folders.forEach(folder=>{
+  const option=document.createElement('option');option.value=folder.id;option.textContent=folder.name;select.append(option);
+ });
+ if(!data.folders.length){
+  select.disabled=true;
+  $('radio-station-list').textContent=tr('web.radio.empty','В выбранной папке нет станций.');
+  return;
+ }
+ select.disabled=false;
+ const keepPrevious=!resetFolder&&data.folders.some(folder=>folder.id===previous);
+ select.value=String(keepPrevious?previous:data.currentFolderId);
+ if(!select.value)select.value=String(data.folders[0].id);
+ renderRadioStationList();
+}
+async function refreshRadioCatalog(){
+ try{renderRadioCatalog(await api('/api/v1/catalog'),!radioCatalogData)}
+ catch(e){$('radio-station-list').textContent=e.message}
+}
+async function playRadioStation(station){
+ const buttons=$('radio-station-list').querySelectorAll('button');
+ buttons.forEach(button=>button.disabled=true);
+ const output=$('radio-station-message');output.style.display='none';
+ try{
+  const body=new URLSearchParams({action:'playStation',id:String(station.id)});
+  const data=await api('/api/v1/catalog/action',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+  stationCatalogData=data;renderCatalog(data);
+  renderRadioCatalog(data,true);
+  output.textContent=tr('web.radio.selected','Выбрана станция: ')+(station.name||station.url);
+  output.className='message';output.style.display='block';
+  await refreshStatus();
+ }catch(e){
+  output.textContent=e.message;output.className='message error';output.style.display='block';
+ }finally{
+  $('radio-station-list').querySelectorAll('button').forEach(button=>button.disabled=false);
+ }
+}
+$('radio-folder-select').addEventListener('change',renderRadioStationList);
 function catalogMessage(text,error=false){
  const el=$('catalog-message');el.textContent=text;el.className='message'+(error?' error':'');el.style.display='block';
 }
@@ -419,6 +489,7 @@ function renderCatalog(data){
  });
  if(data.folders.length===0){folderList.textContent=tr('web.catalog.folder.none','Папок нет');select.disabled=true}
  else{select.disabled=false}
+ renderRadioCatalog(data);
 }
 async function runCatalogAction(values){
  try{await catalogAction(values);catalogMessage(tr('web.catalog.saved','Каталог сохранён.'));return true}
@@ -483,6 +554,7 @@ async function refreshStatus(){
   const s=await api('/api/v1/status'),connected=s.connected;
   if(document.activeElement!==$('volume')){$('volume').value=s.volume;$('volume-value').textContent=(s.volume*4)+'%'}
   $('station').textContent=s.station||'InterRadio';
+  if(radioCatalogData&&s.currentStationId!==undefined){radioCatalogData.currentStationId=Number(s.currentStationId);radioCatalogData.currentFolderId=Number(s.currentFolderId);renderRadioStationList()}
   const eq=s.equalizer||{bass:0,mid:0,treble:0};
   [['bass','eq-bass'],['mid','eq-mid'],['treble','eq-treble']].forEach(([key,id])=>{if(document.activeElement!==$(id))$(id).value=eq[key]||0;$(id+'-value').textContent=(Number($(id).value)>0?'+':'')+$(id).value+' '+tr('web.unit.db','дБ')});
   $('track').textContent=s.folderSelection?tr('web.track.folder.selection','Выбор папки: вращайте энкодер, короткое нажатие откроет её станции.'):(s.stationSelection?tr('web.track.selection','Выбор станции: вращайте энкодер, короткое нажатие подтвердит выбор.'):(connected?(s.radioRequested?(s.streamReady?(s.streamTitle||tr('web.track.no.title','Название композиции не передаётся')):tr('web.track.starting','Ожидаем начало воспроизведения…')):tr('web.track.wait.start','Wi-Fi подключён. Запуск радиопотока…')):tr('web.track.waiting','Подключите устройство к Wi-Fi, чтобы начать воспроизведение.')));
@@ -567,7 +639,7 @@ function sendEqualizer(save=false){const values={bass:$('eq-bass').value,mid:$('
 function sendVolume(save=false){const value=$('volume').value;volumeRequest=volumeRequest.then(()=>api('/api/v1/volume',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({value,save:save?'1':'0'})})).catch(e=>message(e.message,true))}
 $('volume').addEventListener('input',()=>{$('volume-value').textContent=(Number($('volume').value)*4)+'%';clearTimeout(volumeTimer);volumeTimer=setTimeout(()=>sendVolume(false),70)});
 $('volume').addEventListener('change',()=>{clearTimeout(volumeTimer);sendVolume(true)});
-refreshLocalization();refreshLanguageStatus();refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('settings').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('updates').classList.contains('hidden'))refreshLanguageStatus()},2000);
+refreshLocalization();refreshRadioCatalog();refreshLanguageStatus();refreshStatus();setInterval(refreshStatus,5000);setInterval(()=>{if(!$('settings').classList.contains('hidden')&&$('log-auto').checked)refreshLog();if(!$('updates').classList.contains('hidden'))refreshLanguageStatus()},2000);
 </script>
 </body></html>
 )INTERRADIO_HTML";
