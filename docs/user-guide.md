@@ -54,7 +54,11 @@ The Radio page shows the current station and stream title, volume and three-band
 
 ![Settings page with Wi-Fi setup, time-zone controls and diagnostic log](img/screenshot_2026-12-12_18-19-57.png)
 
-The Settings page provides Wi-Fi configuration, time-zone settings and the diagnostic event log. To connect to a home network:
+The Settings page provides Wi-Fi configuration, time-zone settings and the diagnostic event log. Select Find networks to scan for nearby access points; the results show each network name, signal strength and whether it is protected.
+
+![Wi-Fi network scan results](img/screenshot_2026-12-12_18-20-28.png)
+
+To connect to a home network:
 1. Select Find networks.
 2. Choose the network, or enter its SSID manually.
 3. Enter its password (leave it empty for an open network).
