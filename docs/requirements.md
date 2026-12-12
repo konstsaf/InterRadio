@@ -57,7 +57,7 @@ Playback screen:
 - scrolling station name and stream title;
 - volume percentage and level bar.
 
-Long text scrolls by pixel movement. Three proportional Nokia 3310-derived font sizes are used; Greek glyph tables are compiled into all three. Built-in Russian and language-pack glyph resources provide additional Unicode coverage.
+Long text scrolls by pixel movement. Three proportional font sizes are used. The Latin and Cyrillic arrays are based on GidroByte/nokia-3310-fonts-u8g2 (MIT); separate Greek bitmap glyphs were reconstructed from a Nokia 3310 firmware resource, and their redistribution rights have not been established. Built-in Russian glyph rendering and language-pack IRF1 glyphs provide additional Unicode coverage.
 
 Encoder:
 - Playback: rotation changes volume; short press opens station selection in the current folder.
