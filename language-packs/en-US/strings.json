@@ -226,5 +226,9 @@
   "web.radio.playing": "Now playing",
   "web.radio.selected": "Selected station: ",
   "web.radio.loading": "Loading stations…",
-  "web.battery": "Battery charge"
+  "web.battery": "Battery charge",
+  "oled.setup.title": "WI-FI SETUP",
+  "oled.setup.ssid": "SSID",
+  "oled.setup.password": "PASSWORD",
+  "oled.setup.address": "ADDRESS"
 }
