@@ -11,7 +11,6 @@ namespace InterRadioSystemMenu {
 enum class Action : uint8_t {
     Continue,
     WiFiReset,
-    AudioSettings,
     FactoryReset,
     Restart
 };
@@ -27,12 +26,11 @@ inline void drawMenu(uint8_t selected) {
     static const String items[] = {
         InterRadioLocalization::text("oled.menu.continue"),
         InterRadioLocalization::text("oled.menu.wifi"),
-        InterRadioLocalization::text("oled.menu.audio"),
         InterRadioLocalization::text("oled.menu.factory"),
         InterRadioLocalization::text("oled.menu.restart")
     };
     InterRadioDisplay::renderSystemMenu(
-        InterRadioLocalization::text("oled.menu.title"), items, 5, selected, InterRadioLocalization::text("oled.menu.hint"));
+        InterRadioLocalization::text("oled.menu.title"), items, 4, selected, InterRadioLocalization::text("oled.menu.hint"));
 }
 
 inline bool confirm(InterRadioEncoder::Input& encoder,
@@ -71,10 +69,10 @@ inline void run(InterRadioEncoder::Input& encoder,
     while (true) {
         const InterRadioEncoder::Event event = encoder.service();
         if (event == InterRadioEncoder::Event::RotateCW) {
-            selected = static_cast<uint8_t>((selected + 1) % 5);
+            selected = static_cast<uint8_t>((selected + 1) % 4);
             drawMenu(selected);
         } else if (event == InterRadioEncoder::Event::RotateCCW) {
-            selected = static_cast<uint8_t>((selected + 4) % 5);
+            selected = static_cast<uint8_t>((selected + 3) % 4);
             drawMenu(selected);
         } else if (event == InterRadioEncoder::Event::ButtonShort) {
             switch (static_cast<Action>(selected)) {
@@ -90,18 +88,9 @@ inline void run(InterRadioEncoder::Input& encoder,
                     }
                     drawMenu(selected);
                     break;
-                case Action::AudioSettings:
-                    preferences.remove("volume25");
-                    preferences.remove("volume");
-                    showMessage(InterRadioLocalization::text("oled.menu.audio"), InterRadioLocalization::text("oled.message.audio.reset"));
-                    ESP.restart();
-                    break;
                 case Action::FactoryReset:
                     if (confirm(encoder, InterRadioLocalization::text("oled.menu.factory"),
                                 InterRadioLocalization::text("oled.confirm.factory"))) {
-                        // Factory reset removes all user data from both persistent
-                        // stores: NVS settings and the complete LittleFS data partition.
-                        // LittleFS.format() safely unmounts and remounts an active volume.
                         const bool filesystemCleared = LittleFS.format();
                         const bool settingsCleared =
                             filesystemCleared && preferences.clear();
