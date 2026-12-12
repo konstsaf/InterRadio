@@ -64,7 +64,7 @@ ZIP archives are written to dist/ and installed from Updates. See [English instr
 
 ## Documentation
 
-- [English index](docs/README.md) · [Индекс RU](docs/ru/README.md)
+- [User guide](docs/user-guide.md) · [English index](docs/README.md) · [Руководство пользователя RU](docs/ru/user-guide.md) · [Индекс RU](docs/ru/README.md)
 - [Architecture](docs/architecture.md) · [Архитектура RU](docs/ru/architecture.md)
 - [Requirements](docs/requirements.md) · [Требования RU](docs/ru/requirements.md)
 - [Station catalog](docs/station-catalog.md) · [Каталог RU](docs/ru/station-catalog.md)
