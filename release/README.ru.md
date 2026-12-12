@@ -47,7 +47,7 @@ URL потоков в примере приведены для демонстр�
 
 ## Атрибуция шрифта
 
-Шрифтовые ресурсы OLED основаны на **Nokja Original Small Bold** автора DeeJayy, опубликованном по лицензии MIT (авторское право © 2024–2026 deejayy.hu). См. [страницу исходного шрифта](https://webdraft.hu/fonts/nokja-original/) и файл `third_party/oled-font-assets/LICENSE` с уведомлениями и условиями лицензии. Для массивов U8g2 с латинскими и кириллическими glyph также сохранена атрибуция GidroByte/nokia-3310-fonts-u8g2.
+Греческие OLED-глифы основаны на **Nokja Original Small Bold** автора DeeJayy, опубликованном по лицензии MIT (авторское право © 2024–2026 deejayy.hu). См. [страницу исходного шрифта](https://webdraft.hu/fonts/nokja-original/) и файл `third_party/oled-font-assets/LICENSE` с уведомлениями и условиями лицензии. Для массивов U8g2 с латинскими и кириллическими glyph сохранена отдельная атрибуция GidroByte/nokia-3310-fonts-u8g2.
 
 ## Сборка из исходного кода
 
