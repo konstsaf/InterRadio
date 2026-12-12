@@ -88,7 +88,7 @@ Catalog limits are 32 folders and 128 stations, with one folder level. Blank sta
 
 Volume is 0–25 (4% per step) with a linear dB curve. Encoder volume is persisted after one second idle; web volume is persisted on slider release. Bass/Mid/Treble each range from −12 to +12 dB and are restored from NVS.
 
-OLED shows Wi-Fi signal, IP/AP address, clock, battery estimate, station, stream title and volume. Long titles scroll by pixels. Three Nokia 3310-derived proportional font sizes are compiled; Greek glyph tables are integrated in all three. Built-in Russian and package IRF1 glyphs extend Unicode coverage.
+OLED shows Wi-Fi signal, IP/AP address, clock, battery estimate, station, stream title and volume. Long titles scroll by pixels. Three proportional font sizes are compiled. The Latin and Cyrillic arrays are based on GidroByte/nokia-3310-fonts-u8g2 (MIT); separate Greek bitmap glyphs were reconstructed from a Nokia 3310 firmware resource, and their redistribution rights have not been established. Built-in Russian and package IRF1 glyphs extend Unicode coverage.
 
 Encoder: short press in playback opens stations; long press in station list opens folders; short press in folder list confirms; long press cancels folder preview. Ten seconds idle returns to playback without changing the playing station. Playback long press is reserved for Bluetooth; Bluetooth audio is not implemented.
 
