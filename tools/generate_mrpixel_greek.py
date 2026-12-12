@@ -29,7 +29,7 @@ def bitmap_bytes(image):
     width, height = image.size
     row_bytes = (width + 7) // 8
     result = []
-    pixels = image.convert("1")
+    pixels = image.convert("1", dither=Image.Dither.NONE)
     for y in range(height):
         for byte_x in range(row_bytes):
             value = 0
@@ -58,7 +58,9 @@ def reinforce_horizontal(image):
                 value = max(value, source_pixels[x + 1, y])
             target_pixels[x, y] = value
 
-    return reinforced.convert("1")
+    # Avoid Pillow's default Floyd-Steinberg dithering: it can introduce
+    # isolated pixels and uneven horizontal patterns in tiny OLED glyphs.
+    return reinforced.point(lambda value: 255 if value >= 128 else 0, mode="1")
 
 
 def render_glyph(font, character):
