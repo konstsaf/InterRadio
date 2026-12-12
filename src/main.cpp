@@ -415,6 +415,19 @@ uint8_t readBatteryPercent() {
     static uint32_t lastSampleAt = 0;
     static uint8_t smoothedPercent = 0;
     const uint32_t now = millis();
+    if (setupAPActive) {
+        if (static_cast<int32_t>(now - nextDisplayUpdateAt) >= 0) {
+            nextDisplayUpdateAt = now + 1000;
+            InterRadioDisplay::renderSetupAccessPoint(
+                InterRadioLocalization::text("oled.setup.title"),
+                InterRadioLocalization::text("oled.setup.ssid"), setupSSID,
+                InterRadioLocalization::text("oled.setup.password"), setupPassword,
+                InterRadioLocalization::text("oled.setup.address"),
+                WiFi.softAPIP().toString());
+        }
+        return;
+    }
+
 
     if (sampleCount == 0 || static_cast<uint32_t>(now - lastSampleAt) >= 1000) {
         // GPIO7 measures half of the cell voltage through the 1:1 divider.
@@ -1777,19 +1790,6 @@ void serviceDisplay() {
         return;
     }
 
-    if (setupAPActive) {
-        if (static_cast<int32_t>(now - nextDisplayUpdateAt) >= 0) {
-            nextDisplayUpdateAt = now + 1000;
-            InterRadioDisplay::renderSetupAccessPoint(
-                InterRadioLocalization::text("oled.setup.title"),
-                InterRadioLocalization::text("oled.setup.ssid"), setupSSID,
-                InterRadioLocalization::text("oled.setup.password"), setupPassword,
-                InterRadioLocalization::text("oled.setup.address"),
-                WiFi.softAPIP().toString());
-        }
-        return;
-    }
-
     const String stationLine = stationDisplayName(currentStation());
     const String trackLine = currentStreamTitle;
 
@@ -1805,10 +1805,9 @@ void serviceDisplay() {
     nextDisplayUpdateAt = now + 1000;
 
     const bool connected = WiFi.status() == WL_CONNECTED;
-    const String address = setupAPActive
-                               ? WiFi.softAPIP().toString()
-                               : (connected ? WiFi.localIP().toString()
-                                            : String(InterRadioLocalization::text("oled.network.offline")));
+    const String address = connected
+                               ? WiFi.localIP().toString()
+                               : String(InterRadioLocalization::text("oled.network.offline"));
     const int8_t rssi = connected ? static_cast<int8_t>(WiFi.RSSI()) : -100;
     const uint8_t batteryPercent = readBatteryPercent();
 
