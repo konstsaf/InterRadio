@@ -41,7 +41,7 @@ This is a coherent shared baseline, not per-glyph vertical centering. The varyin
 
 MrPixel is selected for an on-device OLED trial because its browser preview was judged visually cleaner. The active integration is being developed on the InterRadio feature branch; this does not yet approve the font for a release.
 
-The build-time generator reads the original TTF at `third_party/MrPixel/MrPixel.ttf` and creates the three Greek bitmap tables consumed by the existing OLED renderer. It preserves per-glyph baseline offsets. The small-bold and large-bold variants use a one-pixel bitmap expansion of the same source glyphs; no glyphs are manually redrawn.
+The build-time generator reads the original TTF at `third_party/MrPixel/MrPixel.ttf` and creates the three Greek bitmap tables consumed by the existing OLED renderer. It preserves per-glyph baseline offsets and uses native, unexpanded glyphs at 7 px for compact text and 10 px for playback titles. The legacy small-bold/large-bold table slots no longer artificially thicken Greek glyphs; no glyphs are manually redrawn.
 
 The generator requires Pillow and fontTools in the Python environment used by PlatformIO. Install them with:
 
