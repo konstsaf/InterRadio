@@ -76,3 +76,7 @@ ZIP archives are written to dist/ and installed from Updates. See [English instr
 The web UI uses local HTTP without application-level authentication. Do not expose the device to the internet or forward port 80. The diagnostic log is a 64-entry RAM buffer cleared on reboot.
 
 InterRadio project code is licensed under **GNU GPL-3.0-only**. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Acknowledgements
+
+Thanks to MrPizza for creating [MrPixel](https://mrpizzayum.itch.io/mrpixel), the pixel font used for Greek OLED glyphs.
