@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <Preferences.h>
+#include <LittleFS.h>
 #include "encoder_input.h"
 #include "oled_display.h"
 
@@ -98,9 +99,19 @@ inline void run(InterRadioEncoder::Input& encoder,
                 case Action::FactoryReset:
                     if (confirm(encoder, InterRadioLocalization::text("oled.menu.factory"),
                                 InterRadioLocalization::text("oled.confirm.factory"))) {
-                        // Keep LittleFS language packages; clear user settings,
-                        // including the selected locale and network credentials.
-                        preferences.clear();
+                        // Factory reset removes all user data from both persistent
+                        // stores: NVS settings and the complete LittleFS data partition.
+                        // LittleFS.format() safely unmounts and remounts an active volume.
+                        const bool filesystemCleared = LittleFS.format();
+                        const bool settingsCleared =
+                            filesystemCleared && preferences.clear();
+                        if (!filesystemCleared || !settingsCleared) {
+                            showMessage(
+                                InterRadioLocalization::text("oled.menu.factory"),
+                                InterRadioLocalization::text("oled.message.factory.failed"));
+                            drawMenu(selected);
+                            break;
+                        }
                         showMessage(InterRadioLocalization::text("oled.menu.factory"), InterRadioLocalization::text("oled.message.factory.reset"));
                         ESP.restart();
                     }
