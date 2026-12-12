@@ -218,5 +218,12 @@
   "web.track.wait.start": "Το Wi‑Fi συνδέθηκε. Εκκίνηση της ραδιοφωνικής ροής…",
   "web.footer.repository": "Αποθετήριο",
   "web.checking": "Έλεγχος…",
-  "oled.network.offline": "ΧΩΡΙΣ ΔΙΚΤΥΟ"
+  "oled.network.offline": "ΧΩΡΙΣ ΔΙΚΤΥΟ",
+  "web.radio.stations": "Ραδιοφωνικοί σταθμοί",
+  "web.radio.choose": "Επιλογή σταθμού",
+  "web.radio.folder": "Φάκελος",
+  "web.radio.empty": "Δεν υπάρχουν σταθμοί σε αυτόν τον φάκελο.",
+  "web.radio.playing": "Αναπαράγεται τώρα",
+  "web.radio.selected": "Επιλέχθηκε ο σταθμός: ",
+  "web.radio.loading": "Φόρτωση σταθμών…"
 }
