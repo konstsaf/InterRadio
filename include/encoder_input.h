@@ -149,26 +149,28 @@ class Input {
     // The GPIO interrupt is only a wake-up/edge indication. Debouncing and
     // press-duration classification deliberately stay outside the ISR.
     noInterrupts();
+    const bool edgeSeen = buttonInterruptSeen_;
     buttonInterruptSeen_ = false;
     interrupts();
 
     const uint32_t now = millis();
-    const int raw = digitalRead(BUTTON_PIN);
+    if (edgeSeen) {
+      const int raw = digitalRead(BUTTON_PIN);
+      if (raw != buttonRaw_) {
+        buttonRaw_ = raw;
+        buttonChangedAt_ = now;
+      }
 
-    if (raw != buttonRaw_) {
-      buttonRaw_ = raw;
-      buttonChangedAt_ = now;
-    }
-
-    if (raw != buttonStable_ &&
-        static_cast<uint32_t>(now - buttonChangedAt_) >=
-            BUTTON_DEBOUNCE_MS) {
-      buttonStable_ = raw;
-      if (buttonStable_ == LOW) {
-        pressedAt_ = now;
-        longPressReported_ = false;
-      } else if (!longPressReported_) {
-        return Event::ButtonShort;
+      if (raw != buttonStable_ &&
+          static_cast<uint32_t>(now - buttonChangedAt_) >=
+              BUTTON_DEBOUNCE_MS) {
+        buttonStable_ = raw;
+        if (buttonStable_ == LOW) {
+          pressedAt_ = now;
+          longPressReported_ = false;
+        } else if (!longPressReported_) {
+          return Event::ButtonShort;
+        }
       }
     }
 
