@@ -5,7 +5,7 @@ Import("env")
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 
 PROJECT = Path(env.subst("$PROJECT_DIR"))
@@ -19,9 +19,9 @@ CODEPOINTS = (
 )
 
 FONTS = {
-    "smallplain": ("n3310_greek_smallplain.inc", "u8g2_font_n3310_small_greek_glyph", 7),
-    "smallbold": ("n3310_greek_smallbold.inc", "u8g2_font_n3310_small_bold_greek_glyph", 7),
-    "largebold": ("n3310_greek_largebold.inc", "u8g2_font_n3310_big_greek_glyph", 10),
+    "smallplain": ("n3310_greek_smallplain.inc", "u8g2_font_n3310_small_greek_glyph", 8),
+    "smallbold": ("n3310_greek_smallbold.inc", "u8g2_font_n3310_small_bold_greek_glyph", 8),
+    "largebold": ("n3310_greek_largebold.inc", "u8g2_font_n3310_big_greek_glyph", 11),
 }
 
 
@@ -51,6 +51,9 @@ def render_glyph(font, character):
     draw = ImageDraw.Draw(image)
     draw.text((-left, -top), character, font=font, fill=1, anchor="ls")
 
+    # Slight horizontal-only reinforcement closes fragile strokes without
+    # increasing glyph height or filling vertical counters.
+    image = image.convert("L").filter(ImageFilter.MaxFilter((3, 1))).convert("1")
     baseline_offset = -top
     return image, baseline_offset
 
