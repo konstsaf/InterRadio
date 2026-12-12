@@ -252,6 +252,8 @@ bool loadPackage(const String& locale, Glyph* output, size_t& glyphCount,
 
 const char* builtinText(const char* key) {
     if (strcmp(key, "oled.network.offline") == 0) return "НЕТ СЕТИ";
+    if (strcmp(key, "oled.network.search") == 0) return "Поиск сети...";
+    if (strcmp(key, "oled.stream.loading") == 0) return "Загрузка потока";
     if (strcmp(key, "oled.setup.title") == 0) return "НАСТРОЙКА WI-FI";
     if (strcmp(key, "oled.setup.ssid") == 0) return "SSID";
     if (strcmp(key, "oled.setup.password") == 0) return "ПАРОЛЬ";
