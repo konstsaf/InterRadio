@@ -17,11 +17,11 @@ The Arduino framework is supplied through PlatformIO Espressif32. Its platform v
 
 ## Compiled OLED font assets
 
-The OLED font assets are based on **Nokja Original Small Bold** by DeeJayy, available as TTF and WOFF2. The upstream page describes it as a classic Nokia 3310-style reproduction with 768 glyphs, including Latin, Cyrillic and Greek. The page states the MIT License and copyright © 2024–2026 deejayy.hu:
+The Greek OLED glyph assets are based on **Nokja Original Small Bold** by DeeJayy, available as TTF and WOFF2. The upstream page describes it as a classic Nokia 3310-style reproduction with 768 glyphs, including Latin, Cyrillic and Greek. The page states the MIT License and copyright © 2024–2026 deejayy.hu:
 - Source and license information: https://webdraft.hu/fonts/nokja-original/
 - Upstream font files: NokjaOriginalSmallBold.ttf and NokjaOriginalSmallBold.woff2.
 
-The project also retains the applicable GidroByte/nokia-3310-fonts-u8g2 attribution for the Latin/Cyrillic U8g2 font arrays. Its upstream copyright and MIT license are preserved in third_party/oled-font-assets/LICENSE. The bundled license file includes both copyright notices.
+The Latin/Cyrillic U8g2 font arrays retain their separate GidroByte/nokia-3310-fonts-u8g2 attribution. The applicable upstream copyright and MIT license texts are preserved in third_party/oled-font-assets/LICENSE; the bundled file includes both copyright notices.
 
 ## Not integrated
 
