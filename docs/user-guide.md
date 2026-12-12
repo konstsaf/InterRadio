@@ -48,7 +48,7 @@ Open the address shown on the OLED in a browser connected to the same local netw
 
 ![Radio page with playback controls, equalizer, station selector and device status](img/screenshot_2026-12-12_18-19-09.png)
 
-The Radio page shows the current station and stream title, volume and three-band equalizer. The folder selector and station list allow direct selection; choosing a station starts playback. The device-status panel shows Wi-Fi connection details and an estimated battery percentage. Battery percentage is an estimate, not a calibrated fuel-gauge reading.
+The Radio page shows the current station and stream title, volume and three-band equalizer. The folder selector and station list allow direct selection; choosing a station starts playback. The device-status panel shows Wi-Fi connection details and an estimated battery percentage. Battery percentage is an estimate, not a calibrated fuel-gauge reading. During Wi-Fi connection, the OLED shows “Searching for network…”; after Wi-Fi connects, it shows “Loading stream…” while the audio stream buffer is being filled.
 
 ### Settings
 
