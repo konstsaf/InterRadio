@@ -146,31 +146,30 @@ class Input {
   }
 
   Event serviceButton() {
-    // The GPIO interrupt is only a wake-up/edge indication. Debouncing and
-    // press-duration classification deliberately stay outside the ISR.
+    // The GPIO interrupt marks an edge; debounce and press-duration
+    // classification deliberately remain in the main loop.
     noInterrupts();
     const bool edgeSeen = buttonInterruptSeen_;
     buttonInterruptSeen_ = false;
     interrupts();
 
     const uint32_t now = millis();
-    if (edgeSeen) {
-      const int raw = digitalRead(BUTTON_PIN);
-      if (raw != buttonRaw_) {
-        buttonRaw_ = raw;
-        buttonChangedAt_ = now;
-      }
+    const int raw = digitalRead(BUTTON_PIN);
+    if (edgeSeen && raw != buttonRaw_) {
+      buttonRaw_ = raw;
+      buttonChangedAt_ = now;
+    }
 
-      if (raw != buttonStable_ &&
-          static_cast<uint32_t>(now - buttonChangedAt_) >=
-              BUTTON_DEBOUNCE_MS) {
-        buttonStable_ = raw;
-        if (buttonStable_ == LOW) {
-          pressedAt_ = now;
-          longPressReported_ = false;
-        } else if (!longPressReported_) {
-          return Event::ButtonShort;
-        }
+    // Continue checking the debounce timer even when no new edge arrives.
+    if (buttonRaw_ != buttonStable_ &&
+        static_cast<uint32_t>(now - buttonChangedAt_) >=
+            BUTTON_DEBOUNCE_MS) {
+      buttonStable_ = buttonRaw_;
+      if (buttonStable_ == LOW) {
+        pressedAt_ = now;
+        longPressReported_ = false;
+      } else if (!longPressReported_) {
+        return Event::ButtonShort;
       }
     }
 
@@ -180,7 +179,6 @@ class Input {
       return Event::ButtonLong;
     }
     return Event::None;
-  }
-};
+  }};
 
 }  // namespace InterRadioEncoder
