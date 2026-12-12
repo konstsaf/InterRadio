@@ -48,7 +48,7 @@ Setup AP SSID resembles InterRadio-XXXX. Its generated ten-digit password is pri
 
 ## 5. Web application and API
 
-Tabs: Radio (station, stream title, volume, EQ); Stations (catalog and JSON import/export); Settings (Wi-Fi, time zone, diagnostics at bottom); Updates (local firmware upload and language-pack management).
+Tabs: Radio (current station, folder dropdown and station list with click-to-play, stream title, volume, EQ, and device status including estimated battery charge); Stations (catalog management and JSON import/export); Settings (Wi-Fi, time zone, diagnostics at bottom); Updates (local firmware upload and language-pack management).
 
 Main API routes:
 - GET /api/v1/status
