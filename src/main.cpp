@@ -122,6 +122,7 @@ uint32_t previewFolderId = 0;
 uint32_t stationSelectionDeadline = 0;
 uint32_t volumeSaveDeadline = 0;
 bool volumeNeedsSave = false;
+bool volumeDisplayDirty = false;
 
 const InterRadioStations::Station* currentStation() {
     return stationCatalog.findStation(stationCatalog.currentStationId());
@@ -1159,7 +1160,10 @@ void handleVolume() {
         return;
     }
 
-    currentVolume = static_cast<uint8_t>(requestedVolume);
+    if (currentVolume != static_cast<uint8_t>(requestedVolume)) {
+        currentVolume = static_cast<uint8_t>(requestedVolume);
+        volumeDisplayDirty = true;
+    }
     audioEngine->setVolume(currentVolume);
     // Persist only the final slider value, never every live movement update.
     if (webServer.hasArg("save") && webServer.arg("save") == "1") {
@@ -1600,6 +1604,7 @@ void serviceEncoderControls() {
                                 next > WEB_VOLUME_MAX ? WEB_VOLUME_MAX : next;
             if (bounded != currentVolume) {
                 currentVolume = static_cast<uint8_t>(bounded);
+                volumeDisplayDirty = true;
                 if (audioEngine != nullptr) audioEngine->setVolume(currentVolume);
                 volumeNeedsSave = true;
                 volumeSaveDeadline = now + VOLUME_SAVE_DELAY_MS;
@@ -1788,6 +1793,11 @@ void serviceDisplay() {
             InterRadioDisplay::renderScrollingMenuFooter(footer, now);
         }
         return;
+    }
+
+    if (volumeDisplayDirty) {
+        InterRadioDisplay::renderVolumeIndicator(currentVolume);
+        volumeDisplayDirty = false;
     }
 
     const String stationLine = stationDisplayName(currentStation());
