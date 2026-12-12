@@ -1807,7 +1807,7 @@ void serviceDisplay() {
     const String stationLine = stationDisplayName(currentStation());
     const String trackLine =
         wifiConnected && streamRequested && !radioStreamReady
-            ? String("Загрузка потока")
+            ? String(InterRadioLocalization::text("oled.stream.loading"))
             : currentStreamTitle;
 
     // Partial text-band refresh: 200 ms cadence, without retransmitting the
@@ -1825,7 +1825,7 @@ void serviceDisplay() {
     const String address = connected
                                ? WiFi.localIP().toString()
                                : (wifiConnecting
-                                      ? String("Поиск сети...")
+                                      ? String(InterRadioLocalization::text("oled.network.search"))
                                       : String(InterRadioLocalization::text("oled.network.offline")));
     const int8_t rssi = connected ? static_cast<int8_t>(WiFi.RSSI()) : -100;
     const uint8_t batteryPercent = readBatteryPercent();
