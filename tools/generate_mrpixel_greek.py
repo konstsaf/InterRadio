@@ -5,7 +5,7 @@ Import("env")
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFont
 
 
 PROJECT = Path(env.subst("$PROJECT_DIR"))
@@ -19,9 +19,9 @@ CODEPOINTS = (
 )
 
 FONTS = {
-    "smallplain": ("n3310_greek_smallplain.inc", "u8g2_font_n3310_small_greek_glyph", 8, False),
-    "smallbold": ("n3310_greek_smallbold.inc", "u8g2_font_n3310_small_bold_greek_glyph", 8, True),
-    "largebold": ("n3310_greek_largebold.inc", "u8g2_font_n3310_big_greek_glyph", 13, True),
+    "smallplain": ("n3310_greek_smallplain.inc", "u8g2_font_n3310_small_greek_glyph", 7),
+    "smallbold": ("n3310_greek_smallbold.inc", "u8g2_font_n3310_small_bold_greek_glyph", 7),
+    "largebold": ("n3310_greek_largebold.inc", "u8g2_font_n3310_big_greek_glyph", 10),
 }
 
 
@@ -41,7 +41,7 @@ def bitmap_bytes(image):
     return result
 
 
-def render_glyph(font, character, bold):
+def render_glyph(font, character):
     # Use the font's baseline anchor. The returned baseline offset is retained
     # per glyph, so capitals, lowercase, accents and descenders stay aligned.
     left, top, right, bottom = font.getbbox(character, anchor="ls")
@@ -52,22 +52,15 @@ def render_glyph(font, character, bold):
     draw.text((-left, -top), character, font=font, fill=1, anchor="ls")
 
     baseline_offset = -top
-    if bold:
-        # A one-pixel outline expansion keeps the original pixel design while
-        # providing a compact bold treatment for the two existing bold slots.
-        image = ImageOps.expand(image.convert("L"), border=1, fill=0)
-        image = image.filter(ImageFilter.MaxFilter(3)).convert("1")
-        baseline_offset += 1
-
     return image, baseline_offset
 
 
-def generate(font_dir, output_name, function_name, pixel_size, bold):
+def generate(font_dir, output_name, function_name, pixel_size):
     font = ImageFont.truetype(str(FONT_PATH), pixel_size)
     glyphs = []
     for codepoint in CODEPOINTS:
         character = chr(codepoint)
-        image, baseline_offset = render_glyph(font, character, bold)
+        image, baseline_offset = render_glyph(font, character)
         width, height = image.size
         if width > 255 or height > 255 or not -128 <= baseline_offset <= 127:
             raise ValueError(f"Glyph U+{codepoint:04X} exceeds bitmap limits")
@@ -128,5 +121,5 @@ if missing:
     formatted = ", ".join(f"U+{codepoint:04X}" for codepoint in missing)
     raise ValueError(f"MrPixel is missing required Greek glyphs: {formatted}")
 
-for directory, (filename, function, size, bold) in FONTS.items():
-    generate(directory, filename, function, size, bold)
+for directory, (filename, function, size) in FONTS.items():
+    generate(directory, filename, function, size)
