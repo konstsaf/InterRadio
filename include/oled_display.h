@@ -330,6 +330,20 @@ inline void render(const String& address, const String& clockText,
 
 
 
+inline void renderSetupAccessPoint(const String& title,
+                                    const String& ssidLabel, const String& ssid,
+                                    const String& passwordLabel, const String& password,
+                                    const String& addressLabel, const String& address) {
+    if (!ready) return;
+    display.clearBuffer();
+    drawLine(title, 10, WIDTH - 2, false, true);
+    display.drawHLine(0, 13, WIDTH);
+    drawLine(ssidLabel + ": " + ssid, 27, WIDTH - 2, false, true);
+    drawLine(passwordLabel + ": " + password, 43, WIDTH - 2, false, true);
+    drawLine(addressLabel + ": " + address, 60, WIDTH - 2, false, true);
+    display.sendBuffer();
+}
+
 inline void renderScrollingLines(const String& station, const String& track,
                                  uint32_t now) {
     if (!ready) return;
