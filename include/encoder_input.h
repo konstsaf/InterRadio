@@ -1,8 +1,6 @@
 #pragma once
 
 #include <Arduino.h>
-#include <driver/gpio.h>
-#include <soc/gpio_struct.h>
 
 namespace InterRadioEncoder {
 
@@ -28,18 +26,10 @@ class Input {
     pinMode(CHANNEL_A_PIN, INPUT_PULLUP);
     pinMode(CHANNEL_B_PIN, INPUT_PULLUP);
 
-    noInterrupts();
     previousAB_ = readAB();
-    rotationAccumulator_ = 0;
-    pendingDetents_ = 0;
-    interrupts();
-
     buttonRaw_ = digitalRead(BUTTON_PIN);
     buttonStable_ = buttonRaw_;
     buttonChangedAt_ = millis();
-
-    attachInterruptArg(CHANNEL_A_PIN, handleRotationInterrupt, this, CHANGE);
-    attachInterruptArg(CHANNEL_B_PIN, handleRotationInterrupt, this, CHANGE);
   }
 
   Event service() {
@@ -65,9 +55,8 @@ class Input {
   }
 
  private:
-  volatile uint8_t previousAB_ = 0;
-  volatile int8_t rotationAccumulator_ = 0;
-  volatile int16_t pendingDetents_ = 0;
+  uint8_t previousAB_ = 0;
+  int8_t rotationAccumulator_ = 0;
   int buttonRaw_ = HIGH;
   int buttonStable_ = HIGH;
   uint32_t buttonChangedAt_ = 0;
@@ -75,65 +64,35 @@ class Input {
   bool longPressReported_ = false;
   Event pendingEvent_ = Event::None;
 
-  static void IRAM_ATTR handleRotationInterrupt(void* context) {
-    static_cast<Input*>(context)->captureRotation();
-  }
-
-  // GPIO 11 and 12 are in GPIO.in (pins 0..31). Reading the peripheral
-  // register directly avoids calling flash-resident GPIO helper code in ISR.
-  uint8_t IRAM_ATTR readAB() const {
-    const uint32_t levels = GPIO.in;
-    const uint8_t a = static_cast<uint8_t>((levels >> CHANNEL_A_PIN) & 1U);
-    const uint8_t b = static_cast<uint8_t>((levels >> CHANNEL_B_PIN) & 1U);
+  uint8_t readAB() const {
+    const uint8_t a = digitalRead(CHANNEL_A_PIN) == HIGH ? 1U : 0U;
+    const uint8_t b = digitalRead(CHANNEL_B_PIN) == HIGH ? 1U : 0U;
     return static_cast<uint8_t>((a << 1) | b);
   }
 
-  void IRAM_ATTR captureRotation() {
-    const uint8_t currentAB = readAB();
-    const uint8_t previousAB = previousAB_;
-    const uint8_t changed = static_cast<uint8_t>(previousAB ^ currentAB);
-
-    if (changed == 1U || changed == 2U) {
-      const bool directionPositive =
-          ((previousAB & 1U) != 0U) != ((currentAB & 2U) != 0U);
-      const int8_t delta = directionPositive ? 1 : -1;
-      const int8_t accumulated =
-          static_cast<int8_t>(rotationAccumulator_ + delta);
-      rotationAccumulator_ = accumulated;
-
-      if (accumulated >= 4) {
-        rotationAccumulator_ = 0;
-        const int16_t pending = pendingDetents_;
-        if (pending < 32767) {
-          pendingDetents_ = static_cast<int16_t>(pending + 1);
-        }
-      } else if (accumulated <= -4) {
-        rotationAccumulator_ = 0;
-        const int16_t pending = pendingDetents_;
-        if (pending > -32768) {
-          pendingDetents_ = static_cast<int16_t>(pending - 1);
-        }
-      }
-    } else if (changed == 3U) {
-      rotationAccumulator_ = 0;
-    }
-
-    previousAB_ = currentAB;
-  }
-
   Event serviceRotation() {
-    int16_t detents;
-    noInterrupts();
-    detents = pendingDetents_;
-    if (detents > 0) {
-      pendingDetents_ = static_cast<int16_t>(detents - 1);
-    } else if (detents < 0) {
-      pendingDetents_ = static_cast<int16_t>(detents + 1);
-    }
-    interrupts();
+    // Polling avoids an interrupt handler and keeps encoder handling out of
+    // the audio callback path. Invalid two-bit jumps are ignored.
+    static const int8_t transitions[16] = {
+        0, -1, 1, 0,
+        1, 0, 0, -1,
+        -1, 0, 0, 1,
+        0, 1, -1, 0};
 
-    if (detents > 0) return Event::RotateCW;
-    if (detents < 0) return Event::RotateCCW;
+    const uint8_t currentAB = readAB();
+    const uint8_t index =
+        static_cast<uint8_t>((previousAB_ << 2) | currentAB);
+    rotationAccumulator_ += transitions[index];
+    previousAB_ = currentAB;
+
+    if (rotationAccumulator_ >= 4) {
+      rotationAccumulator_ = 0;
+      return Event::RotateCW;
+    }
+    if (rotationAccumulator_ <= -4) {
+      rotationAccumulator_ = 0;
+      return Event::RotateCCW;
+    }
     return Event::None;
   }
 
