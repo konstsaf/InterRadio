@@ -150,7 +150,7 @@ The AP password is randomly generated when the setup AP starts. It is only for t
 
 Hold the encoder button during startup to open the system menu: continue startup, reset Wi-Fi, reset audio settings, factory reset or restart.
 
-**Factory reset clears NVS but preserves the station catalog and installed language packs in LittleFS.** It is therefore not a complete erasure of user data.
+**Factory reset clears NVS and formats the complete LittleFS data partition.** This removes the customized station catalog, all installed language packs and temporary files. On the next boot, the firmware creates a fresh default catalog with the built-in “Наше Радио” station, and the active language returns to built-in Russian. If formatting or clearing settings fails, the firmware displays an error and leaves the system menu available for another attempt.
 
 ## 8. Web interface
 
