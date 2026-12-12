@@ -2,6 +2,7 @@
 
 [English index](../README.md) · [README проекта](../../README.md)
 
+- [Руководство пользователя](user-guide.md)
 - [Архитектура ПО](architecture.md)
 - [Требования и аппаратная конфигурация](requirements.md)
 - [Каталог радиостанций: модель, хранение и API](station-catalog.md)
