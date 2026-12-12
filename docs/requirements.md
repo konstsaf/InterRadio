@@ -67,7 +67,7 @@ Encoder:
 - Ten seconds without input returns to playback without changing the playing station.
 - Playback long press is reserved for a future Bluetooth mode; Bluetooth audio is not implemented.
 
-Holding the encoder button during startup opens the localized system menu: Continue, Wi-Fi reset, audio reset, factory reset and Restart. Factory reset clears NVS but preserves LittleFS catalog and installed language packs.
+Holding the encoder button during startup opens the localized system menu: Continue, Wi-Fi reset, audio reset, factory reset and Restart. Factory reset clears NVS and formats the complete LittleFS data partition, removing the customized station catalog, installed language packs and temporary files. On the next boot, the firmware creates a fresh default catalog containing the built-in “Наше Радио” station; language selection returns to built-in Russian. If formatting or settings clearing fails, the reset is not reported as successful and the menu remains available for another attempt.
 
 ## Web UI
 
