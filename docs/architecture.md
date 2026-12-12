@@ -34,7 +34,7 @@ The HTTP server is Arduino WebServer on port 80. The browser polls the JSON API.
 
 ## 4. Boot and network lifecycle
 
-1. Serial diagnostics start; the onboard RGB LED is turned off.
+1. The onboard RGB LED is turned off. The serial port is not initialized or used; diagnostics are kept in the RAM event log and exposed through the web UI.
 2. OLED is initialized; a missing panel does not block startup.
 3. NVS opens. LittleFS is mounted without formatting.
 4. If mount fails, the partition is inspected and formatted only if fully erased. A non-empty unmountable partition is left untouched.
@@ -44,7 +44,7 @@ The HTTP server is Arduino WebServer on port 80. The browser polls the JSON API.
 8. The device connects to saved Wi-Fi or starts the setup AP.
 9. The web server starts; the selected station plays when network connectivity is available.
 
-The setup AP SSID resembles InterRadio-XXXX. When the AP starts successfully, its SSID, generated ten-digit password and web-interface URL are printed to the Serial Monitor at 115200 baud. This is the temporary AP password, not the saved Wi-Fi network password. The OLED displays the AP IP address. New Wi-Fi credentials are stored only after a successful connection.
+The setup AP SSID resembles InterRadio-XXXX and its password is a randomly generated ten-digit numeric value. While AP is active, the OLED displays the SSID, password and web-interface address. The password is shown only on the physical display; it is not exposed through the web API or diagnostic log. The serial port is not used. New Wi-Fi credentials are stored only after a successful connection.
 
 ## 5. Web application and API
 
