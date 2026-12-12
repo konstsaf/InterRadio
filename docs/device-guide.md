@@ -121,7 +121,7 @@ The device accepts a prebuilt binary; it does not compile source code itself.
 ## 6. First boot and Wi-Fi setup
 
 1. Power on the device.
-2. If no Wi-Fi credentials are stored, the setup access point starts immediately. If the saved network does not connect within 25 seconds, a fallback setup AP starts.
+2. If no Wi-Fi credentials are stored, the setup access point starts immediately. If the saved network does not connect within 25 seconds, a fallback setup AP starts. When the home-network connection later succeeds, the setup AP and captive DNS are stopped; the web interface remains available at the device's home-network IP address.
 3. The OLED displays an SSID in the form `InterRadio-XXXX`, a randomly generated ten-digit numeric password and the web-interface address (usually `http://192.168.4.1/`).
 4. Connect a phone or computer to the displayed network and open the address shown on the OLED.
 5. In Wi-Fi settings, select the network and enter its password. New credentials are stored only after a successful connection.
