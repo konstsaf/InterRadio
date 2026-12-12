@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <driver/gpio.h>
+#include <soc/gpio_struct.h>
 
 namespace InterRadioEncoder {
 
@@ -78,9 +79,12 @@ class Input {
     static_cast<Input*>(context)->captureRotation();
   }
 
+  // GPIO 11 and 12 are in GPIO.in (pins 0..31). Reading the peripheral
+  // register directly avoids calling flash-resident GPIO helper code in ISR.
   uint8_t IRAM_ATTR readAB() const {
-    const uint8_t a = gpio_get_level(static_cast<gpio_num_t>(CHANNEL_A_PIN));
-    const uint8_t b = gpio_get_level(static_cast<gpio_num_t>(CHANNEL_B_PIN));
+    const uint32_t levels = GPIO.in;
+    const uint8_t a = static_cast<uint8_t>((levels >> CHANNEL_A_PIN) & 1U);
+    const uint8_t b = static_cast<uint8_t>((levels >> CHANNEL_B_PIN) & 1U);
     return static_cast<uint8_t>((a << 1) | b);
   }
 
@@ -89,8 +93,6 @@ class Input {
     const uint8_t previousAB = previousAB_;
     const uint8_t changed = static_cast<uint8_t>(previousAB ^ currentAB);
 
-    // A valid quadrature edge changes exactly one bit. Derive direction
-    // directly from the Gray-code sequence without reading a flash table.
     if (changed == 1U || changed == 2U) {
       const bool directionPositive =
           ((previousAB & 1U) != 0U) != ((currentAB & 2U) != 0U);
@@ -102,18 +104,17 @@ class Input {
       if (accumulated >= 4) {
         rotationAccumulator_ = 0;
         const int16_t pending = pendingDetents_;
-        if (pending < INT16_MAX) {
+        if (pending < 32767) {
           pendingDetents_ = static_cast<int16_t>(pending + 1);
         }
       } else if (accumulated <= -4) {
         rotationAccumulator_ = 0;
         const int16_t pending = pendingDetents_;
-        if (pending > INT16_MIN) {
+        if (pending > -32768) {
           pendingDetents_ = static_cast<int16_t>(pending - 1);
         }
       }
     } else if (changed == 3U) {
-      // Both bits changed between samples: reject the invalid transition.
       rotationAccumulator_ = 0;
     }
 
