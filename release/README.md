@@ -1,33 +1,67 @@
-# Release bundle
+# InterRadio — release bundle
 
-This directory contains the distributable language-pack archives for the current release candidate.
+[Русская версия](README.ru.md) · [Project repository](https://github.com/konstsaf/InterRadio)
 
-## Firmware
+This directory contains the prebuilt firmware image, installable language packs and an example station catalog for the ESP32-S3 DevKitC-1 (PlatformIO environment: `esp32s3_devkitc1`).
 
-Build from the repository root:
+## Files
+
+| File | Description |
+| --- | --- |
+| `InterRadio-firmware.bin` | Prebuilt OTA firmware image for `esp32s3_devkitc1`. The filename is intentionally version-neutral. |
+| `InterRadio-en-US-1.0.8.zip` | English language pack. |
+| `InterRadio-el-GR-1.0.3.zip` | Greek language pack. |
+| `InterRadio-stations-example.json` | Example station catalog (4 folders, 15 stations). |
+
+Russian (`ru-RU`) is built into the firmware. English and Greek can be installed as language packs.
+
+## Install firmware
+
+1. Connect to the device's local web interface.
+2. Open **Updates**.
+3. Select `InterRadio-firmware.bin` in the firmware update section and start the update.
+4. Wait for the update to finish and the device to restart. Do not disconnect power during the update.
+
+The image is built for the `esp32s3_devkitc1` PlatformIO environment. Do not use it for a different board profile.
+
+## Install a language pack
+
+1. Open **Updates** in the device web interface.
+2. Select the required language-pack ZIP in the language section and upload it.
+3. Select the installed language in the interface language selector.
+
+Do not unpack or modify the ZIP archive before uploading it.
+
+## Import the example station catalog
+
+The example contains four folders and fifteen stations. To import it:
+
+1. Open **Stations** in the device web interface.
+2. First use **Download stations.json** to save a backup of your current catalog.
+3. Select `InterRadio-stations-example.json` and upload it.
+4. Confirm the replacement when prompted.
+
+**Import replaces the entire current station catalog** after the uploaded JSON has passed validation. It does not merge with the existing catalog. Keep the exported backup if you may want to restore your own stations.
+
+The example stream URLs are provided for demonstration. Their availability and addresses may change; playback is not guaranteed.
+
+## Build from source
+
+From the repository root:
 
 ```sh
 ~/.platformio/penv/bin/pio run -e esp32s3_devkitc1
+python3 tools/build_language_packs.py --all --output release
 ```
 
-The OTA image is produced at `.pio/build/esp32s3_devkitc1/firmware.bin`. Copy that exact file here using the release version in its filename, for example `InterRadio-<version>-esp32s3_devkitc1.bin`. Do not rename or modify the image contents. The repository ignore rules explicitly allow `.bin` files under `release/`. Firmware binary is intentionally added only after a successful local PlatformIO build and device test.
+The firmware image is generated at `.pio/build/esp32s3_devkitc1/firmware.bin`. Language-pack ZIP files are generated in `release/`.
 
-## Language packs
+To calculate checksums for the files being distributed:
 
-- `InterRadio-en-US-1.0.8.zip`
-- `InterRadio-el-GR-1.0.3.zip`
+```sh
+sha256sum release/InterRadio-firmware.bin release/InterRadio-en-US-1.0.8.zip release/InterRadio-el-GR-1.0.3.zip release/InterRadio-stations-example.json
+```
 
-Each archive contains exactly `manifest.json`, `strings.json` and `oled_font.bin` at its root and can be installed from the device's Updates tab.
+## Network and security
 
-The language-pack dictionaries include localized OLED network-search and stream-loading messages. Rebuild both archives from the checked-in sources with `python3 tools/build_language_packs.py --all --output release` before publication.
-
-## Example station catalog
-
-`../stations/stations.json` is the importable example catalog. On the device, use the Stations tab and upload this JSON file. The firmware does not automatically replace the device's catalog with the repository example.
-
-## Validation checklist
-
-- Build firmware with PlatformIO and verify the generated OTA image on the device.
-- Build language packs with `python3 tools/build_language_packs.py --all`; confirm both ZIP archives install successfully.
-- Import `stations/stations.json` through the web UI and confirm folder/station selection and playback.
-- Record SHA-256 checksums for the final firmware and language-pack archives before publishing.
+The device web interface is intended for a trusted local network. Do not expose it directly to the public internet.
