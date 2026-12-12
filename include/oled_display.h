@@ -12,7 +12,7 @@ extern "C" {
 extern const uint8_t u8g2_font_n3310_small[];
 extern const uint8_t u8g2_font_n3310_big[];
 extern const uint8_t u8g2_font_n3310_small_bold[];
-extern int u8g2_font_n3310_small_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
+extern int u8g2_font_n3310_small_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *, int8_t *);
 extern int u8g2_font_n3310_small_bold_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
 extern int u8g2_font_n3310_big_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
 }
@@ -97,16 +97,17 @@ inline void drawLine(const String& text, int16_t baseline,
             const uint8_t* bitmap = nullptr;
             uint8_t glyphWidth = 0;
             uint8_t glyphHeight = 0;
+            int8_t baselineOffset = 0;
             const int found = bold
                 ? u8g2_font_n3310_small_bold_greek_glyph(
-                      static_cast<uint16_t>(cp), &bitmap, &glyphWidth, &glyphHeight)
+                      static_cast<uint16_t>(cp), &bitmap, &glyphWidth, &glyphHeight, &baselineOffset)
                 : (large
                     ? u8g2_font_n3310_big_greek_glyph(
                           static_cast<uint16_t>(cp), &bitmap, &glyphWidth, &glyphHeight)
                     : u8g2_font_n3310_small_greek_glyph(
                           static_cast<uint16_t>(cp), &bitmap, &glyphWidth, &glyphHeight));
             if (found) {
-                display.drawXBMP(x, baseline - glyphHeight, glyphWidth,
+                display.drawXBMP(x, baseline - baselineOffset, glyphWidth,
                                  glyphHeight, bitmap);
                 x += glyphWidth + LETTER_SPACING;
                 continue;
@@ -156,9 +157,10 @@ inline uint16_t measureLineWidth(const String& text, bool large = true,
         } else if (cp >= 0x0370 && cp <= 0x03FF) {
             const uint8_t* bitmap = nullptr;
             uint8_t width = 0, height = 0;
+            int8_t baselineOffset = 0;
             const int found = bold
                 ? u8g2_font_n3310_small_bold_greek_glyph(
-                      static_cast<uint16_t>(cp), &bitmap, &width, &height)
+                      static_cast<uint16_t>(cp), &bitmap, &width, &height, &baselineOffset)
                 : (large
                     ? u8g2_font_n3310_big_greek_glyph(
                           static_cast<uint16_t>(cp), &bitmap, &width, &height)
