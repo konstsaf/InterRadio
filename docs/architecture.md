@@ -79,7 +79,8 @@ The web interface uses HTTP without application authentication. Keep it on a tru
 - LittleFS: /stations.json and installed packages under /languages/.
 - The data partition is labelled spiffs in the partition table but mounted as LittleFS.
 - Catalog updates use a temporary file and backup rename; invalid imports do not replace the active catalog.
-- Factory reset clears NVS but preserves LittleFS data.
+- Full factory reset clears NVS and formats the complete LittleFS data partition, removing the station catalog, installed language packages and temporary files.
+- Encoder A/B edges are captured by GPIO change interrupts; quadrature decoding accumulates complete detents for the main loop to consume, reducing missed steps during fast rotation.
 - Diagnostics are volatile and cleared on reboot.
 
 ## 7. Radio, display and controls
