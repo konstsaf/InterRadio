@@ -1,6 +1,8 @@
 #pragma once
 
 #include <Arduino.h>
+#include <driver/gpio.h>
+#include <freertos/FreeRTOS.h>
 
 namespace InterRadioEncoder {
 
@@ -26,17 +28,18 @@ class Input {
     pinMode(CHANNEL_A_PIN, INPUT_PULLUP);
     pinMode(CHANNEL_B_PIN, INPUT_PULLUP);
 
+    portENTER_CRITICAL(&rotationMux_);
     previousAB_ = readAB();
+    rotationAccumulator_ = 0;
+    pendingDetents_ = 0;
+    portEXIT_CRITICAL(&rotationMux_);
+
     buttonRaw_ = digitalRead(BUTTON_PIN);
     buttonStable_ = buttonRaw_;
     buttonChangedAt_ = millis();
 
-    Serial.printf(
-        "[ENCODER] Ready: SW=GPIO%u, A=GPIO%u, B=GPIO%u; "
-        "initial AB=%u%u, button=%s\n",
-        BUTTON_PIN, CHANNEL_A_PIN, CHANNEL_B_PIN,
-        (previousAB_ >> 1) & 1U, previousAB_ & 1U,
-        buttonStable_ == LOW ? "pressed" : "released");
+    attachInterruptArg(CHANNEL_A_PIN, handleRotationInterrupt, this, CHANGE);
+    attachInterruptArg(CHANNEL_B_PIN, handleRotationInterrupt, this, CHANGE);
   }
 
   Event service() {
@@ -62,8 +65,10 @@ class Input {
   }
 
  private:
-  uint8_t previousAB_ = 0;
-  int8_t rotationAccumulator_ = 0;
+  portMUX_TYPE rotationMux_ = portMUX_INITIALIZER_UNLOCKED;
+  volatile uint8_t previousAB_ = 0;
+  volatile int8_t rotationAccumulator_ = 0;
+  volatile int16_t pendingDetents_ = 0;
   int buttonRaw_ = HIGH;
   int buttonStable_ = HIGH;
   uint32_t buttonChangedAt_ = 0;
@@ -71,21 +76,24 @@ class Input {
   bool longPressReported_ = false;
   Event pendingEvent_ = Event::None;
 
-  uint8_t readAB() const {
-    const uint8_t a = digitalRead(CHANNEL_A_PIN) == HIGH ? 1U : 0U;
-    const uint8_t b = digitalRead(CHANNEL_B_PIN) == HIGH ? 1U : 0U;
+  static void IRAM_ATTR handleRotationInterrupt(void* context) {
+    static_cast<Input*>(context)->captureRotation();
+  }
+
+  uint8_t IRAM_ATTR readAB() const {
+    const uint8_t a = gpio_get_level(static_cast<gpio_num_t>(CHANNEL_A_PIN));
+    const uint8_t b = gpio_get_level(static_cast<gpio_num_t>(CHANNEL_B_PIN));
     return static_cast<uint8_t>((a << 1) | b);
   }
 
-  Event serviceRotation() {
-    // Polling avoids an interrupt handler and keeps encoder handling out of
-    // the audio callback path. Invalid two-bit jumps are ignored.
-    static const int8_t transitions[16] = {
+  void IRAM_ATTR captureRotation() {
+    static constexpr int8_t transitions[16] = {
         0, -1, 1, 0,
         1, 0, 0, -1,
         -1, 0, 0, 1,
         0, 1, -1, 0};
 
+    portENTER_CRITICAL_ISR(&rotationMux_);
     const uint8_t currentAB = readAB();
     const uint8_t index =
         static_cast<uint8_t>((previousAB_ << 2) | currentAB);
@@ -94,12 +102,24 @@ class Input {
 
     if (rotationAccumulator_ >= 4) {
       rotationAccumulator_ = 0;
-      return Event::RotateCW;
-    }
-    if (rotationAccumulator_ <= -4) {
+      if (pendingDetents_ < INT16_MAX) ++pendingDetents_;
+    } else if (rotationAccumulator_ <= -4) {
       rotationAccumulator_ = 0;
-      return Event::RotateCCW;
+      if (pendingDetents_ > INT16_MIN) --pendingDetents_;
     }
+    portEXIT_CRITICAL_ISR(&rotationMux_);
+  }
+
+  Event serviceRotation() {
+    int16_t detents;
+    portENTER_CRITICAL(&rotationMux_);
+    detents = pendingDetents_;
+    if (detents > 0) --pendingDetents_;
+    else if (detents < 0) ++pendingDetents_;
+    portEXIT_CRITICAL(&rotationMux_);
+
+    if (detents > 0) return Event::RotateCW;
+    if (detents < 0) return Event::RotateCCW;
     return Event::None;
   }
 
@@ -120,20 +140,13 @@ class Input {
         pressedAt_ = now;
         longPressReported_ = false;
       } else {
-        const uint32_t duration = now - pressedAt_;
-        if (!longPressReported_) {
-          Serial.printf("[ENCODER] BUTTON SHORT (%lu ms)\n",
-                        static_cast<unsigned long>(duration));
-          return Event::ButtonShort;
-        }
+        if (!longPressReported_) return Event::ButtonShort;
       }
     }
 
     if (buttonStable_ == LOW && !longPressReported_ &&
         static_cast<uint32_t>(now - pressedAt_) >= LONG_PRESS_MS) {
       longPressReported_ = true;
-      Serial.printf("[ENCODER] BUTTON LONG (%lu ms)\n",
-                    static_cast<unsigned long>(now - pressedAt_));
       return Event::ButtonLong;
     }
     return Event::None;
