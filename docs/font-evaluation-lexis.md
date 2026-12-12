@@ -39,5 +39,14 @@ This is a coherent shared baseline, not per-glyph vertical centering. The varyin
 
 ## Current decision
 
-Lexis is a promising, legally clear candidate for further testing. It is not yet approved as a replacement. No production font data has been changed.
-The unmodified upstream TTF is vendored at `third_party/lexis/Lexis-Regular.ttf` for local preview and evaluation. Its provenance and CC0 terms are recorded in `third_party/lexis/LICENSE`.
+MrPixel is selected for an on-device OLED trial because its browser preview was judged visually cleaner. The active integration is being developed on the InterRadio feature branch; this does not yet approve the font for a release.
+
+The build-time generator reads the original TTF at `third_party/MrPixel/MrPixel.ttf` and creates the three Greek bitmap tables consumed by the existing OLED renderer. It preserves per-glyph baseline offsets. The small-bold and large-bold variants use a one-pixel bitmap expansion of the same source glyphs; no glyphs are manually redrawn.
+
+The generator requires Pillow and fontTools in the Python environment used by PlatformIO. Install them with:
+
+```bash
+~/.platformio/penv/bin/python -m pip install -r tools/requirements-fontgen.txt
+```
+
+The previous Nokia-derived bitmap tables and firmware dump remain in the repository pending on-device acceptance and a separate provenance/redistribution decision. Lexis remains an alternative candidate, not the active OLED source.
