@@ -3,6 +3,7 @@
 /.cache/
 .DS_Store
 *.bin
+!release/*.bin
 *.elf
 *.map
 
