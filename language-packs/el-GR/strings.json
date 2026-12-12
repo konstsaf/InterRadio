@@ -230,5 +230,6 @@
   "oled.setup.title": "ΡΥΘΜΙΣΗ WI-FI",
   "oled.setup.ssid": "SSID",
   "oled.setup.password": "ΚΩΔΙΚΟΣ",
-  "oled.setup.address": "ΔΙΕΥΘΥΝΣΗ"
+  "oled.setup.address": "ΔΙΕΥΘΥΝΣΗ",
+  "oled.message.factory.failed": "Η επαναφορά απέτυχε"
 }
