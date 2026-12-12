@@ -382,7 +382,7 @@ inline void renderSystemMenu(const String& title, const String* items,
     if (!ready) return;
     display.clearBuffer();
     display.setDrawColor(1);
-    drawLine(title, 9, WIDTH - 2, false, true);
+    drawLine(title, 9, WIDTH - 2, false, false);
     display.drawHLine(0, 12, WIDTH);
     // Station and folder rows use the compact regular-weight font for clarity.
     constexpr uint8_t ROW_HEIGHT = 10;
