@@ -43,7 +43,7 @@ Extraction is streamed in bounded chunks and staged before activation. Invalid p
 
 ## OLED fonts
 
-The OLED font assets are based on **Nokja Original Small Bold** by DeeJayy, available in TTF and WOFF2 formats. The upstream page identifies the font as a classic Nokia 3310-style reproduction with Latin, Cyrillic, Greek and other character sets, and publishes it under the MIT License, copyright © 2024–2026 deejayy.hu. The project also retains the applicable GidroByte/nokia-3310-fonts-u8g2 attribution for the Latin/Cyrillic U8g2 font arrays. See the third-party notices and bundled license text for attribution and license details.
+The Greek OLED glyph assets are based on **Nokja Original Small Bold** by DeeJayy, available in TTF and WOFF2 formats. The upstream page describes the font as a classic Nokia 3310-style reproduction with Latin, Cyrillic, Greek and other character sets, and publishes it under the MIT License, copyright © 2024–2026 deejayy.hu. The Latin/Cyrillic U8g2 font arrays retain their separate GidroByte/nokia-3310-fonts-u8g2 attribution. See the third-party notices and bundled license text for details.
 
 ## Recovery and security
 
