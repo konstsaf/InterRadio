@@ -5,7 +5,7 @@ Import("env")
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 
 PROJECT = Path(env.subst("$PROJECT_DIR"))
@@ -41,6 +41,26 @@ def bitmap_bytes(image):
     return result
 
 
+def reinforce_horizontal(image):
+    """Expand strokes by one pixel horizontally, without changing height."""
+    source = image.convert("L")
+    source_pixels = source.load()
+    width, height = source.size
+    reinforced = Image.new("L", (width, height), 0)
+    target_pixels = reinforced.load()
+
+    for y in range(height):
+        for x in range(width):
+            value = source_pixels[x, y]
+            if x > 0:
+                value = max(value, source_pixels[x - 1, y])
+            if x + 1 < width:
+                value = max(value, source_pixels[x + 1, y])
+            target_pixels[x, y] = value
+
+    return reinforced.convert("1")
+
+
 def render_glyph(font, character):
     # Use the font's baseline anchor. The returned baseline offset is retained
     # per glyph, so capitals, lowercase, accents and descenders stay aligned.
@@ -53,7 +73,7 @@ def render_glyph(font, character):
 
     # Slight horizontal-only reinforcement closes fragile strokes without
     # increasing glyph height or filling vertical counters.
-    image = image.convert("L").filter(ImageFilter.MaxFilter((3, 1))).convert("1")
+    image = reinforce_horizontal(image)
     baseline_offset = -top
     return image, baseline_offset
 
