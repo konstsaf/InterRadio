@@ -55,8 +55,8 @@ def render_glyph(font, character, bold):
     if bold:
         # A one-pixel outline expansion keeps the original pixel design while
         # providing a compact bold treatment for the two existing bold slots.
-        image = ImageOps.expand(image, border=1, fill=0)
-        image = image.filter(ImageFilter.MaxFilter(3))
+        image = ImageOps.expand(image.convert("L"), border=1, fill=0)
+        image = image.filter(ImageFilter.MaxFilter(3)).convert("1")
         baseline_offset += 2
 
     return image, baseline_offset
