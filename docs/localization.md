@@ -43,7 +43,7 @@ Extraction is streamed in bounded chunks and staged before activation. Invalid p
 
 ## OLED fonts
 
-Three proportional Nokia 3310-derived sizes are compiled: small, small bold and large. Greek bitmap glyphs are integrated into all three. Built-in Russian glyph rendering and package IRF1 glyphs provide additional coverage. The Nokia firmware-derived glyph provenance and licensing limitation are recorded in third-party notices.
+Three proportional font sizes are compiled: small, small bold and large. The Latin and Cyrillic arrays are based on GidroByte/nokia-3310-fonts-u8g2 (MIT); separate Greek bitmap glyphs were reconstructed from a Nokia 3310 firmware resource, and their redistribution rights have not been established. Built-in Russian glyph rendering and package IRF1 glyphs provide additional coverage. See the third-party notices for details.
 
 ## Recovery and security
 
