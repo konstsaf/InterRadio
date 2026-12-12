@@ -47,7 +47,7 @@ The example stream URLs are provided for demonstration. Their availability and a
 
 ## Font attribution
 
-The OLED font assets are based on **Nokja Original Small Bold** by DeeJayy, published under the MIT License (copyright © 2024–2026 deejayy.hu). See the [upstream font page](https://webdraft.hu/fonts/nokja-original/) and `third_party/oled-font-assets/LICENSE` for attribution and license terms. The applicable GidroByte/nokia-3310-fonts-u8g2 attribution is also retained for the Latin/Cyrillic U8g2 font arrays.
+The Greek OLED glyph assets are based on **Nokja Original Small Bold** by DeeJayy, published under the MIT License (copyright © 2024–2026 deejayy.hu). See the [upstream font page](https://webdraft.hu/fonts/nokja-original/) and `third_party/oled-font-assets/LICENSE` for attribution and license terms. The applicable GidroByte/nokia-3310-fonts-u8g2 attribution is retained for the Latin/Cyrillic U8g2 font arrays.
 
 ## Build from source
 
