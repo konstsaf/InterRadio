@@ -41,6 +41,12 @@ class Input {
     buttonStable_ = buttonRaw_;
     buttonChangedAt_ = millis();
 
+    // begin() can be called once by the boot menu and again by normal
+    // startup. Detach first so the object never accumulates registrations.
+    detachInterrupt(CHANNEL_A_PIN);
+    detachInterrupt(CHANNEL_B_PIN);
+    detachInterrupt(BUTTON_PIN);
+
     // Both quadrature channels are edge-triggered. The ISR only samples the
     // GPIO input register and updates fixed-size counters; application work
     // remains in service() on the main loop.
