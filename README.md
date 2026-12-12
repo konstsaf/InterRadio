@@ -64,6 +64,7 @@ ZIP создаются в dist/ и устанавливаются через в�
 
 ## Документация
 
+- [Руководство пользователя](docs/ru/user-guide.md) · [User guide EN](docs/user-guide.md)
 - [Индекс документации RU](docs/ru/README.md) · [EN](docs/README.md)
 - [Архитектура RU](docs/ru/architecture.md) · [EN](docs/architecture.md)
 - [Требования RU](docs/ru/requirements.md) · [EN](docs/requirements.md)
