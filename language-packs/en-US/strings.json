@@ -229,5 +229,7 @@
   "oled.setup.ssid": "SSID",
   "oled.setup.password": "PASSWORD",
   "oled.setup.address": "ADDRESS",
-  "oled.message.factory.failed": "Factory reset failed"
+  "oled.message.factory.failed": "Factory reset failed",
+  "oled.network.search": "Searching for network…",
+  "oled.stream.loading": "Loading stream…"
 }
