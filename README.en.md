@@ -64,6 +64,8 @@ ZIP archives are written to dist/ and installed from Updates. See [English instr
 
 ## Documentation
 
+- [Build, flashing and operating guide](docs/device-guide.md) · [Русский](docs/ru/device-guide.md)
+
 - [English index](docs/README.md) · [Индекс RU](docs/ru/README.md)
 - [Architecture](docs/architecture.md) · [Архитектура RU](docs/ru/architecture.md)
 - [Requirements](docs/requirements.md) · [Требования RU](docs/ru/requirements.md)
