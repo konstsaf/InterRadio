@@ -179,6 +179,7 @@ class Input {
       return Event::ButtonLong;
     }
     return Event::None;
-  }};
+  }
+};
 
 }  // namespace InterRadioEncoder
