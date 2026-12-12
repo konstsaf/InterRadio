@@ -70,6 +70,10 @@ inline uint32_t decodeUtf8(const char*& cursor) {
     return '?';
 }
 
+inline bool isControlCodepoint(uint32_t codepoint) {
+    return codepoint < 0x20 || (codepoint >= 0x7F && codepoint <= 0x9F);
+}
+
 inline void drawLine(const String& text, int16_t baseline,
                      uint16_t maxWidth, bool large = false, bool bold = false,
                      int16_t scrollOffset = 0) {
@@ -83,6 +87,7 @@ inline void drawLine(const String& text, int16_t baseline,
         const char* start = cursor;
         const uint32_t cp = decodeUtf8(cursor);
         const String symbol(start, static_cast<unsigned int>(cursor - start));
+        if (isControlCodepoint(cp)) continue;
         if (cp <= 0x7E || (cp >= 0x0400 && cp <= 0x045F)) {
             const int16_t width = display.getUTF8Width(symbol.c_str());
             if (width > 0) {
@@ -151,6 +156,7 @@ inline uint16_t measureLineWidth(const String& text, bool large = true,
         const char* start = cursor;
         const uint32_t cp = decodeUtf8(cursor);
         const String symbol(start, static_cast<unsigned int>(cursor - start));
+        if (isControlCodepoint(cp)) continue;
         int16_t glyphWidth = 0;
         if (cp <= 0x7E || (cp >= 0x0400 && cp <= 0x045F)) {
             glyphWidth = display.getUTF8Width(symbol.c_str());
@@ -378,8 +384,7 @@ inline void renderSystemMenu(const String& title, const String* items,
     display.setDrawColor(1);
     drawLine(title, 9, WIDTH - 2, false, true);
     display.drawHLine(0, 12, WIDTH);
-    // Station and folder rows use the compact small-bold Nokia font,
-    // matching the hint/footer text instead of the taller playback font.
+    // Station and folder rows use the compact regular-weight font for clarity.
     constexpr uint8_t ROW_HEIGHT = 10;
     for (uint8_t i = 0; i < itemCount && i < 4; ++i) {
         const int16_t top = 13 + static_cast<int16_t>(i) * ROW_HEIGHT;
@@ -390,7 +395,7 @@ inline void renderSystemMenu(const String& title, const String* items,
         } else {
             display.setDrawColor(1);
         }
-        drawLine(items[i], baseline, WIDTH - 2, false, true);
+        drawLine(items[i], baseline, WIDTH - 2, false, false);
         display.setDrawColor(1);
     }
     if (footer.length() > 0) {
