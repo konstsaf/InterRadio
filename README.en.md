@@ -12,6 +12,7 @@ InterRadio is an ESP32-S3-N16R8 internet radio with an SSD1306 OLED, rotary enco
 - LittleFS station catalog with folders, CRUD, move/reorder and JSON import/export.
 - 128×64 OLED: Wi-Fi, IP/AP address, clock, estimated battery level, station, stream metadata and volume.
 - Encoder navigation through folders and stations.
+- Radio tab: choose a folder and station to start playback; device status includes estimated battery charge.
 - Web tabs: Radio, Stations, Settings and Updates.
 - Wi-Fi and time-zone configuration, localization and diagnostics.
 - Built-in Russian plus installable English and Greek language packages.
