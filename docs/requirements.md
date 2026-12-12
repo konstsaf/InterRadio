@@ -29,7 +29,7 @@ The onboard addressable RGB LED is explicitly turned off at startup. The current
 
 - Saved Wi-Fi credentials are stored in NVS.
 - On boot the firmware connects to the saved network. With no credentials the setup AP starts immediately; if connection does not succeed within 25 seconds, AP fallback starts.
-- The setup AP SSID is InterRadio-XXXX; its password is a generated ten-digit number. The AP SSID, temporary AP password and web-interface URL are printed to the Serial Monitor at 115200 baud. The saved Wi-Fi network password is not printed to Serial. The OLED shows the AP IP address, not its password.
+- The setup AP SSID is InterRadio-XXXX; its password is a randomly generated ten-digit numeric value. While setup AP is active, the OLED displays the SSID, password and web-interface address. The temporary AP password is shown only on the physical display, not in the web API or diagnostic log. The serial port is not used; diagnostics are available in the web UI.
 - The web UI is reachable through AP and station mode.
 - New credentials are stored only after a successful connection.
 - Time-zone configuration accepts POSIX TZ strings; time is synchronized using public NTP servers.
