@@ -2,7 +2,7 @@
 
 InterRadio project code is licensed under GNU GPL-3.0-only; see LICENSE. Third-party components retain their own copyright and license terms.
 
-This inventory reflects direct dependencies in platformio.ini and font assets currently in the repository. Re-check resolved versions and preserve upstream notices for each source or firmware distribution.
+This inventory reflects direct dependencies in platformio.ini and compiled font assets currently included in the repository. Re-check resolved versions and preserve upstream notices for each source or firmware distribution.
 
 ## Direct library dependencies
 
@@ -15,11 +15,11 @@ This inventory reflects direct dependencies in platformio.ini and font assets cu
 
 The Arduino framework is supplied through PlatformIO Espressif32. Its platform version is not pinned in platformio.ini; consult upstream package notices for the exact resolved build. U8g2 code is BSD-2-Clause, but upstream font data can carry separate terms by font group. InterRadio uses u8g2_font_5x7_tf for the startup splash; confirm and preserve that font's specific notice when preparing a binary distribution.
 
-## Nokia 3310-derived fonts
+## Compiled OLED font assets
 
-The Latin/Cyrillic U8g2 font arrays in src/n3310_small.c, src/n3310_small_bold.c and src/n3310_big.c are based on GidroByte/nokia-3310-fonts-u8g2, distributed under MIT. The upstream copyright and MIT license are preserved in third_party/nokia-3310-fonts-u8g2/LICENSE.
+The Latin/Cyrillic U8g2 font arrays in src/oled_font_small.c, src/oled_font_small_bold.c and src/oled_font_large.c are based on GidroByte/nokia-3310-fonts-u8g2, distributed under MIT. The upstream copyright and MIT license are preserved in third_party/oled-font-assets/LICENSE.
 
-Greek bitmap glyph tables were reconstructed for this project from the Nokia 3310 firmware resource 3310_607_ppm_c.fls supplied by the project maintainer and are compiled into all three font sizes. The GidroByte MIT license does not establish a license for Nokia firmware-derived material. The firmware dump is present in this repository, but redistribution rights have not been established. Resolve whether the dump and/or derived glyph data may be distributed before publishing a release.
+The Greek glyph tables are retained only as compiled source includes in src/greek_oled_small_plain.inc, src/greek_oled_small_bold.inc and src/greek_oled_large_bold.inc. The firmware dump and original PBM extraction files are not included. The Greek glyph artwork was reconstructed from a firmware resource supplied by the project maintainer; its redistribution rights have not been established. The GidroByte MIT license does not grant rights to that separate material. Resolve this before publishing a release.
 
 ## Not integrated
 

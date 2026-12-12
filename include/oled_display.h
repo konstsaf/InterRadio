@@ -9,12 +9,12 @@
 // Font data is compiled from C translation units. Declare the symbols with
 // C linkage so the C++ renderer resolves the unmangled linker names.
 extern "C" {
-extern const uint8_t u8g2_font_n3310_small[];
-extern const uint8_t u8g2_font_n3310_big[];
-extern const uint8_t u8g2_font_n3310_small_bold[];
-extern int u8g2_font_n3310_small_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
-extern int u8g2_font_n3310_small_bold_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
-extern int u8g2_font_n3310_big_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
+extern const uint8_t u8g2_font_oled_small[];
+extern const uint8_t u8g2_font_oled_large[];
+extern const uint8_t u8g2_font_oled_small_bold[];
+extern int oled_font_small_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
+extern int oled_font_small_bold_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
+extern int oled_font_large_greek_glyph(uint16_t, const uint8_t **, uint8_t *, uint8_t *);
 }
 
 namespace InterRadioDisplay {
@@ -73,9 +73,9 @@ inline uint32_t decodeUtf8(const char*& cursor) {
 inline void drawLine(const String& text, int16_t baseline,
                      uint16_t maxWidth, bool large = false, bool bold = false,
                      int16_t scrollOffset = 0) {
-    display.setFont(bold ? u8g2_font_n3310_small_bold
-                         : (large ? u8g2_font_n3310_big
-                                  : u8g2_font_n3310_small));
+    display.setFont(bold ? u8g2_font_oled_small_bold
+                         : (large ? u8g2_font_oled_large
+                                  : u8g2_font_oled_small));
     const char* cursor = text.c_str();
     int16_t x = 2 - scrollOffset;
     constexpr int16_t LETTER_SPACING = 1;
@@ -98,12 +98,12 @@ inline void drawLine(const String& text, int16_t baseline,
             uint8_t glyphWidth = 0;
             uint8_t glyphHeight = 0;
             const int found = bold
-                ? u8g2_font_n3310_small_bold_greek_glyph(
+                ? oled_font_small_bold_greek_glyph(
                       static_cast<uint16_t>(cp), &bitmap, &glyphWidth, &glyphHeight)
                 : (large
-                    ? u8g2_font_n3310_big_greek_glyph(
+                    ? oled_font_large_greek_glyph(
                           static_cast<uint16_t>(cp), &bitmap, &glyphWidth, &glyphHeight)
-                    : u8g2_font_n3310_small_greek_glyph(
+                    : oled_font_small_greek_glyph(
                           static_cast<uint16_t>(cp), &bitmap, &glyphWidth, &glyphHeight));
             if (found) {
                 display.drawXBMP(x, baseline - glyphHeight, glyphWidth,
@@ -140,9 +140,9 @@ inline void drawLine(const String& text, int16_t baseline,
 
 inline uint16_t measureLineWidth(const String& text, bool large = true,
                                     bool bold = false) {
-    display.setFont(bold ? u8g2_font_n3310_small_bold
-                         : (large ? u8g2_font_n3310_big
-                                  : u8g2_font_n3310_small));
+    display.setFont(bold ? u8g2_font_oled_small_bold
+                         : (large ? u8g2_font_oled_large
+                                  : u8g2_font_oled_small));
     const char* cursor = text.c_str();
     uint16_t width = 0;
     constexpr uint8_t LETTER_SPACING = 1;
@@ -157,12 +157,12 @@ inline uint16_t measureLineWidth(const String& text, bool large = true,
             const uint8_t* bitmap = nullptr;
             uint8_t width = 0, height = 0;
             const int found = bold
-                ? u8g2_font_n3310_small_bold_greek_glyph(
+                ? oled_font_small_bold_greek_glyph(
                       static_cast<uint16_t>(cp), &bitmap, &width, &height)
                 : (large
-                    ? u8g2_font_n3310_big_greek_glyph(
+                    ? oled_font_large_greek_glyph(
                           static_cast<uint16_t>(cp), &bitmap, &width, &height)
-                    : u8g2_font_n3310_small_greek_glyph(
+                    : oled_font_small_greek_glyph(
                           static_cast<uint16_t>(cp), &bitmap, &width, &height));
             if (found) glyphWidth = width;
         }
@@ -283,7 +283,7 @@ inline void render(const String& address, const String& clockText,
     constexpr int16_t ADDRESS_X = 14;
     constexpr int16_t BATTERY_X = 120;
     constexpr int16_t CLOCK_BATTERY_GAP = 2;
-    display.setFont(u8g2_font_n3310_small_bold);
+    display.setFont(u8g2_font_oled_small_bold);
 
     // Keep the status text vertically centered, using the volume percentage font.
     const int16_t fontAscent = display.getAscent();
@@ -311,7 +311,7 @@ inline void render(const String& address, const String& clockText,
     const uint8_t percent = static_cast<uint8_t>(boundedVolume * 4);
     const String percentText = (percent < 10 ? String(" ") : String("")) +
                                String(percent) + "%";
-    display.setFont(u8g2_font_n3310_small_bold);
+    display.setFont(u8g2_font_oled_small_bold);
     display.drawUTF8(2, 62, percentText.c_str());
 
     constexpr int16_t BAR_X = 29;
@@ -376,7 +376,7 @@ inline void renderSystemMenu(const String& title, const String* items,
     display.setDrawColor(1);
     drawLine(title, 9, WIDTH - 2, false, true);
     display.drawHLine(0, 12, WIDTH);
-    // Station and folder rows use the compact small-bold Nokia font,
+    // Station and folder rows use the compact small-bold OLED font,
     // matching the hint/footer text instead of the taller playback font.
     constexpr uint8_t ROW_HEIGHT = 10;
     for (uint8_t i = 0; i < itemCount && i < 4; ++i) {
