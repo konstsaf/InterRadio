@@ -2,7 +2,6 @@
 
 #include <Arduino.h>
 #include <driver/gpio.h>
-#include <freertos/FreeRTOS.h>
 
 namespace InterRadioEncoder {
 
@@ -28,11 +27,11 @@ class Input {
     pinMode(CHANNEL_A_PIN, INPUT_PULLUP);
     pinMode(CHANNEL_B_PIN, INPUT_PULLUP);
 
-    portENTER_CRITICAL(&rotationMux_);
+    noInterrupts();
     previousAB_ = readAB();
     rotationAccumulator_ = 0;
     pendingDetents_ = 0;
-    portEXIT_CRITICAL(&rotationMux_);
+    interrupts();
 
     buttonRaw_ = digitalRead(BUTTON_PIN);
     buttonStable_ = buttonRaw_;
@@ -65,7 +64,6 @@ class Input {
   }
 
  private:
-  portMUX_TYPE rotationMux_ = portMUX_INITIALIZER_UNLOCKED;
   volatile uint8_t previousAB_ = 0;
   volatile int8_t rotationAccumulator_ = 0;
   volatile int16_t pendingDetents_ = 0;
@@ -87,36 +85,51 @@ class Input {
   }
 
   void IRAM_ATTR captureRotation() {
-    static constexpr int8_t transitions[16] = {
-        0, -1, 1, 0,
-        1, 0, 0, -1,
-        -1, 0, 0, 1,
-        0, 1, -1, 0};
-
-    portENTER_CRITICAL_ISR(&rotationMux_);
     const uint8_t currentAB = readAB();
-    const uint8_t index =
-        static_cast<uint8_t>((previousAB_ << 2) | currentAB);
-    rotationAccumulator_ += transitions[index];
-    previousAB_ = currentAB;
+    const uint8_t previousAB = previousAB_;
+    const uint8_t changed = static_cast<uint8_t>(previousAB ^ currentAB);
 
-    if (rotationAccumulator_ >= 4) {
+    // A valid quadrature edge changes exactly one bit. Derive direction
+    // directly from the Gray-code sequence without reading a flash table.
+    if (changed == 1U || changed == 2U) {
+      const bool directionPositive =
+          ((previousAB & 1U) != 0U) == ((currentAB & 2U) != 0U);
+      const int8_t delta = directionPositive ? 1 : -1;
+      const int8_t accumulated =
+          static_cast<int8_t>(rotationAccumulator_ + delta);
+      rotationAccumulator_ = accumulated;
+
+      if (accumulated >= 4) {
+        rotationAccumulator_ = 0;
+        const int16_t pending = pendingDetents_;
+        if (pending < INT16_MAX) {
+          pendingDetents_ = static_cast<int16_t>(pending + 1);
+        }
+      } else if (accumulated <= -4) {
+        rotationAccumulator_ = 0;
+        const int16_t pending = pendingDetents_;
+        if (pending > INT16_MIN) {
+          pendingDetents_ = static_cast<int16_t>(pending - 1);
+        }
+      }
+    } else if (changed == 3U) {
+      // Both bits changed between samples: reject the invalid transition.
       rotationAccumulator_ = 0;
-      if (pendingDetents_ < INT16_MAX) ++pendingDetents_;
-    } else if (rotationAccumulator_ <= -4) {
-      rotationAccumulator_ = 0;
-      if (pendingDetents_ > INT16_MIN) --pendingDetents_;
     }
-    portEXIT_CRITICAL_ISR(&rotationMux_);
+
+    previousAB_ = currentAB;
   }
 
   Event serviceRotation() {
     int16_t detents;
-    portENTER_CRITICAL(&rotationMux_);
+    noInterrupts();
     detents = pendingDetents_;
-    if (detents > 0) --pendingDetents_;
-    else if (detents < 0) ++pendingDetents_;
-    portEXIT_CRITICAL(&rotationMux_);
+    if (detents > 0) {
+      pendingDetents_ = static_cast<int16_t>(detents - 1);
+    } else if (detents < 0) {
+      pendingDetents_ = static_cast<int16_t>(detents + 1);
+    }
+    interrupts();
 
     if (detents > 0) return Event::RotateCW;
     if (detents < 0) return Event::RotateCCW;
@@ -139,8 +152,8 @@ class Input {
       if (buttonStable_ == LOW) {
         pressedAt_ = now;
         longPressReported_ = false;
-      } else {
-        if (!longPressReported_) return Event::ButtonShort;
+      } else if (!longPressReported_) {
+        return Event::ButtonShort;
       }
     }
 
