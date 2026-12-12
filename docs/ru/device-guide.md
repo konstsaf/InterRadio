@@ -42,7 +42,7 @@ InterRadio — автономный переносной интернет-рад
 
 **I²S усилитель MAX98357A**
 
-![MAX98357A I2S amplifier breakout](https://cdn-learn.adafruit.com/assets/assets/000/032/???)
+![MAX98357A I2S amplifier breakout](https://cdn-learn.adafruit.com/guides/images/000/001/328/medium800/thump.jpg)
 
 Изображение и техническое описание: [Adafruit MAX98357A I²S Mono Amp](https://learn.adafruit.com/adafruit-max98357-i2s-class-d-mono-amp). MAX98357A принимает I²S, выполняет преобразование и усиление; отдельный аналоговый ЦАП в подтверждённой конфигурации не указан.
 
