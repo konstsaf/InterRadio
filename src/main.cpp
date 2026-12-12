@@ -967,8 +967,7 @@ void handleStationCatalogAction() {
         stationCatalog.findStation(playbackStationId) == nullptr;
     const bool playingStationEdited =
         action == "updateStation" && id == playbackStationId;
-    const bool playbackStationSelected =
-        action == "playStation" && id != playbackStationId;
+    const bool playbackStationSelected = action == "playStation";
     if (playbackStationSelected) {
         encoderMode = EncoderMode::Playback;
         catalogMenuDirty = false;
@@ -978,7 +977,9 @@ void handleStationCatalogAction() {
         previewFolderId = selected != nullptr ? selected->folderId
                                               : stationCatalog.currentFolderId();
     }
-    if (playingStationRemoved || playingStationEdited || playbackStationSelected) {
+    const bool playbackStationChanged =
+        playbackStationSelected && id != playbackStationId;
+    if (playingStationRemoved || playingStationEdited || playbackStationChanged) {
         if (audioEngine != nullptr && streamRequested) audioEngine->stopSong();
         streamRequested = false;
         radioStreamReady = false;
