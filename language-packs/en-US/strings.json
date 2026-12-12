@@ -218,5 +218,13 @@
   "web.track.wait.start": "Wi-Fi connected. Starting radio stream...",
   "web.footer.repository": "Repository",
   "web.checking": "Checking...",
-  "oled.network.offline": "NO NETWORK"
+  "oled.network.offline": "NO NETWORK",
+  "web.radio.stations": "Stations",
+  "web.radio.choose": "Choose a station",
+  "web.radio.folder": "Folder",
+  "web.radio.empty": "There are no stations in this folder.",
+  "web.radio.playing": "Now playing",
+  "web.radio.selected": "Selected station: ",
+  "web.radio.loading": "Loading stations…",
+  "web.battery": "Battery charge"
 }
