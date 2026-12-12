@@ -1495,10 +1495,25 @@ void serviceNetwork() {
         if (!reportedWiFiConnection) {
             logEvent("WIFI", String("Connected; IP: ") + WiFi.localIP().toString() +
                                  ", RSSI: " + String(WiFi.RSSI()) + " dBm");
-            
+
             reportedWiFiConnection = true;
             applyTimezone(true);
         }
+
+        // The setup AP is a fallback for provisioning, not a permanent
+        // second access point. Once station mode has a working uplink, stop
+        // the AP and captive DNS while keeping the web UI on the LAN address.
+        if (setupAPActive) {
+            if (dnsStarted) {
+                dnsServer.stop();
+                dnsStarted = false;
+            }
+            WiFi.softAPdisconnect(true);
+            WiFi.mode(WIFI_STA);
+            setupAPActive = false;
+            logEvent("WIFI", "Setup AP stopped; using home network connection");
+        }
+
         wasWiFiConnected = true;
         lastWiFiError = "";
 
