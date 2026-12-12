@@ -93,7 +93,7 @@ class Input {
     // directly from the Gray-code sequence without reading a flash table.
     if (changed == 1U || changed == 2U) {
       const bool directionPositive =
-          ((previousAB & 1U) != 0U) == ((currentAB & 2U) != 0U);
+          ((previousAB & 1U) != 0U) != ((currentAB & 2U) != 0U);
       const int8_t delta = directionPositive ? 1 : -1;
       const int8_t accumulated =
           static_cast<int8_t>(rotationAccumulator_ + delta);
