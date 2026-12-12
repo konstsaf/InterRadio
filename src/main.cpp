@@ -331,6 +331,26 @@ void appendUtf8(String& output, uint32_t codepoint) {
     }
 }
 
+String normalizeStreamTitleLineBreaks(const String& title) {
+    String normalized;
+    normalized.reserve(title.length() + 2);
+    bool separatorPending = false;
+    for (size_t i = 0; i < title.length(); ++i) {
+        const char ch = title[i];
+        if (ch == '\r' || ch == '\n') {
+            if (normalized.length() > 0) separatorPending = true;
+            continue;
+        }
+        if (separatorPending) {
+            normalized += "- ";
+            separatorPending = false;
+        }
+        normalized += ch;
+    }
+    normalized.trim();
+    return normalized;
+}
+
 String normalizeGreekStreamTitle(const char* input) {
     if (input == nullptr || *input == '\0') return String();
 
@@ -380,7 +400,8 @@ void onAudioInfo(Audio::msg_t message) {
     const char* category = message.s != nullptr ? message.s : "audio";
     const char* detail = message.msg != nullptr ? message.msg : "";
     if (strcmp(category, "streamtitle") == 0) {
-        currentStreamTitle = normalizeGreekStreamTitle(detail);
+        currentStreamTitle = normalizeStreamTitleLineBreaks(
+            normalizeGreekStreamTitle(detail));
         detail = currentStreamTitle.c_str();
     } else if (strcmp(category, "station_name") == 0) {
         currentStreamStationName = detail;

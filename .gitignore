@@ -11,3 +11,6 @@
 
 # Locally generated language-pack archives
 /dist/
+
+# Local archive of removed font source material
+/.local-font-archive/
