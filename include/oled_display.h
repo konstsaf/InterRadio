@@ -344,6 +344,34 @@ inline void renderSetupAccessPoint(const String& title,
     display.sendBuffer();
 }
 
+inline void renderVolumeIndicator(uint8_t volume) {
+    if (!ready) return;
+    const uint8_t boundedVolume = volume > 25 ? 25 : volume;
+    const uint8_t percent = static_cast<uint8_t>(boundedVolume * 4);
+    const String percentText = (percent < 10 ? String(" ") : String("")) +
+                               String(percent) + "%";
+
+    // Refresh only the bottom two OLED tile rows; keep the playback text intact.
+    display.setDrawColor(0);
+    display.drawBox(0, 48, WIDTH, 16);
+    display.setDrawColor(1);
+    display.setFont(u8g2_font_oled_small_bold);
+    display.drawUTF8(2, 62, percentText.c_str());
+
+    constexpr int16_t BAR_X = 29;
+    constexpr int16_t BAR_Y = 55;
+    constexpr int16_t BAR_WIDTH = WIDTH - BAR_X - 2;
+    constexpr int16_t BAR_HEIGHT = 7;
+    display.drawFrame(BAR_X, BAR_Y, BAR_WIDTH, BAR_HEIGHT);
+    const int16_t innerWidth = BAR_WIDTH - 2;
+    const int16_t fillWidth =
+        static_cast<int16_t>(innerWidth * boundedVolume / 25);
+    if (fillWidth > 0) {
+        display.drawBox(BAR_X + 1, BAR_Y + 1, fillWidth, BAR_HEIGHT - 2);
+    }
+    display.updateDisplayArea(0, 6, 16, 2);
+}
+
 inline void renderScrollingLines(const String& station, const String& track,
                                  uint32_t now) {
     if (!ready) return;
