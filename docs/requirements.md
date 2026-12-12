@@ -59,6 +59,8 @@ Playback screen:
 
 Long text scrolls by pixel movement. Three proportional font sizes are used. The Latin and Cyrillic arrays are based on GidroByte/nokia-3310-fonts-u8g2 (MIT); separate Greek bitmap glyphs were reconstructed from a Nokia 3310 firmware resource, and their redistribution rights have not been established. Built-in Russian glyph rendering and language-pack IRF1 glyphs provide additional Unicode coverage.
 
+Encoder input implementation: rotation is captured by CHANGE interrupts on both quadrature channels (GPIO 11/12); four valid transitions make one detent. The button (GPIO 10) also uses edge interrupts, while 30 ms debounce and 800 ms long-press classification run in the main loop. Interrupt handlers only capture input state and queue events; UI and audio work remain outside interrupt context.
+
 Encoder:
 - Playback: rotation changes volume; short press opens station selection in the current folder.
 - Station selection: rotation previews stations; short press selects and starts the stream.
