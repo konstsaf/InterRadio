@@ -41,7 +41,7 @@ constexpr uint8_t RGB_LED_PIN = INTER_RADIO_RGB_LED_PIN;
 
 constexpr uint8_t DEFAULT_VOLUME = 12;  // Web scale: 0..25 (4% per step)
 constexpr uint8_t WEB_VOLUME_MAX = 25;
-constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 25000;
+constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 60000;
 constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 30000;
 constexpr uint32_t STREAM_RETRY_INTERVAL_MS = 15000;
 constexpr uint32_t STATION_SELECTION_TIMEOUT_MS = 10000;
@@ -1498,20 +1498,6 @@ void serviceNetwork() {
 
             reportedWiFiConnection = true;
             applyTimezone(true);
-        }
-
-        // The setup AP is a fallback for provisioning, not a permanent
-        // second access point. Once station mode has a working uplink, stop
-        // the AP and captive DNS while keeping the web UI on the LAN address.
-        if (setupAPActive) {
-            if (dnsStarted) {
-                dnsServer.stop();
-                dnsStarted = false;
-            }
-            WiFi.softAPdisconnect(true);
-            WiFi.mode(WIFI_STA);
-            setupAPActive = false;
-            logEvent("WIFI", "Setup AP stopped; using home network connection");
         }
 
         wasWiFiConnected = true;
