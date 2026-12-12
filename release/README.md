@@ -19,6 +19,8 @@ The OTA image is produced at `.pio/build/esp32s3_devkitc1/firmware.bin`. Copy th
 
 Each archive contains exactly `manifest.json`, `strings.json` and `oled_font.bin` at its root and can be installed from the device's Updates tab.
 
+Rebuild both archives from the checked-in sources with `python3 tools/build_language_packs.py --all --output release`.
+
 ## Example station catalog
 
 `../stations/stations.json` is the importable example catalog. On the device, use the Stations tab and upload this JSON file. The firmware does not automatically replace the device's catalog with the repository example.
