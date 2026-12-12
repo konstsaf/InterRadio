@@ -111,5 +111,6 @@
   "oled.setup.title": "Wi-Fi setup",
   "oled.setup.ssid": "SSID",
   "oled.setup.password": "Password",
-  "oled.setup.address": "Address"
+  "oled.setup.address": "Address",
+  "oled.message.factory.failed": "Factory reset failed"
 }
