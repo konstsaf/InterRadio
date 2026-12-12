@@ -52,7 +52,7 @@ The device accepts a prebuilt binary and does not compile code. Do not remove po
 
 ## First Wi-Fi setup
 
-If no saved network is available, the device starts an access point with an SSID such as InterRadio-XXXX and a generated ten-digit numeric password. The password and AP address are printed to Serial; the OLED shows the AP address. Join the AP and open http://192.168.4.1/. New credentials are stored in NVS only after a successful connection.
+If no Wi-Fi credentials are saved, the setup access point starts immediately. If the saved network does not connect within 25 seconds, firmware starts the fallback setup AP. Its SSID (InterRadio-XXXX), generated ten-digit password and web-interface URL are printed to the Serial Monitor at 115200 baud. This is the temporary AP password, not the password of the saved Wi-Fi network. The OLED displays the AP IP address. Join the AP and open http://192.168.4.1/. New Wi-Fi credentials are stored in NVS only after a successful connection.
 
 ## Language packs
 
