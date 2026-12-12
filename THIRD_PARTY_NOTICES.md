@@ -2,7 +2,7 @@
 
 InterRadio project code is licensed under GNU GPL-3.0-only; see LICENSE. Third-party components retain their own copyright and license terms.
 
-This inventory reflects direct dependencies in platformio.ini and font assets currently in the repository. Re-check resolved versions and preserve upstream notices for each source or firmware distribution.
+This inventory reflects direct dependencies in platformio.ini and compiled font assets currently included in the repository. Re-check resolved versions and preserve upstream notices for each source or firmware distribution.
 
 ## Direct library dependencies
 
@@ -15,11 +15,13 @@ This inventory reflects direct dependencies in platformio.ini and font assets cu
 
 The Arduino framework is supplied through PlatformIO Espressif32. Its platform version is not pinned in platformio.ini; consult upstream package notices for the exact resolved build. U8g2 code is BSD-2-Clause, but upstream font data can carry separate terms by font group. InterRadio uses u8g2_font_5x7_tf for the startup splash; confirm and preserve that font's specific notice when preparing a binary distribution.
 
-## Nokia 3310-derived fonts
+## Compiled OLED font assets
 
-The Latin/Cyrillic U8g2 font arrays in src/n3310_small.c, src/n3310_small_bold.c and src/n3310_big.c are based on GidroByte/nokia-3310-fonts-u8g2, distributed under MIT. The upstream copyright and MIT license are preserved in third_party/nokia-3310-fonts-u8g2/LICENSE.
+The Greek OLED glyph assets are based on **Nokja Original Small Bold** by DeeJayy, available as TTF and WOFF2. The upstream page describes it as a classic Nokia 3310-style reproduction with 768 glyphs, including Latin, Cyrillic and Greek. The page states the MIT License and copyright © 2024–2026 deejayy.hu:
+- Source and license information: https://webdraft.hu/fonts/nokja-original/
+- Upstream font files: NokjaOriginalSmallBold.ttf and NokjaOriginalSmallBold.woff2.
 
-Greek bitmap glyph tables were reconstructed for this project from the Nokia 3310 firmware resource 3310_607_ppm_c.fls supplied by the project maintainer and are compiled into all three font sizes. The GidroByte MIT license does not establish a license for Nokia firmware-derived material. The firmware dump is present in this repository, but redistribution rights have not been established. Resolve whether the dump and/or derived glyph data may be distributed before publishing a release.
+The Latin/Cyrillic U8g2 font arrays retain their separate GidroByte/nokia-3310-fonts-u8g2 attribution. The applicable upstream copyright and MIT license texts are preserved in third_party/oled-font-assets/LICENSE; the bundled file includes both copyright notices.
 
 ## Not integrated
 

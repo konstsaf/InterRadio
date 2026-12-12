@@ -100,10 +100,11 @@ def validate_pack(pack_dir: Path) -> tuple[str, str, bytes]:
         })
         required.update({
             "oled.network.offline",
+            "oled.network.search",
+            "oled.stream.loading",
             "oled.menu.title",
             "oled.menu.continue",
             "oled.menu.wifi",
-            "oled.menu.audio",
             "oled.menu.factory",
             "oled.menu.restart",
             "oled.menu.hint",
@@ -114,7 +115,6 @@ def validate_pack(pack_dir: Path) -> tuple[str, str, bytes]:
             "oled.confirm.hint",
             "oled.message.rebooting",
             "oled.message.wifi.cleared",
-            "oled.message.audio.reset",
             "oled.message.factory.reset",
             "oled.catalog.folders",
             "oled.catalog.stations",

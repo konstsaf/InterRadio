@@ -6,8 +6,8 @@ Each locale source folder contains manifest.json, strings.json and oled_font.hex
 
 ## Available packages
 
-- en-US — English, package 1.0.6.
-- el-GR — Ελληνικά, package 1.0.1.
+- en-US — English, package 1.0.7.
+- el-GR — Ελληνικά, package 1.0.2.
 - ru-RU is built into firmware and must not be packaged.
 
 ## Build

@@ -5,10 +5,10 @@
 ## Locales and runtime
 
 The browser UI and OLED share translation keys. Built-in locale: ru-RU. Installable packages currently in the repository:
-- en-US, package version 1.0.6;
-- el-GR, package version 1.0.1.
+- en-US, package version 1.0.8;
+- el-GR, package version 1.0.3.
 
-Each current package has 220 translation keys; firmware accepts up to 256. The selected locale is stored in NVS; installed packages live in LittleFS under /languages/<locale>/. Changes apply immediately without restarting audio. Missing keys fall back to built-in Russian. ru-RU cannot be installed or deleted as a package.
+Each current package has 233 translation keys; firmware accepts up to 256. The selected locale is stored in NVS; installed packages live in LittleFS under /languages/<locale>/. Changes apply immediately without restarting audio. Missing keys fall back to built-in Russian. ru-RU cannot be installed or deleted as a package.
 
 ## Source and build
 
@@ -43,7 +43,7 @@ Extraction is streamed in bounded chunks and staged before activation. Invalid p
 
 ## OLED fonts
 
-Three proportional Nokia 3310-derived sizes are compiled: small, small bold and large. Greek bitmap glyphs are integrated into all three. Built-in Russian glyph rendering and package IRF1 glyphs provide additional coverage. The Nokia firmware-derived glyph provenance and licensing limitation are recorded in third-party notices.
+The Greek OLED glyph assets are based on **Nokja Original Small Bold** by DeeJayy, available in TTF and WOFF2 formats. The upstream page describes the font as a classic Nokia 3310-style reproduction with Latin, Cyrillic, Greek and other character sets, and publishes it under the MIT License, copyright © 2024–2026 deejayy.hu. The Latin/Cyrillic U8g2 font arrays retain their separate GidroByte/nokia-3310-fonts-u8g2 attribution. See the third-party notices and bundled license text for details.
 
 ## Recovery and security
 
