@@ -276,6 +276,7 @@ const char* builtinText(const char* key) {
     if (strcmp(key, "oled.message.wifi.cleared") == 0) return "Wi-Fi очищен";
     if (strcmp(key, "oled.message.audio.reset") == 0) return "Настройки сброшены";
     if (strcmp(key, "oled.message.factory.reset") == 0) return "Сброс выполнен";
+    if (strcmp(key, "oled.message.factory.failed") == 0) return "Ошибка сброса";
     if (strcmp(key, "oled.catalog.folders") == 0) return "Папки";
     if (strcmp(key, "oled.catalog.stations") == 0) return "Станции";
     if (strcmp(key, "oled.catalog.folder.empty") == 0) return "Папка пуста / Длит.: папки";
