@@ -17,9 +17,11 @@ The Arduino framework is supplied through PlatformIO Espressif32. Its platform v
 
 ## Compiled OLED font assets
 
-The Latin/Cyrillic U8g2 font arrays in src/oled_font_small.c, src/oled_font_small_bold.c and src/oled_font_large.c are based on GidroByte/nokia-3310-fonts-u8g2, distributed under MIT. The upstream copyright and MIT license are preserved in third_party/oled-font-assets/LICENSE.
+The OLED font assets are based on **Nokja Original Small Bold** by DeeJayy, available as TTF and WOFF2. The upstream page describes it as a classic Nokia 3310-style reproduction with 768 glyphs, including Latin, Cyrillic and Greek. The page states the MIT License and copyright © 2024–2026 deejayy.hu:
+- Source and license information: https://webdraft.hu/fonts/nokja-original/
+- Upstream font files: NokjaOriginalSmallBold.ttf and NokjaOriginalSmallBold.woff2.
 
-The Greek glyph tables are retained only as compiled source includes in src/greek_oled_small_plain.inc, src/greek_oled_small_bold.inc and src/greek_oled_large_bold.inc. The firmware dump and original PBM extraction files are not included. The Greek glyph artwork was reconstructed from a firmware resource supplied by the project maintainer; its redistribution rights have not been established. The GidroByte MIT license does not grant rights to that separate material. Resolve this before publishing a release.
+The project also retains the applicable GidroByte/nokia-3310-fonts-u8g2 attribution for the Latin/Cyrillic U8g2 font arrays. Its upstream copyright and MIT license are preserved in third_party/oled-font-assets/LICENSE. The bundled license file includes both copyright notices.
 
 ## Not integrated
 
