@@ -8,6 +8,7 @@
 - [Language-pack format and runtime](localization.md)
 - [ADR-0001: platform and dependencies](decisions/0001-platform-stack.md)
 - [Third-party notices](../THIRD_PARTY_NOTICES.md) · [Russian](ru/third-party-notices.md)
+- [Release bundle and validation checklist](../release/README.md)
 
 The documents describe the current implementation. Limitations and features explicitly marked as not implemented must not be treated as delivered functionality.
 

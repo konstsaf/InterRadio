@@ -99,5 +99,18 @@
   "web.volume": "",
   "web.wifi": "",
   "web.wifi.instructions": "",
-  "web.wifi.setup": ""
+  "web.wifi.setup": "",
+  "web.radio.stations": "Stations",
+  "web.radio.choose": "Choose a station",
+  "web.radio.folder": "Folder",
+  "web.radio.empty": "There are no stations in this folder.",
+  "web.radio.playing": "Now playing",
+  "web.radio.selected": "Selected station: ",
+  "web.radio.loading": "Loading stations…",
+  "web.battery": "Battery charge",
+  "oled.setup.title": "Wi-Fi setup",
+  "oled.setup.ssid": "SSID",
+  "oled.setup.password": "Password",
+  "oled.setup.address": "Address",
+  "oled.message.factory.failed": "Factory reset failed"
 }

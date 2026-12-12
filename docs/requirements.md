@@ -29,7 +29,7 @@ The onboard addressable RGB LED is explicitly turned off at startup. The current
 
 - Saved Wi-Fi credentials are stored in NVS.
 - On boot the firmware connects to the saved network. With no credentials the setup AP starts immediately; if connection does not succeed within 25 seconds, AP fallback starts.
-- AP SSID is InterRadio-XXXX; password is a generated ten-digit number. Credentials are printed to Serial. OLED shows the AP address, not the password.
+- The setup AP SSID is InterRadio-XXXX; its password is a randomly generated ten-digit numeric value. While setup AP is active, the OLED displays the SSID, password and web-interface address. The temporary AP password is shown only on the physical display, not in the web API or diagnostic log. The serial port is not used; diagnostics are available in the web UI.
 - The web UI is reachable through AP and station mode.
 - New credentials are stored only after a successful connection.
 - Time-zone configuration accepts POSIX TZ strings; time is synchronized using public NTP servers.
@@ -57,7 +57,7 @@ Playback screen:
 - scrolling station name and stream title;
 - volume percentage and level bar.
 
-Long text scrolls by pixel movement. Three proportional Nokia 3310-derived font sizes are used; Greek glyph tables are compiled into all three. Built-in Russian and language-pack glyph resources provide additional Unicode coverage.
+Long text scrolls by pixel movement. Three proportional font sizes are used. The Latin and Cyrillic arrays are based on GidroByte/nokia-3310-fonts-u8g2 (MIT); separate Greek bitmap glyphs were reconstructed from a Nokia 3310 firmware resource, and their redistribution rights have not been established. Built-in Russian glyph rendering and language-pack IRF1 glyphs provide additional Unicode coverage.
 
 Encoder:
 - Playback: rotation changes volume; short press opens station selection in the current folder.
@@ -67,11 +67,11 @@ Encoder:
 - Ten seconds without input returns to playback without changing the playing station.
 - Playback long press is reserved for a future Bluetooth mode; Bluetooth audio is not implemented.
 
-Holding the encoder button during startup opens the localized system menu: Continue, Wi-Fi reset, audio reset, factory reset and Restart. Factory reset clears NVS but preserves LittleFS catalog and installed language packs.
+Holding the encoder button during startup opens the localized system menu: Continue, Wi-Fi reset, audio reset, factory reset and Restart. Factory reset clears NVS and formats the complete LittleFS data partition, removing the customized station catalog, installed language packs and temporary files. On the next boot, the firmware creates a fresh default catalog containing the built-in “Наше Радио” station; language selection returns to built-in Russian. If formatting or settings clearing fails, the reset is not reported as successful and the menu remains available for another attempt.
 
 ## Web UI
 
-Four tabs: Radio (station, stream title, volume, EQ); Stations (catalog management and import/export); Settings (Wi-Fi, time zone, diagnostics at the bottom); Updates (local firmware upload and language-pack management).
+Four tabs: Radio (current station, folder selector and station list; selecting a station starts playback; stream title, volume, EQ, Wi-Fi and estimated battery level); Stations (catalog management and import/export); Settings (Wi-Fi, time zone, diagnostics at the bottom); Updates (local firmware upload and language-pack management).
 
 ## OTA implementation boundary
 

@@ -23,11 +23,15 @@ On a blank filesystem firmware creates a starter folder and station. The reposit
 - GET /api/v1/catalog — folders, stations and current IDs.
 - GET /api/v1/catalog/export — download stations.json.
 - POST /api/v1/catalog/import — multipart JSON import, maximum 96 KiB; validation completes before replacement.
-- POST /api/v1/catalog/action — URL-encoded actions: addFolder, renameFolder, deleteFolder, addStation, updateStation, deleteStation, moveStation, reorderStation, reorderFolder.
+- POST /api/v1/catalog/action — URL-encoded actions: addFolder, renameFolder, deleteFolder, addStation, updateStation, deleteStation, moveStation, reorderStation, reorderFolder and playStation. The playStation action selects the requested station and starts playback.
 
 Validation: folder name 1–48 characters; station name 0–96 characters; URL 1–512 characters and HTTP/HTTPS only; maximum 32 folders and 128 stations. Failed imports leave the active catalog unchanged.
 
 Folder deletion requires an explicit disposition: move stations to an existing folder, create a new folder and move them, or delete those stations. Reorder actions move an item one position within its own list.
+
+## Web station selection
+
+The Radio tab provides a folder dropdown and a list of stations in the selected folder. Selecting a station sends the playStation catalog action; the device switches playback and exits any encoder browsing mode. The currently selected station is highlighted in the list. The Stations tab remains the place for catalog editing and JSON import/export.
 
 ## Encoder interaction
 

@@ -12,6 +12,7 @@ InterRadio is an ESP32-S3-N16R8 internet radio with an SSD1306 OLED, rotary enco
 - LittleFS station catalog with folders, CRUD, move/reorder and JSON import/export.
 - 128×64 OLED: Wi-Fi, IP/AP address, clock, estimated battery level, station, stream metadata and volume.
 - Encoder navigation through folders and stations.
+- Radio tab: choose a folder and station to start playback; device status includes estimated battery charge.
 - Web tabs: Radio, Stations, Settings and Updates.
 - Wi-Fi and time-zone configuration, localization and diagnostics.
 - Built-in Russian plus installable English and Greek language packages.
@@ -51,7 +52,7 @@ The device accepts a prebuilt binary and does not compile code. Do not remove po
 
 ## First Wi-Fi setup
 
-If no saved network is available, the device starts an access point with an SSID such as InterRadio-XXXX and a generated ten-digit numeric password. The password and AP address are printed to Serial; the OLED shows the AP address. Join the AP and open http://192.168.4.1/. New credentials are stored in NVS only after a successful connection.
+If no Wi-Fi credentials are saved, the setup access point starts immediately. If the saved network does not connect within 25 seconds, firmware starts the fallback setup AP. The OLED displays the setup AP SSID (InterRadio-XXXX), a randomly generated ten-digit numeric password and the web-interface address (usually http://192.168.4.1/). This is the temporary AP password, not the password of the saved Wi-Fi network. Join the displayed Wi-Fi network and open the address shown on the display. Diagnostics are available in the web UI; the serial port is not used. New Wi-Fi credentials are stored in NVS only after a successful connection.
 
 ## Language packs
 
