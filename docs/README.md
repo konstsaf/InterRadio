@@ -2,6 +2,7 @@
 
 [Русский индекс](ru/README.md) · [Project README](../README.en.md)
 
+- [User guide](user-guide.md)
 - [Software architecture](architecture.md)
 - [Requirements and hardware configuration](requirements.md)
 - [Station catalog: model, storage and API](station-catalog.md)
