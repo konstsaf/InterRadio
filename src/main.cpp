@@ -415,20 +415,6 @@ uint8_t readBatteryPercent() {
     static uint32_t lastSampleAt = 0;
     static uint8_t smoothedPercent = 0;
     const uint32_t now = millis();
-    if (setupAPActive) {
-        if (static_cast<int32_t>(now - nextDisplayUpdateAt) >= 0) {
-            nextDisplayUpdateAt = now + 1000;
-            InterRadioDisplay::renderSetupAccessPoint(
-                InterRadioLocalization::text("oled.setup.title"),
-                InterRadioLocalization::text("oled.setup.ssid"), setupSSID,
-                InterRadioLocalization::text("oled.setup.password"), setupPassword,
-                InterRadioLocalization::text("oled.setup.address"),
-                WiFi.softAPIP().toString());
-        }
-        return;
-    }
-
-
     if (sampleCount == 0 || static_cast<uint32_t>(now - lastSampleAt) >= 1000) {
         // GPIO7 measures half of the cell voltage through the 1:1 divider.
         uint32_t pinMillivolts = 0;
@@ -1770,6 +1756,19 @@ void serviceDisplay() {
     if (!InterRadioDisplay::ready) return;
 
     const uint32_t now = millis();
+    if (setupAPActive) {
+        if (static_cast<int32_t>(now - nextDisplayUpdateAt) >= 0) {
+            nextDisplayUpdateAt = now + 1000;
+            InterRadioDisplay::renderSetupAccessPoint(
+                InterRadioLocalization::text("oled.setup.title"),
+                InterRadioLocalization::text("oled.setup.ssid"), setupSSID,
+                InterRadioLocalization::text("oled.setup.password"), setupPassword,
+                InterRadioLocalization::text("oled.setup.address"),
+                WiFi.softAPIP().toString());
+        }
+        return;
+    }
+
     if (encoderMode != EncoderMode::Playback) {
         if (catalogMenuDirty) {
             renderCatalogMenu();
