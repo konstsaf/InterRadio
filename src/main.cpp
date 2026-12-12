@@ -1800,8 +1800,15 @@ void serviceDisplay() {
         volumeDisplayDirty = false;
     }
 
+    const bool wifiConnected = WiFi.status() == WL_CONNECTED;
+    const bool wifiConnecting =
+        pendingWiFiCredentials ||
+        (!wifiConnected && !setupAPActive && savedSSID.length() > 0);
     const String stationLine = stationDisplayName(currentStation());
-    const String trackLine = currentStreamTitle;
+    const String trackLine =
+        wifiConnected && streamRequested && !radioStreamReady
+            ? String("Загрузка потока")
+            : currentStreamTitle;
 
     // Partial text-band refresh: 200 ms cadence, without retransmitting the
     // status row, clock, volume percentage or volume bar.
@@ -1814,10 +1821,12 @@ void serviceDisplay() {
     if (static_cast<int32_t>(now - nextDisplayUpdateAt) < 0) return;
     nextDisplayUpdateAt = now + 1000;
 
-    const bool connected = WiFi.status() == WL_CONNECTED;
+    const bool connected = wifiConnected;
     const String address = connected
                                ? WiFi.localIP().toString()
-                               : String(InterRadioLocalization::text("oled.network.offline"));
+                               : (wifiConnecting
+                                      ? String("Поиск сети...")
+                                      : String(InterRadioLocalization::text("oled.network.offline")));
     const int8_t rssi = connected ? static_cast<int8_t>(WiFi.RSSI()) : -100;
     const uint8_t batteryPercent = readBatteryPercent();
 
