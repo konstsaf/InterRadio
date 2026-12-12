@@ -5,10 +5,10 @@
 ## Locales and runtime
 
 The browser UI and OLED share translation keys. Built-in locale: ru-RU. Installable packages currently in the repository:
-- en-US, package version 1.0.6;
-- el-GR, package version 1.0.1.
+- en-US, package version 1.0.7;
+- el-GR, package version 1.0.2.
 
-Each current package has 220 translation keys; firmware accepts up to 256. The selected locale is stored in NVS; installed packages live in LittleFS under /languages/<locale>/. Changes apply immediately without restarting audio. Missing keys fall back to built-in Russian. ru-RU cannot be installed or deleted as a package.
+Each current package has 228 translation keys; firmware accepts up to 256. The selected locale is stored in NVS; installed packages live in LittleFS under /languages/<locale>/. Changes apply immediately without restarting audio. Missing keys fall back to built-in Russian. ru-RU cannot be installed or deleted as a package.
 
 ## Source and build
 
