@@ -43,7 +43,7 @@ Extraction is streamed in bounded chunks and staged before activation. Invalid p
 
 ## OLED fonts
 
-Three proportional font sizes are compiled: small, small bold and large. The Latin and Cyrillic arrays are based on GidroByte/nokia-3310-fonts-u8g2 (MIT); separate Greek bitmap glyphs were reconstructed from a Nokia 3310 firmware resource, and their redistribution rights have not been established. Built-in Russian glyph rendering and package IRF1 glyphs provide additional coverage. See the third-party notices for details.
+The OLED font assets are based on **Nokja Original Small Bold** by DeeJayy, available in TTF and WOFF2 formats. The upstream page identifies the font as a classic Nokia 3310-style reproduction with Latin, Cyrillic, Greek and other character sets, and publishes it under the MIT License, copyright © 2024–2026 deejayy.hu. The project also retains the applicable GidroByte/nokia-3310-fonts-u8g2 attribution for the Latin/Cyrillic U8g2 font arrays. See the third-party notices and bundled license text for attribution and license details.
 
 ## Recovery and security
 
