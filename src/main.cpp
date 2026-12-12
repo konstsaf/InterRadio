@@ -628,6 +628,8 @@ void handleStatus() {
             ",\"mid\":" + String(static_cast<int>(equalizerMid)) +
             ",\"treble\":" + String(static_cast<int>(equalizerTreble)) + "}";
     json += ",\"station\":\"" + jsonEscape(stationDisplayName(currentStation())) + "\"";
+    json += ",\"currentFolderId\":" + String(stationCatalog.currentFolderId());
+    json += ",\"currentStationId\":" + String(stationCatalog.currentStationId());
     json += ",\"stationSelection\":";
     json += encoderMode != EncoderMode::Playback ? "true" : "false";
     json += ",\"folderSelection\":";
@@ -914,6 +916,12 @@ void handleStationCatalogAction() {
             return;
         }
         ok = stationCatalog.updateStation(id, name, url);
+    } else if (action == "playStation") {
+        if (!parseCatalogId(webServer.arg("id"), id)) {
+            sendJsonError(400, "Неверный идентификатор станции.");
+            return;
+        }
+        ok = stationCatalog.setCurrentStation(id);
     } else if (action == "deleteStation") {
         if (!parseCatalogId(webServer.arg("id"), id)) {
             sendJsonError(400, "Неверный идентификатор станции.");
@@ -959,7 +967,19 @@ void handleStationCatalogAction() {
         stationCatalog.findStation(playbackStationId) == nullptr;
     const bool playingStationEdited =
         action == "updateStation" && id == playbackStationId;
-    if (playingStationRemoved || playingStationEdited) {
+    const bool playbackStationSelected = action == "playStation";
+    if (playbackStationSelected) {
+        encoderMode = EncoderMode::Playback;
+        catalogMenuDirty = false;
+        stationSelectionDeadline = 0;
+        previewStationId = id;
+        const auto* selected = stationCatalog.findStation(id);
+        previewFolderId = selected != nullptr ? selected->folderId
+                                              : stationCatalog.currentFolderId();
+    }
+    const bool playbackStationChanged =
+        playbackStationSelected && id != playbackStationId;
+    if (playingStationRemoved || playingStationEdited || playbackStationChanged) {
         if (audioEngine != nullptr && streamRequested) audioEngine->stopSong();
         streamRequested = false;
         radioStreamReady = false;
