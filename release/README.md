@@ -14,12 +14,12 @@ The OTA image is produced at `.pio/build/esp32s3_devkitc1/firmware.bin`. Copy th
 
 ## Language packs
 
-- `InterRadio-en-US-1.0.7.zip`
-- `InterRadio-el-GR-1.0.2.zip`
+- `InterRadio-en-US-1.0.8.zip`
+- `InterRadio-el-GR-1.0.3.zip`
 
 Each archive contains exactly `manifest.json`, `strings.json` and `oled_font.bin` at its root and can be installed from the device's Updates tab.
 
-The checked-in language-pack source dictionaries now also include localized OLED setup-screen labels. The ZIP archives currently in this directory predate that dictionary update and must be regenerated before publication. Rebuild both archives from the checked-in sources with `python3 tools/build_language_packs.py --all --output release`.
+The language-pack dictionaries include localized OLED network-search and stream-loading messages. Rebuild both archives from the checked-in sources with `python3 tools/build_language_packs.py --all --output release` before publication.
 
 ## Example station catalog
 
